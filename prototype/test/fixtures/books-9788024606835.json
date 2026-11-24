@@ -1,0 +1,63 @@
+{
+  "recordedAt": "2026-11-24T22:16:59.899Z",
+  "path": "/api/books?bibkeys=ISBN:9788024606835&format=json&jscmd=data",
+  "status": 200,
+  "body": {
+    "ISBN:9788024606835": {
+      "url": "http://openlibrary.org/books/OL17228507M/Saturnin",
+      "key": "/books/OL17228507M",
+      "title": "Saturnin",
+      "authors": [
+        {
+          "url": "http://openlibrary.org/authors/OL4639296A/Zdeněk_Jirotka",
+          "name": "Zdeněk Jirotka"
+        }
+      ],
+      "number_of_pages": 263,
+      "pagination": "263 p. :",
+      "by_statement": "Zdeněk Jirotka ; translation, Mark Corner",
+      "identifiers": {
+        "goodreads": [
+          "1724928"
+        ],
+        "librarything": [
+          "1261675"
+        ],
+        "isbn_10": [
+          "8024606836"
+        ],
+        "isbn_13": [
+          "9788024606835"
+        ],
+        "oclc": [
+          "55522381"
+        ],
+        "openlibrary": [
+          "OL17228507M"
+        ]
+      },
+      "classifications": {
+        "lc_classifications": [
+          "PG5039.2.I7 S213 2003"
+        ]
+      },
+      "publishers": [
+        {
+          "name": "Charles University in Prague, the Karolinum Press"
+        }
+      ],
+      "publish_places": [
+        {
+          "name": "Prague"
+        }
+      ],
+      "publish_date": "2003",
+      "notes": "Translation from Czech into English",
+      "cover": {
+        "small": "https://covers.openlibrary.org/b/id/14995383-S.jpg",
+        "medium": "https://covers.openlibrary.org/b/id/14995383-M.jpg",
+        "large": "https://covers.openlibrary.org/b/id/14995383-L.jpg"
+      }
+    }
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "recordedAt": "2026-11-24T22:17:00.862Z",
+  "path": "/isbn/9788024606835.json",
+  "status": 200,
+  "body": {
+    "publishers": [
+      "Charles University in Prague, the Karolinum Press"
+    ],
+    "number_of_pages": 263,
+    "lc_classifications": [
+      "PG5039.2.I7 S213 2003"
+    ],
+    "key": "/books/OL17228507M",
+    "authors": [
+      {
+        "key": "/authors/OL4639296A"
+      }
+    ],
+    "publish_places": [
+      "Prague"
+    ],
+    "languages": [
+      {
+        "key": "/languages/eng"
+      }
+    ],
+    "edition_name": "1st English ed",
+    "pagination": "263 p. :",
+    "title": "Saturnin",
+    "work_titles": [
+      "Saturnin."
+    ],
+    "notes": {
+      "type": "/type/text",
+      "value": "Translation from Czech into English"
+    },
+    "identifiers": {
+      "goodreads": [
+        "1724928"
+      ],
+      "librarything": [
+        "1261675"
+      ]
+    },
+    "isbn_13": [
+      "9788024606835"
+    ],
+    "isbn_10": [
+      "8024606836"
+    ],
+    "publish_date": "2003",
+    "publish_country": "xr ",
+    "by_statement": "Zdeněk Jirotka ; translation, Mark Corner",
+    "works": [
+      {
+        "key": "/works/OL11117272W"
+      }
+    ],
+    "type": {
+      "key": "/type/edition"
+    },
+    "source_records": [
+      "bwb:9788024606835",
+      "amazon:8024606836",
+      "promise:bwb_daily_pallets_2022-05-16",
+      "marc:harvard_bibliographic_metadata/ab.bib.09.20150123.full.mrc:194033638:590"
+    ],
+    "local_id": [
+      "urn:bwbsku:W7-BIZ-580"
+    ],
+    "oclc_numbers": [
+      "55522381"
+    ],
+    "covers": [
+      14995383
+    ],
+    "latest_revision": 10,
+    "revision": 10,
+    "created": {
+      "type": "/type/datetime",
+      "value": "2008-09-28T01:40:21.740776"
+    },
+    "last_modified": {
+      "type": "/type/datetime",
+      "value": "2025-05-04T20:56:49.623639"
+    }
+  }
+}

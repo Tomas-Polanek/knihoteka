@@ -1,0 +1,6 @@
+{
+  "recordedAt": "2026-11-24T22:17:02.318Z",
+  "path": "/api/books?bibkeys=ISBN:9788000000008&format=json&jscmd=data",
+  "status": 200,
+  "body": {}
+}

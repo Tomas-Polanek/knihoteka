@@ -1,0 +1,18 @@
+{
+  "name": "knihoteka",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Knihotéka – plán realizace a ověřovací prototyp knižní obdoby Filmotéky",
+  "scripts": {
+    "test": "node --test \"prototype/test/*.test.mjs\" \"supabase/test/*.test.mjs\"",
+    "lookup": "node prototype/scripts/lookup.mjs",
+    "fixtures": "node prototype/scripts/record-fixtures.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
