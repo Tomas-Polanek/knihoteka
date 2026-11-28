@@ -73,26 +73,34 @@ export function aggregateLibraryBooks(books, readings) {
   });
 }
 
+function normalizeSearchText(value) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
 /**
  * Vyhledá shodu v metadatech knihy (název, autoři, série, ISBN-13 vč. pomlček, žánry, překladatel).
+ * Porovnává bez rozlišení velikosti písmen a české diakritiky.
  * @param {any} book
  * @param {string} query
  * @returns {boolean}
  */
 export function matchesBookSearch(book, query) {
-  const q = typeof query === "string" ? query.trim().toLowerCase() : "";
+  const q = typeof query === "string" ? normalizeSearchText(query).trim() : "";
   if (!q) return true;
 
-  const hay = [
-    book.title ?? "",
-    ...(Array.isArray(book.authors) ? book.authors : []),
-    book.series ?? "",
-    book.isbn13 ?? "",
-    ...(Array.isArray(book.genres) ? book.genres : []),
-    book.translator ?? "",
-  ]
-    .join(" ")
-    .toLowerCase();
+  const hay = normalizeSearchText(
+    [
+      book.title ?? "",
+      ...(Array.isArray(book.authors) ? book.authors : []),
+      book.series ?? "",
+      book.isbn13 ?? "",
+      ...(Array.isArray(book.genres) ? book.genres : []),
+      book.translator ?? "",
+    ].join(" ")
+  );
 
   if (hay.includes(q)) return true;
 

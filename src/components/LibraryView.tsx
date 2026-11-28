@@ -10,6 +10,7 @@ import {
   List,
   Plus,
   Search,
+  WifiOff,
   X,
 } from "lucide-react";
 import { getMyUserId, supabase } from "@/lib/supabase";
@@ -21,6 +22,14 @@ import {
   LibraryFilterType,
   LibrarySortType,
 } from "@/lib/libraryLogic.mjs";
+import {
+  isNetworkLikeError,
+  OFFLINE_BANNER_TEXT,
+  OFFLINE_LIBRARY_CACHE_KEY,
+  OFFLINE_READINGS_CACHE_KEY,
+  readOfflineCache,
+  writeOfflineCache,
+} from "@/lib/offlineCache.mjs";
 import { BookCover } from "./BookCover";
 import { Select } from "./Select";
 import { AddBookModal } from "./AddBookModal";
@@ -82,12 +91,15 @@ function formatBookReadingStatusLine(b: BookWithSummary): string | null {
 export function LibraryView({
   mode,
   places,
+  userId = null,
 }: {
   mode: "library" | "want";
   places: string[];
+  userId?: string | null;
 }) {
   const [books, setBooks] = useState<BookWithSummary[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [isOffline, setIsOffline] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<LibraryFilterType>(mode === "want" ? "want" : "all");
@@ -97,6 +109,16 @@ export function LibraryView({
   const [selectedBookId, setSelectedBookId] = useState<number | null>(null);
 
   const listScrollY = useRef(0);
+  const mountedRef = useRef(true);
+  const reqIdRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      reqIdRef.current += 1;
+    };
+  }, []);
 
   useEffect(() => {
     setFilter(mode === "want" ? "want" : "all");
@@ -146,8 +168,42 @@ export function LibraryView({
   }
 
   const load = useCallback(async () => {
+    const reqId = ++reqIdRef.current;
+    const storage = typeof window !== "undefined" ? window.localStorage : null;
+
+    const resolveUid = async (): Promise<string | null> => {
+      if (userId) return userId;
+      try {
+        return await getMyUserId();
+      } catch {
+        return null;
+      }
+    };
+
+    const applyOfflineFallback = (uid: string | null): boolean => {
+      if (!mountedRef.current || reqId !== reqIdRef.current) return true;
+      const cachedBooks = readOfflineCache<Book[]>(storage, OFFLINE_LIBRARY_CACHE_KEY, uid);
+      if (!Array.isArray(cachedBooks)) return false;
+      const cachedReadings =
+        readOfflineCache<Reading[]>(storage, OFFLINE_READINGS_CACHE_KEY, uid) ?? [];
+      const merged = aggregateLibraryBooks(cachedBooks, cachedReadings);
+      setBooks(merged);
+      setIsOffline(true);
+      setError(null);
+      return true;
+    };
+
     try {
-      const uid = await getMyUserId();
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        const uid = await resolveUid();
+        const usedCache = applyOfflineFallback(uid);
+        if (!usedCache && mountedRef.current && reqId === reqIdRef.current) {
+          setError("Jste offline a v zařízení zatím nejsou uložená data knihovny.");
+        }
+        return;
+      }
+
+      const uid = userId ?? (await getMyUserId());
       const [booksRes, readingsRes] = await Promise.all([
         supabase
           .from("books")
@@ -161,24 +217,47 @@ export function LibraryView({
           )
           .eq("user_id", uid),
       ]);
+      if (!mountedRef.current || reqId !== reqIdRef.current) return;
       if (booksRes.error) throw booksRes.error;
       if (readingsRes.error) throw readingsRes.error;
 
-      const merged = aggregateLibraryBooks(
-        (booksRes.data as Book[]) ?? [],
-        (readingsRes.data as Reading[]) ?? []
-      );
+      const rawBooks = (booksRes.data as Book[]) ?? [];
+      const rawReadings = (readingsRes.data as Reading[]) ?? [];
+      writeOfflineCache(storage, OFFLINE_LIBRARY_CACHE_KEY, uid, rawBooks);
+      writeOfflineCache(storage, OFFLINE_READINGS_CACHE_KEY, uid, rawReadings);
+
+      const merged = aggregateLibraryBooks(rawBooks, rawReadings);
       setBooks(merged);
+      setIsOffline(false);
       setError(null);
     } catch (e) {
+      if (!mountedRef.current || reqId !== reqIdRef.current) return;
+      if ((typeof navigator !== "undefined" && navigator.onLine === false) || isNetworkLikeError(e)) {
+        const uid = await resolveUid();
+        if (applyOfflineFallback(uid)) return;
+        setError("Jste offline a v zařízení zatím nejsou uložená data knihovny.");
+        return;
+      }
       setError(e instanceof Error ? e.message : "Chyba při načítání knihovny.");
     } finally {
-      setLoaded(true);
+      if (mountedRef.current && reqId === reqIdRef.current) {
+        setLoaded(true);
+      }
     }
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     void load();
+  }, [load]);
+
+  useEffect(() => {
+    const onOnline = () => {
+      void load();
+    };
+    window.addEventListener("online", onOnline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+    };
   }, [load]);
 
   const selectedBook = useMemo(
@@ -204,6 +283,7 @@ export function LibraryView({
         book={selectedBook}
         allBooks={books}
         places={places}
+        userId={userId}
         onBack={() => {
           setSelectedBookId(null);
           void load();
@@ -305,6 +385,13 @@ export function LibraryView({
               {label}
             </button>
           ))}
+        </div>
+      )}
+
+      {isOffline && (
+        <div className="offline-banner" role="status">
+          <WifiOff size={16} className="shrink-0" />
+          <span>{OFFLINE_BANNER_TEXT}</span>
         </div>
       )}
 

@@ -13,7 +13,7 @@ export function BookCover({
   coverUrl: string | null | undefined;
   title: string;
   author?: string | null;
-  size?: "thumb" | "card" | "detail";
+  size?: "mini" | "thumb" | "card" | "detail";
   className?: string;
 }) {
   const [failed, setFailed] = useState(false);
@@ -23,7 +23,9 @@ export function BookCover({
   }, [coverUrl]);
 
   const dims =
-    size === "thumb"
+    size === "mini"
+      ? { width: 36, height: 54, borderRadius: 6 }
+      : size === "thumb"
       ? { width: 48, height: 72, borderRadius: 8 }
       : size === "detail"
       ? { width: 132, height: 198, borderRadius: 14 }
@@ -68,7 +70,7 @@ export function BookCover({
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
-        padding: size === "thumb" ? 4 : 12,
+        padding: size === "mini" ? 2 : size === "thumb" ? 4 : 12,
         textAlign: "center",
         gap: 6,
         background:
@@ -78,8 +80,8 @@ export function BookCover({
         color: "var(--text)",
       }}
     >
-      <BookOpen size={size === "thumb" ? 18 : 28} style={{ opacity: 0.7 }} />
-      {size !== "thumb" && (
+      <BookOpen size={size === "mini" ? 14 : size === "thumb" ? 18 : 28} style={{ opacity: 0.7 }} />
+      {size !== "thumb" && size !== "mini" && (
         <>
           <div
             style={{

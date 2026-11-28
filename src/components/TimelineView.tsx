@@ -1,0 +1,675 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, WifiOff } from "lucide-react";
+import { getMyUserId, supabase } from "@/lib/supabase";
+import {
+  Book,
+  czechPlural,
+  formatDayCzech,
+  formatMonthCzech,
+  formatReadingDateCzech,
+  Reading,
+  todayIsoString,
+} from "@/lib/models";
+import {
+  buildTimelineItems,
+  computeYearStats,
+  getAvailableYears,
+  groupTimelineByYearAndMonth,
+  partitionMonthCalendarItems,
+  TimelineItem,
+} from "@/lib/timelineStats.mjs";
+import {
+  isNetworkLikeError,
+  OFFLINE_BANNER_TEXT,
+  OFFLINE_LIBRARY_CACHE_KEY,
+  OFFLINE_READINGS_CACHE_KEY,
+  OFFLINE_TIMELINE_CACHE_KEY,
+  readOfflineCache,
+  writeOfflineCache,
+} from "@/lib/offlineCache.mjs";
+import { BookCover } from "./BookCover";
+import { BookDetailView } from "./BookDetailView";
+import { Select, SelectOption } from "./Select";
+
+type Mode = "calendar" | "timeline";
+const WEEKDAYS = ["Po", "Út", "St", "Čt", "Pá", "So", "Ne"];
+
+interface CachedTimelinePayload {
+  books: Book[];
+  readings: Reading[];
+}
+
+function formatTimelineItemSub(item: TimelineItem): string {
+  const parts: string[] = [];
+  if (item.book.authors?.length) {
+    parts.push(item.book.authors.join(", "));
+  }
+  if (item.reading.finished_on) {
+    parts.push(
+      formatReadingDateCzech(
+        item.reading.finished_on,
+        item.reading.date_precision ?? "day"
+      )
+    );
+  }
+  if (item.book.pages) {
+    parts.push(`${item.book.pages} s.`);
+  }
+  if (item.reading.place) {
+    parts.push(item.reading.place);
+  }
+  return parts.join(" · ");
+}
+
+export function TimelineView({
+  places,
+  userId = null,
+}: {
+  places: string[];
+  userId?: string | null;
+}) {
+  const now = new Date();
+  const currentYear = now.getFullYear();
+
+  const [books, setBooks] = useState<Book[]>([]);
+  const [readings, setReadings] = useState<Reading[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [isOffline, setIsOffline] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [mode, setMode] = useState<Mode>("calendar");
+
+  const [selectedYear, setSelectedYear] = useState<number | "all">(currentYear);
+  const [calYear, setCalYear] = useState(currentYear);
+  const [calMonth, setCalMonth] = useState(now.getMonth() + 1);
+  const [selectedDay, setSelectedDay] = useState<string | null>(todayIsoString());
+  const [selectedBookId, setSelectedBookId] = useState<number | null>(null);
+
+  const mountedRef = useRef(true);
+  const reqIdRef = useRef(0);
+  const userPickedYearRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      reqIdRef.current += 1;
+    };
+  }, []);
+
+  const load = useCallback(async () => {
+    const reqId = ++reqIdRef.current;
+    const storage = typeof window !== "undefined" ? window.localStorage : null;
+
+    const resolveUid = async (): Promise<string | null> => {
+      if (userId) return userId;
+      try {
+        return await getMyUserId();
+      } catch {
+        return null;
+      }
+    };
+
+    const applyOfflineFallback = (uid: string | null): boolean => {
+      if (!mountedRef.current || reqId !== reqIdRef.current) return true;
+      const timelineCached = readOfflineCache<CachedTimelinePayload>(
+        storage,
+        OFFLINE_TIMELINE_CACHE_KEY,
+        uid
+      );
+      if (
+        timelineCached &&
+        Array.isArray(timelineCached.books) &&
+        Array.isArray(timelineCached.readings)
+      ) {
+        setBooks(timelineCached.books);
+        setReadings(timelineCached.readings);
+        setIsOffline(true);
+        setError(null);
+        return true;
+      }
+
+      const cachedBooks = readOfflineCache<Book[]>(storage, OFFLINE_LIBRARY_CACHE_KEY, uid);
+      const cachedReadings = readOfflineCache<Reading[]>(
+        storage,
+        OFFLINE_READINGS_CACHE_KEY,
+        uid
+      );
+      if (Array.isArray(cachedBooks) && Array.isArray(cachedReadings)) {
+        setBooks(cachedBooks);
+        setReadings(cachedReadings);
+        setIsOffline(true);
+        setError(null);
+        return true;
+      }
+      return false;
+    };
+
+    try {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        const uid = await resolveUid();
+        const usedCache = applyOfflineFallback(uid);
+        if (!usedCache && mountedRef.current && reqId === reqIdRef.current) {
+          setError("Jste offline a v zařízení zatím nejsou uložená data kalendáře.");
+        }
+        return;
+      }
+
+      const uid = userId ?? (await getMyUserId());
+      const [booksRes, readingsRes] = await Promise.all([
+        supabase
+          .from("books")
+          .select("*")
+          .eq("user_id", uid)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("readings")
+          .select(
+            "id, user_id, book_id, status, started_on, finished_on, date_precision, progress_pages, progress_pct, place, rating, note, created_at"
+          )
+          .eq("user_id", uid)
+          .order("finished_on", { ascending: false })
+          .order("id", { ascending: false }),
+      ]);
+
+      if (!mountedRef.current || reqId !== reqIdRef.current) return;
+      if (booksRes.error) throw booksRes.error;
+      if (readingsRes.error) throw readingsRes.error;
+
+      const rawBooks = (booksRes.data as Book[]) ?? [];
+      const rawReadings = (readingsRes.data as Reading[]) ?? [];
+
+      writeOfflineCache(storage, OFFLINE_LIBRARY_CACHE_KEY, uid, rawBooks);
+      writeOfflineCache(storage, OFFLINE_READINGS_CACHE_KEY, uid, rawReadings);
+      writeOfflineCache(storage, OFFLINE_TIMELINE_CACHE_KEY, uid, {
+        books: rawBooks,
+        readings: rawReadings,
+      });
+
+      setBooks(rawBooks);
+      setReadings(rawReadings);
+      setIsOffline(false);
+      setError(null);
+    } catch (e) {
+      if (!mountedRef.current || reqId !== reqIdRef.current) return;
+      if ((typeof navigator !== "undefined" && navigator.onLine === false) || isNetworkLikeError(e)) {
+        const uid = await resolveUid();
+        if (applyOfflineFallback(uid)) return;
+        setError("Jste offline a v zařízení zatím nejsou uložená data kalendáře.");
+        return;
+      }
+      setError(e instanceof Error ? e.message : "Chyba při načítání kalendáře.");
+    } finally {
+      if (mountedRef.current && reqId === reqIdRef.current) {
+        setLoaded(true);
+      }
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    const onOnline = () => {
+      void load();
+    };
+    window.addEventListener("online", onOnline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+    };
+  }, [load]);
+
+  const timelineItems = useMemo(
+    () => buildTimelineItems(books, readings),
+    [books, readings]
+  );
+
+  const availableYears = useMemo(
+    () => getAvailableYears(timelineItems),
+    [timelineItems]
+  );
+
+  useEffect(() => {
+    if (!loaded || userPickedYearRef.current) return;
+    if (availableYears.length === 0) return;
+    if (!availableYears.includes(currentYear)) {
+      setSelectedYear(availableYears[0]);
+    }
+  }, [loaded, availableYears, currentYear]);
+
+  const yearOptions = useMemo<SelectOption<number | "all">[]>(() => {
+    const yearsSet = new Set<number>(availableYears);
+    if (typeof selectedYear === "number") {
+      yearsSet.add(selectedYear);
+    }
+    const sorted = Array.from(yearsSet).sort((a, b) => b - a);
+    return [
+      ...sorted.map((y) => ({ value: y, label: String(y) })),
+      { value: "all", label: "Všechny roky" },
+    ];
+  }, [availableYears, selectedYear]);
+
+  const yearStats = useMemo(
+    () =>
+      computeYearStats(
+        timelineItems,
+        selectedYear === "all" ? null : selectedYear
+      ),
+    [timelineItems, selectedYear]
+  );
+
+  const allYearGroups = useMemo(
+    () => groupTimelineByYearAndMonth(timelineItems),
+    [timelineItems]
+  );
+
+  const visibleYearGroups = useMemo(() => {
+    if (selectedYear === "all") return allYearGroups;
+    return allYearGroups.filter((g) => g.year === selectedYear);
+  }, [allYearGroups, selectedYear]);
+
+  const monthPartition = useMemo(
+    () => partitionMonthCalendarItems(timelineItems, calYear, calMonth),
+    [timelineItems, calYear, calMonth]
+  );
+
+  const calendarDays = useMemo(() => {
+    const daysInMonth = new Date(calYear, calMonth, 0).getDate();
+    const firstDow = new Date(calYear, calMonth - 1, 1).getDay();
+    const leading = (firstDow + 6) % 7;
+    const cells: (string | null)[] = Array(leading).fill(null);
+    for (let d = 1; d <= daysInMonth; d++) {
+      const iso = `${calYear}-${String(calMonth).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      cells.push(iso);
+    }
+    return cells;
+  }, [calYear, calMonth]);
+
+  const selectedBook = useMemo(
+    () => (selectedBookId != null ? books.find((b) => b.id === selectedBookId) ?? null : null),
+    [books, selectedBookId]
+  );
+
+  function shiftMonth(delta: number) {
+    const d = new Date(calYear, calMonth - 1 + delta, 1);
+    setCalYear(d.getFullYear());
+    setCalMonth(d.getMonth() + 1);
+    setSelectedDay(null);
+  }
+
+  function goToday() {
+    const t = new Date();
+    const y = t.getFullYear();
+    setCalYear(y);
+    setCalMonth(t.getMonth() + 1);
+    setSelectedDay(todayIsoString());
+    userPickedYearRef.current = true;
+    setSelectedYear(y);
+  }
+
+  function handleYearChange(next: number | "all") {
+    userPickedYearRef.current = true;
+    setSelectedYear(next);
+    if (typeof next === "number" && mode === "calendar" && next !== calYear) {
+      setCalYear(next);
+      setSelectedDay(null);
+    }
+  }
+
+  if (selectedBook) {
+    return (
+      <BookDetailView
+        key={selectedBook.id}
+        book={selectedBook}
+        allBooks={books}
+        places={places}
+        userId={userId}
+        backLabel="Zpět do kalendáře"
+        onBack={() => {
+          setSelectedBookId(null);
+          void load();
+        }}
+        onChanged={() => void load()}
+        onSelectBook={(nextBook) => {
+          setSelectedBookId(nextBook.id);
+          window.scrollTo(0, 0);
+        }}
+      />
+    );
+  }
+
+  const todayIso = todayIsoString();
+  const selectedDayItems = selectedDay ? monthPartition.byDay[selectedDay] ?? [] : [];
+
+  return (
+    <div className="screen-container">
+      <div className="top-header-row">
+        <div>
+          <h1 className="large-title">Kalendář</h1>
+          <div className="header-subtitle">
+            {timelineItems.length}{" "}
+            {czechPlural(timelineItems.length, "dočtená kniha", "dočtené knihy", "dočtených knih")}
+          </div>
+        </div>
+
+        <div className="toolbar-actions">
+          <div className="segmented-control compact-segments">
+            <button
+              type="button"
+              className={`segment-btn ${mode === "calendar" ? "active" : ""}`}
+              onClick={() => setMode("calendar")}
+            >
+              Kalendář
+            </button>
+            <button
+              type="button"
+              className={`segment-btn ${mode === "timeline" ? "active" : ""}`}
+              onClick={() => setMode("timeline")}
+            >
+              Časová osa
+            </button>
+          </div>
+          {mode === "calendar" && (
+            <button type="button" className="secondary-pill-btn" onClick={goToday}>
+              Dnes
+            </button>
+          )}
+        </div>
+      </div>
+
+      {isOffline && (
+        <div className="offline-banner" role="status">
+          <WifiOff size={16} className="shrink-0" />
+          <span>{OFFLINE_BANNER_TEXT}</span>
+        </div>
+      )}
+
+      {error && (
+        <div className="ios-section">
+          <div className="ios-card">
+            <div className="ios-row error-text">{error}</div>
+          </div>
+        </div>
+      )}
+
+      <div className="stats-section">
+        <div className="stats-header-row">
+          <span className="ios-section-header" style={{ margin: 0 }}>
+            Roční statistiky
+          </span>
+          <Select<number | "all">
+            value={selectedYear}
+            options={yearOptions}
+            onChange={handleYearChange}
+            ariaLabel="Vybrat rok statistik"
+          />
+        </div>
+
+        <div className="stats-grid">
+          <div className="stat-card">
+            <div className="stat-label">Dočteno knih</div>
+            <div className="stat-value">{yearStats.finishedCount}</div>
+            <div className="stat-sub">
+              {yearStats.uniqueBooksCount !== yearStats.finishedCount
+                ? `${yearStats.uniqueBooksCount} unikátních`
+                : selectedYear === "all"
+                ? "celkem"
+                : `v roce ${selectedYear}`}
+            </div>
+          </div>
+
+          <div className="stat-card">
+            <div className="stat-label">Přečteno stran</div>
+            <div className="stat-value">
+              {yearStats.totalPages.toLocaleString("cs-CZ")}
+            </div>
+            <div className="stat-sub">
+              {yearStats.finishedCount === 0
+                ? "—"
+                : yearStats.booksWithPagesCount < yearStats.finishedCount
+                ? `z ${yearStats.booksWithPagesCount} z ${yearStats.finishedCount} knih`
+                : "ze všech knih"}
+            </div>
+          </div>
+
+          <div className="stat-card">
+            <div className="stat-label">Průměrné hodnocení</div>
+            <div className="stat-value">
+              {yearStats.averageRating != null
+                ? `★ ${yearStats.averageRating.toFixed(1).replace(".", ",")}`
+                : "—"}
+            </div>
+            <div className="stat-sub">
+              {yearStats.ratedCount > 0
+                ? `${yearStats.ratedCount} hodnoceno`
+                : "bez hodnocení"}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {!loaded && !error && (
+        <div className="center-pad secondary-text">Načítám kalendář…</div>
+      )}
+
+      {loaded && mode === "calendar" && (
+        <div className="calendar-split-layout">
+          <div className="calendar-main-col">
+            <div className="calendar-month-header">
+              <button
+                type="button"
+                className="icon-nav-btn accent-text"
+                onClick={() => shiftMonth(-1)}
+                aria-label="Předchozí měsíc"
+              >
+                <ChevronLeft size={22} />
+              </button>
+              <span className="calendar-month-title">
+                {formatMonthCzech(calYear, calMonth)}
+              </span>
+              <button
+                type="button"
+                className="icon-nav-btn accent-text"
+                onClick={() => shiftMonth(1)}
+                aria-label="Další měsíc"
+              >
+                <ChevronRight size={22} />
+              </button>
+            </div>
+
+            <div className="ios-card calendar-card">
+              <div className="calendar-grid">
+                {WEEKDAYS.map((w) => (
+                  <div key={w} className="calendar-weekday">
+                    {w}
+                  </div>
+                ))}
+                {calendarDays.map((iso, idx) => {
+                  if (!iso) {
+                    return <div key={`empty-${idx}`} className="calendar-cell empty" />;
+                  }
+                  const dayNum = parseInt(iso.slice(8, 10), 10);
+                  const dayItems = monthPartition.byDay[iso] ?? [];
+                  const isToday = iso === todayIso;
+                  const isSelected = selectedDay === iso;
+                  const first = dayItems[0];
+
+                  return (
+                    <button
+                      key={iso}
+                      type="button"
+                      className={`calendar-cell ${isSelected ? "selected" : ""}`}
+                      onClick={() => setSelectedDay(iso)}
+                    >
+                      <span className={`calendar-day-num ${isToday ? "today" : ""}`}>
+                        {dayNum}
+                      </span>
+                      {first && (
+                        <div className="calendar-poster-wrap">
+                          <BookCover
+                            coverUrl={first.book.cover_url}
+                            title={first.book.title}
+                            author={first.book.authors?.[0]}
+                            size="mini"
+                          />
+                          {dayItems.length > 1 && (
+                            <span className="calendar-count-badge">
+                              {dayItems.length}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <div className="calendar-side-col">
+            {selectedDay ? (
+              <div className="ios-section">
+                <div className="ios-section-header">{formatDayCzech(selectedDay)}</div>
+                <div className="ios-card">
+                  {selectedDayItems.length === 0 ? (
+                    <div className="ios-row secondary-text">Žádná dočtená kniha</div>
+                  ) : (
+                    selectedDayItems.map((item) => (
+                      <button
+                        key={item.reading.id}
+                        type="button"
+                        className="ios-row ios-button-row media-row"
+                        onClick={() => setSelectedBookId(item.book.id)}
+                      >
+                        <BookCover
+                          coverUrl={item.book.cover_url}
+                          title={item.book.title}
+                          author={item.book.authors?.[0]}
+                          size="thumb"
+                        />
+                        <div className="media-info">
+                          <div className="media-title">{item.book.title}</div>
+                          <div className="media-sub">{formatTimelineItemSub(item)}</div>
+                          {item.reading.rating != null && (
+                            <div className="media-rating">★ {item.reading.rating}/10</div>
+                          )}
+                        </div>
+                        <ChevronRight size={18} className="chevron-icon" />
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="ios-section">
+                <div className="ios-card">
+                  <div className="ios-row secondary-text">
+                    Vyber den v kalendáři pro zobrazení dočtených knih.
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {monthPartition.monthOnly.length > 0 && (
+              <div className="ios-section">
+                <div className="ios-section-header">
+                  Dočteno v tomto měsíci ({formatMonthCzech(calYear, calMonth)})
+                </div>
+                <div className="ios-card">
+                  {monthPartition.monthOnly.map((item) => (
+                    <button
+                      key={item.reading.id}
+                      type="button"
+                      className="ios-row ios-button-row media-row"
+                      onClick={() => setSelectedBookId(item.book.id)}
+                    >
+                      <BookCover
+                        coverUrl={item.book.cover_url}
+                        title={item.book.title}
+                        author={item.book.authors?.[0]}
+                        size="thumb"
+                      />
+                      <div className="media-info">
+                        <div className="media-title">{item.book.title}</div>
+                        <div className="media-sub">{formatTimelineItemSub(item)}</div>
+                        {item.reading.rating != null && (
+                          <div className="media-rating">★ {item.reading.rating}/10</div>
+                        )}
+                      </div>
+                      <ChevronRight size={18} className="chevron-icon" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {loaded && mode === "timeline" && visibleYearGroups.length === 0 && (
+        <div className="empty-state">
+          <CalendarIcon size={48} className="secondary-text" />
+          <h3>Zatím nic</h3>
+          <p className="secondary-text">
+            {selectedYear === "all"
+              ? "Dočtené knihy se tu objeví podle data dočtení."
+              : `V roce ${selectedYear} zatím není žádné dočtení.`}
+          </p>
+        </div>
+      )}
+
+      {loaded &&
+        mode === "timeline" &&
+        visibleYearGroups.length > 0 &&
+        visibleYearGroups.map((yearGroup) => (
+          <div key={yearGroup.year}>
+            {selectedYear === "all" && (
+              <h2 className="timeline-year-heading">
+                {yearGroup.label} · {yearGroup.finishedCount}{" "}
+                {czechPlural(
+                  yearGroup.finishedCount,
+                  "kniha",
+                  "knihy",
+                  "knih"
+                )}
+              </h2>
+            )}
+            {yearGroup.groups.map((group) => (
+              <div key={group.key} className="ios-section">
+                <div className="ios-section-header">
+                  {group.label} · {group.items.length}×
+                </div>
+                <div className="ios-card">
+                  {group.items.map((item) => (
+                    <button
+                      key={item.reading.id}
+                      type="button"
+                      className="ios-row ios-button-row media-row"
+                      onClick={() => setSelectedBookId(item.book.id)}
+                    >
+                      <BookCover
+                        coverUrl={item.book.cover_url}
+                        title={item.book.title}
+                        author={item.book.authors?.[0]}
+                        size="thumb"
+                      />
+                      <div className="media-info">
+                        <div className="media-title">{item.book.title}</div>
+                        <div className="media-sub">{formatTimelineItemSub(item)}</div>
+                        {item.reading.rating != null && (
+                          <div className="media-rating">★ {item.reading.rating}/10</div>
+                        )}
+                      </div>
+                      <ChevronRight size={18} className="chevron-icon" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        ))}
+    </div>
+  );
+}

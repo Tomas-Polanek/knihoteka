@@ -205,6 +205,30 @@ test("matchesBookSearch najde knihu podle názvu, autora, série, překladatele 
   assert.equal(matchesBookSearch(sampleBooks[0], "neexistující"), false);
 });
 
+test("matchesBookSearch podporuje české vyhledávání s diakritikou i bez diakritiky", () => {
+  const capekBook = {
+    id: 99,
+    title: "Válka s Mloky",
+    authors: ["Karel Čapek"],
+    translator: null,
+    isbn13: "9788000000015",
+    genres: ["Česká próza"],
+    series: "Klasická edice",
+  };
+
+  assert.equal(matchesBookSearch(capekBook, "čapek"), true);
+  assert.equal(matchesBookSearch(capekBook, "capek"), true);
+  assert.equal(matchesBookSearch(capekBook, "valka"), true);
+  assert.equal(matchesBookSearch(capekBook, "VÁLKA"), true);
+  assert.equal(matchesBookSearch(capekBook, "ceska proza"), true);
+  assert.equal(matchesBookSearch(capekBook, "klasicka"), true);
+  assert.equal(matchesBookSearch(sampleBooks[1], "zaklinac"), true);
+  assert.equal(matchesBookSearch(sampleBooks[1], "cas opovrzeni"), true);
+  assert.equal(matchesBookSearch(sampleBooks[1], "komarek"), true);
+  assert.equal(matchesBookSearch(sampleBooks[3], "tuckova"), true);
+  assert.equal(matchesBookSearch(sampleBooks[3], "zitkovske"), true);
+});
+
 test("filterAndSortLibraryBooks podporuje všech 5 filtrů", () => {
   const aggregated = aggregateLibraryBooks(sampleBooks, sampleReadings);
 

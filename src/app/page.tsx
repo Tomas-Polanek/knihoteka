@@ -8,12 +8,16 @@ import { ACCENTS, AccentOption, formatDayCzech, ThemeOption } from "@/lib/models
 import { APP_VERSION, IS_BETA, RELEASES } from "@/lib/changelog";
 import { AuthView } from "@/components/AuthView";
 import { SettingsView } from "@/components/SettingsView";
-import { SectionPlaceholder } from "@/components/SectionPlaceholder";
 import { LibraryView } from "@/components/LibraryView";
+import { TimelineView } from "@/components/TimelineView";
 
 type TabId = "library" | "want" | "calendar" | "settings";
 
-const SESSION_CACHE_KEYS = ["knihoteka_cached_library", "knihoteka_cached_readings"];
+const SESSION_CACHE_KEYS = [
+  "knihoteka_cached_library",
+  "knihoteka_cached_readings",
+  "knihoteka_cached_timeline",
+];
 
 function clearClientCaches() {
   for (const key of SESSION_CACHE_KEYS) {
@@ -21,6 +25,24 @@ function clearClientCaches() {
       localStorage.removeItem(key);
     } catch {
       // ignore storage errors
+    }
+  }
+  if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+    try {
+      const ctrl = navigator.serviceWorker.controller;
+      if (ctrl) {
+        ctrl.postMessage({ type: "CLEAR_RUNTIME_CACHE" });
+      } else {
+        void navigator.serviceWorker.ready
+          .then((reg) => {
+            reg.active?.postMessage({ type: "CLEAR_RUNTIME_CACHE" });
+          })
+          .catch(() => {
+            // ignore SW errors
+          });
+      }
+    } catch {
+      // ignore SW errors
     }
   }
 }
@@ -216,6 +238,7 @@ export default function HomePage() {
               key={`lib-${userId}`}
               mode="library"
               places={profile?.book_places ?? DEFAULT_PLACES}
+              userId={userId}
             />
           )}
           {tab === "want" && (
@@ -223,12 +246,14 @@ export default function HomePage() {
               key={`want-${userId}`}
               mode="want"
               places={profile?.book_places ?? DEFAULT_PLACES}
+              userId={userId}
             />
           )}
           {tab === "calendar" && (
-            <SectionPlaceholder
-              title="Kalendář"
-              subtitle="Měsíční přehled dočtených knih, časová osa čtení a roční statistiky."
+            <TimelineView
+              key={`cal-${userId}`}
+              userId={userId}
+              places={profile?.book_places ?? DEFAULT_PLACES}
             />
           )}
           {tab === "settings" && (

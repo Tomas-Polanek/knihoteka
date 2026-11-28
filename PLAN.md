@@ -87,7 +87,7 @@ flowchart LR
 | 3 | ✅ Sken čárového kódu (ZXing) + fallback „Zadat ISBN ručně“ a validace ISBN-10/13 | hotovo (`v0.5.0`) |
 | 4 | ✅ Čtení: stav, průběh, dočtení, hodnocení; detail knihy; knihovna s filtry | hotovo (`v0.6.0`) |
 | 5 | ✅ Obálky: upload do Supabase Storage (bucket `covers`, RLS podle `user_id`), komprese na klientu | hotovo (`v0.7.0`) |
-| 6 | Kalendář/časová osa, statistiky, Service Worker, Vercel deploy + cron → **v1.0.0** | 1–2 večery |
+| 6 | ✅ Kalendář/časová osa, statistiky, Service Worker *(živý Vercel deploy mimo rozsah offline zadání)* | hotovo (`v1.0.0`) |
 | 7 (volitelně) | Google Books s vlastním klíčem jako druhý zdroj; žádost o registraci na ObalkyKnih.cz; spike Z39.50 NK ČR | dle potřeby |
 
 Každý krok = verze v `package.json` + záznam v `CHANGELOG.md` + commit + tag `v0.x.y`.

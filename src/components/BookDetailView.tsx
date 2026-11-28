@@ -13,6 +13,7 @@ import {
   Pencil,
   Plus,
   Trash2,
+  WifiOff,
 } from "lucide-react";
 import { SUPABASE_URL, getMyUserId, supabase } from "@/lib/supabase";
 import {
@@ -35,6 +36,12 @@ import {
 } from "@/lib/readingLogic.mjs";
 import { getSeriesBooks } from "@/lib/libraryLogic.mjs";
 import { extractCoverStoragePathFromUrl } from "@/lib/coverImageLogic.mjs";
+import {
+  isNetworkLikeError,
+  OFFLINE_BANNER_TEXT,
+  OFFLINE_READINGS_CACHE_KEY,
+  readOfflineCache,
+} from "@/lib/offlineCache.mjs";
 import { deleteBookCoverByUrl, uploadBookCover } from "@/lib/coverUpload";
 import { BookCover } from "./BookCover";
 import { ReadingModal } from "./ReadingModal";
@@ -44,6 +51,8 @@ export interface BookDetailViewProps {
   book: Book;
   allBooks?: Book[];
   places: string[];
+  userId?: string | null;
+  backLabel?: string;
   onBack: () => void;
   onChanged: () => void;
   onSelectBook?: (book: Book) => void;
@@ -53,6 +62,8 @@ export function BookDetailView({
   book,
   allBooks = [],
   places,
+  userId = null,
+  backLabel = "Zpět do knihovny",
   onBack,
   onChanged,
   onSelectBook,
@@ -60,6 +71,7 @@ export function BookDetailView({
   const [bookDetail, setBookDetail] = useState<Book>(book);
   const [readings, setReadings] = useState<Reading[]>([]);
   const [loadingReadings, setLoadingReadings] = useState(true);
+  const [isOffline, setIsOffline] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expandedDesc, setExpandedDesc] = useState(false);
 
@@ -121,6 +133,7 @@ export function BookDetailView({
       setProgressMsg(null);
       setUploadingCover(false);
       setCoverActionError(null);
+      setIsOffline(false);
       setError(null);
     }
   }, [book.id]);
@@ -129,7 +142,7 @@ export function BookDetailView({
     const reqId = ++bookDetailReqIdRef.current;
     const targetBookId = book.id;
     try {
-      const uid = await getMyUserId();
+      const uid = userId ?? (await getMyUserId());
       const { data, error: err } = await supabase
         .from("books")
         .select("*")
@@ -144,7 +157,7 @@ export function BookDetailView({
     } catch {
       // keep existing bookDetail if single refresh fails
     }
-  }, [book.id]);
+  }, [book.id, userId]);
 
   useEffect(() => {
     return () => {
@@ -155,9 +168,44 @@ export function BookDetailView({
   const loadReadings = useCallback(async () => {
     const reqId = ++readingsReqIdRef.current;
     const targetBookId = book.id;
+    const storage = typeof window !== "undefined" ? window.localStorage : null;
     setLoadingReadings(true);
+
+    const resolveOfflineUid = async (): Promise<string | null> => {
+      if (userId) return userId;
+      try {
+        return await getMyUserId();
+      } catch {
+        return book.user_id || null;
+      }
+    };
+
+    const tryOfflineReadings = async (): Promise<boolean> => {
+      const uid = await resolveOfflineUid();
+      if (reqId !== readingsReqIdRef.current || activeBookIdRef.current !== targetBookId) {
+        return true;
+      }
+      const cached = readOfflineCache<Reading[]>(storage, OFFLINE_READINGS_CACHE_KEY, uid);
+      if (Array.isArray(cached)) {
+        const filtered = cached.filter((r) => r.book_id === targetBookId);
+        setReadings(sortReadingsForDetail(filtered));
+        setIsOffline(true);
+        setError(null);
+        return true;
+      }
+      return false;
+    };
+
     try {
-      const uid = await getMyUserId();
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        const usedCache = await tryOfflineReadings();
+        if (!usedCache && reqId === readingsReqIdRef.current && activeBookIdRef.current === targetBookId) {
+          setError("Jste offline a pro tuto knihu zatím nejsou uložená data čtení.");
+        }
+        return;
+      }
+
+      const uid = userId ?? (await getMyUserId());
       const { data, error: err } = await supabase
         .from("readings")
         .select("*")
@@ -169,9 +217,16 @@ export function BookDetailView({
       if (err) throw err;
       const sorted = sortReadingsForDetail((data as Reading[]) ?? []);
       setReadings(sorted);
+      setIsOffline(false);
       setError(null);
     } catch (e) {
       if (reqId !== readingsReqIdRef.current || activeBookIdRef.current !== targetBookId) {
+        return;
+      }
+      if ((typeof navigator !== "undefined" && navigator.onLine === false) || isNetworkLikeError(e)) {
+        const usedCache = await tryOfflineReadings();
+        if (usedCache) return;
+        setError("Jste offline a pro tuto knihu zatím nejsou uložená data čtení.");
         return;
       }
       setError(e instanceof Error ? e.message : "Chyba při načítání historie čtení.");
@@ -180,7 +235,7 @@ export function BookDetailView({
         setLoadingReadings(false);
       }
     }
-  }, [book.id]);
+  }, [book.id, book.user_id, userId]);
 
   useEffect(() => {
     void loadReadings();
@@ -188,6 +243,17 @@ export function BookDetailView({
       readingsReqIdRef.current += 1;
     };
   }, [loadReadings]);
+
+  useEffect(() => {
+    const onOnline = () => {
+      void loadBookDetail();
+      void loadReadings();
+    };
+    window.addEventListener("online", onOnline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+    };
+  }, [loadBookDetail, loadReadings]);
 
   const stats = useMemo(() => computeBookReadingStats(readings), [readings]);
   const activeReading = stats.activeReading;
@@ -327,21 +393,25 @@ export function BookDetailView({
   }
 
   async function toggleWantToRead() {
+    const targetBookId = activeBookIdRef.current;
     const next = !bookDetail.want_to_read;
     setBookDetail((prev) => ({ ...prev, want_to_read: next }));
     const { error: err } = await supabase
       .from("books")
       .update({ want_to_read: next })
-      .eq("id", bookDetail.id);
+      .eq("id", targetBookId);
     if (err) {
-      setBookDetail((prev) => ({ ...prev, want_to_read: !next }));
-      setError(err.message);
+      if (mountedRef.current && activeBookIdRef.current === targetBookId) {
+        setBookDetail((prev) => ({ ...prev, want_to_read: !next }));
+        setError(err.message);
+      }
       return;
     }
     onChanged();
   }
 
   async function confirmDeleteReading(r: Reading) {
+    const targetBookId = activeBookIdRef.current;
     setToDeleteReading(null);
     const snapshot = readings;
     setReadings((prev) => prev.filter((item) => item.id !== r.id));
@@ -350,8 +420,10 @@ export function BookDetailView({
       if (err) throw err;
       onChanged();
     } catch (e) {
-      setReadings(snapshot);
-      setError(mapReadingDbError(e));
+      if (mountedRef.current && activeBookIdRef.current === targetBookId) {
+        setReadings(snapshot);
+        setError(mapReadingDbError(e));
+      }
     }
   }
 
@@ -513,7 +585,7 @@ export function BookDetailView({
       <div className="top-navbar">
         <button type="button" className="nav-back-btn" onClick={onBack}>
           <ChevronLeft size={22} />
-          <span className="label-wide">Zpět do knihovny</span>
+          <span className="label-wide">{backLabel}</span>
           <span className="label-narrow">Zpět</span>
         </button>
         <div className="nav-inline-title">{bookDetail.title}</div>
@@ -605,6 +677,13 @@ export function BookDetailView({
           </div>
         </div>
       </div>
+
+      {isOffline && (
+        <div className="offline-banner" role="status">
+          <WifiOff size={16} className="shrink-0" />
+          <span>{OFFLINE_BANNER_TEXT}</span>
+        </div>
+      )}
 
       {error && (
         <div className="ios-section">

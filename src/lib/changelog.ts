@@ -4,11 +4,21 @@ export interface Release {
   items: string[];
 }
 
-export const APP_VERSION = "0.7.0";
-export const BUILD_NUMBER = "7";
+export const APP_VERSION = "1.0.0";
+export const BUILD_NUMBER = "8";
 export const IS_BETA = APP_VERSION.startsWith("0.");
 
 export const RELEASES: Release[] = [
+  {
+    version: "1.0.0",
+    date: "2026-11-28",
+    items: [
+      "Kalendář a časová osa dočtených knih (TimelineView) s přepínáním pohledů, tlačítkem Dnes, přesností data (den / měsíc / rok) a proklikem do detailu knihy.",
+      "Roční statistiky čtení (počet dočtených knih, přečtené strany a průměrné hodnocení) s přepínačem roku i souhrnem za všechny roky.",
+      "Service Worker (public/sw.js) a klientská offline cache vázaná na uživatele pro prohlížení uložené knihovny, detailů i kalendáře bez signálu.",
+      "Nová PWA ikona icon.png (1024×1024 px) pro iPhone / iOS Plochu a úprava manifest.json.",
+    ],
+  },
   {
     version: "0.7.0",
     date: "2026-11-28",
