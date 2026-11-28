@@ -4,11 +4,20 @@ export interface Release {
   items: string[];
 }
 
-export const APP_VERSION = "1.0.2";
-export const BUILD_NUMBER = "10";
+export const APP_VERSION = "1.1.0";
+export const BUILD_NUMBER = "11";
 export const IS_BETA = APP_VERSION.startsWith("0.");
 
 export const RELEASES: Release[] = [
+  {
+    version: "1.1.0",
+    date: "2026-11-29",
+    items: [
+      "Napojeno oficiální Apple Books API (country=cz, zdarma bez klíče) jako primární zdroj ostrých 600×900 Retina obálek při vyhledávání i skenování ISBN.",
+      "V detailu knihy přibyla volba „Vyhledat obálku online“ pro rychlou výměnu obálky u již uložených knih.",
+      "Rozšířena offline cache Service Workeru o obálky z Apple Books CDN (*.mzstatic.com).",
+    ],
+  },
   {
     version: "1.0.2",
     date: "2026-11-29",

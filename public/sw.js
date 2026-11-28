@@ -215,7 +215,7 @@ function isCoverRequest(parsed, appOrigin, destination) {
     return destination === "image" || IMAGE_EXT_RE.test(normalizedPath);
   }
 
-  if (ALLOWED_COVER_HOSTS.indexOf(host) !== -1) {
+  if (ALLOWED_COVER_HOSTS.indexOf(host) !== -1 || host.endsWith(".mzstatic.com")) {
     return true;
   }
 

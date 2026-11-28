@@ -235,7 +235,7 @@ export function isCoverImageRequest(urlString, appOrigin, destination = "") {
     return destination === "image" || IMAGE_EXT_RE.test(normalizedPath);
   }
 
-  if (ALLOWED_COVER_HOSTS.includes(host)) {
+  if (ALLOWED_COVER_HOSTS.includes(host) || host.endsWith(".mzstatic.com")) {
     return true;
   }
 

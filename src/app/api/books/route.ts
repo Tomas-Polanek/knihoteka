@@ -2,17 +2,24 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { isSupabaseConfigured, SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase";
 import { createKnihovnyClient } from "../../../../prototype/src/knihovny.mjs";
+import { createAppleBooksClient } from "../../../../prototype/src/applebooks.mjs";
 import { createGoogleBooksClient } from "../../../../prototype/src/google.mjs";
 import { createOpenLibraryClient } from "../../../../prototype/src/openlibrary.mjs";
 import { lookupBookMetadata } from "../../../../prototype/src/aggregate.mjs";
 
 const knihovnyClient = createKnihovnyClient({
-  userAgent: "Knihoteka/0.4 (https://github.com/Tomas-Polanek/knihoteka)",
+  userAgent: "Knihoteka/1.1 (https://github.com/Tomas-Polanek/knihoteka)",
   timeoutMs: 15000,
 });
 
+const appleBooksClient = createAppleBooksClient({
+  userAgent: "Knihoteka/1.1 (https://github.com/Tomas-Polanek/knihoteka)",
+  country: "cz",
+  timeoutMs: 10000,
+});
+
 const openLibraryClient = createOpenLibraryClient({
-  userAgent: "Knihoteka/0.4 (https://github.com/Tomas-Polanek/knihoteka)",
+  userAgent: "Knihoteka/1.1 (https://github.com/Tomas-Polanek/knihoteka)",
   timeoutMs: 15000,
 });
 
@@ -60,6 +67,7 @@ export async function GET(req: NextRequest) {
   try {
     const result = await lookupBookMetadata(q, {
       knihovny: knihovnyClient,
+      apple: appleBooksClient,
       google: getGoogleClient(),
       openLibrary: openLibraryClient,
       limit,

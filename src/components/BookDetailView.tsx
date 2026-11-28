@@ -12,6 +12,7 @@ import {
   PauseCircle,
   Pencil,
   Plus,
+  Search,
   Trash2,
   WifiOff,
 } from "lucide-react";
@@ -43,6 +44,7 @@ import {
   readOfflineCache,
 } from "@/lib/offlineCache.mjs";
 import { deleteBookCoverByUrl, uploadBookCover } from "@/lib/coverUpload";
+import { searchBooksApi } from "@/lib/bookSearch";
 import { BookCover } from "./BookCover";
 import { ReadingModal } from "./ReadingModal";
 import { AddBookModal } from "./AddBookModal";
@@ -92,6 +94,12 @@ export function BookDetailView({
   const [progressMsg, setProgressMsg] = useState<string | null>(null);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [coverActionError, setCoverActionError] = useState<string | null>(null);
+  const [coverPickerOpen, setCoverPickerOpen] = useState(false);
+  const [coverPickerLoading, setCoverPickerLoading] = useState(false);
+  const [coverPickerError, setCoverPickerError] = useState<string | null>(null);
+  const [coverCandidates, setCoverCandidates] = useState<
+    Array<{ url: string; title: string; sources: string[] }>
+  >([]);
 
   const coverFileInputRef = useRef<HTMLInputElement | null>(null);
   const prevBookIdRef = useRef<number>(book.id);
@@ -546,6 +554,62 @@ export function BookDetailView({
       ) {
         setUploadingCover(false);
       }
+    }
+  }
+
+  async function openCoverPicker() {
+    setCoverPickerOpen(true);
+    setCoverPickerLoading(true);
+    setCoverPickerError(null);
+    setCoverCandidates([]);
+    try {
+      const q = [bookDetail.title, bookDetail.authors?.[0]].filter(Boolean).join(" ");
+      const res = await searchBooksApi(q, 10);
+      const seen = new Set<string>();
+      const list: Array<{ url: string; title: string; sources: string[] }> = [];
+      for (const item of res.results) {
+        if (item.coverUrl && !seen.has(item.coverUrl)) {
+          seen.add(item.coverUrl);
+          list.push({
+            url: item.coverUrl,
+            title: item.title,
+            sources: item.usedSources,
+          });
+        }
+      }
+      setCoverCandidates(list);
+      if (list.length === 0) {
+        setCoverPickerError("Pro tuto knihu nebyly nalezeny žádné online obálky.");
+      }
+    } catch (e) {
+      setCoverPickerError(e instanceof Error ? e.message : "Nepodařilo se vyhledat obálky.");
+    } finally {
+      setCoverPickerLoading(false);
+    }
+  }
+
+  async function applyPickedCover(nextUrl: string) {
+    if (uploadingCover) return;
+    setUploadingCover(true);
+    setCoverActionError(null);
+    const previousCoverUrl = bookDetail.cover_url;
+    try {
+      const uid = userId ?? (await getMyUserId());
+      const { error: updateErr } = await supabase
+        .from("books")
+        .update({ cover_url: nextUrl })
+        .eq("id", bookDetail.id);
+      if (updateErr) throw updateErr;
+      if (previousCoverUrl && previousCoverUrl !== nextUrl) {
+        await deleteBookCoverByUrl(previousCoverUrl, uid).catch(() => {});
+      }
+      setBookDetail((prev) => ({ ...prev, cover_url: nextUrl }));
+      setCoverPickerOpen(false);
+      onChanged();
+    } catch (e) {
+      setCoverActionError(e instanceof Error ? e.message : "Nepodařilo se uložit obálku.");
+    } finally {
+      setUploadingCover(false);
     }
   }
 
@@ -1140,6 +1204,15 @@ export function BookDetailView({
                   ? "Změnit / vyfotit obálku"
                   : "Nahrát vlastní obálku"}
               </button>
+              <button
+                type="button"
+                className="ios-row ios-button-row accent-text"
+                disabled={uploadingCover}
+                onClick={() => void openCoverPicker()}
+              >
+                <Search size={16} style={{ marginRight: 8 }} />
+                Vyhledat obálku online
+              </button>
               {hasOwnStorageCover && (
                 <button
                   type="button"
@@ -1225,6 +1298,83 @@ export function BookDetailView({
               >
                 Smazat
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {coverPickerOpen && (
+        <div className="modal-backdrop" onClick={() => setCoverPickerOpen(false)}>
+          <div
+            className="modal-sheet"
+            style={{ maxWidth: 560 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-navbar">
+              <button
+                type="button"
+                className="nav-btn"
+                onClick={() => setCoverPickerOpen(false)}
+              >
+                Zavřít
+              </button>
+              <div className="nav-title">Vybrat obálku</div>
+              <span className="nav-btn-placeholder" />
+            </div>
+            <div className="modal-body">
+              {coverPickerLoading && (
+                <div className="center-pad secondary-text">Hledám obálky v Apple Books a Google…</div>
+              )}
+              {coverPickerError && (
+                <div className="ios-section">
+                  <div className="ios-card">
+                    <div className="ios-row secondary-text">{coverPickerError}</div>
+                  </div>
+                </div>
+              )}
+              {!coverPickerLoading && coverCandidates.length > 0 && (
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fill, minmax(112px, 1fr))",
+                    gap: 12,
+                  }}
+                >
+                  {coverCandidates.map((c) => (
+                    <button
+                      key={c.url}
+                      type="button"
+                      disabled={uploadingCover}
+                      onClick={() => void applyPickedCover(c.url)}
+                      style={{
+                        background: "transparent",
+                        border: "none",
+                        padding: 0,
+                        textAlign: "left",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <BookCover coverUrl={c.url} title={c.title} size="card" />
+                      <div
+                        className="secondary-text"
+                        style={{
+                          fontSize: 11,
+                          marginTop: 5,
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                        }}
+                      >
+                        {c.sources.includes("apple")
+                          ? "Apple Books"
+                          : c.sources.includes("google")
+                          ? "Google Books"
+                          : "Open Library"}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>

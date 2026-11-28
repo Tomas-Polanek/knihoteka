@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0 (2026-11-29)
+- **Apple Books API (`prototype/src/applebooks.mjs` + `/api/books`)**: napojeno bezplatné veřejné Apple Books / iTunes Search API (`country=cz`) bez nutnosti API klíče jako primární zdroj ostrých `600×900` Retina obálek při fulltextovém vyhledávání i skenování ISBN (s párováním podle názvu a autora k českým metadatům z Knihovny.cz).
+- **Výběr obálky online (`BookDetailView`)**: nová akce „Vyhledat obálku online“ v detailu knihy pro snadnou výměnu obálky u již uložených knih z galerie nalezených obálek.
+- **Offline cache (`swCachePolicy.mjs`, `public/sw.js`, `next.config.mjs`)**: povoleny obálky z Apple Books CDN (`*.mzstatic.com`) a doplněny unit testy v `prototype/test/applebooks.test.mjs`.
+
 ## 1.0.2 (2026-11-29)
 - **Ostré náhledy obálek (`BookCover`)**: automatické načítání vyššího rozlišení obálek z Google Books (`zoom=0` bez `edge=curl` místo 128px `zoom=1`) a Open Library (`-L.jpg`) pro karty v knihovně i detail knihy, včetně fallbacku na původní URL při chybě nebo prázdném obrázku.
 

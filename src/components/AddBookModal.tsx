@@ -30,6 +30,7 @@ type ModalMode = "search" | "form";
 
 function sourceBadgeLabel(src: string): string {
   if (src === "knihovny") return "Knihovny.cz";
+  if (src === "apple") return "Apple Books";
   if (src === "google") return "Google";
   if (src === "openlibrary") return "Open Library";
   return src;

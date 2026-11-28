@@ -14,9 +14,10 @@ export interface AggregatedBookCandidate {
   workKey: string | null;
   editionKey: string | null;
   inconsistent: boolean;
-  usedSources: Array<"knihovny" | "google" | "openlibrary">;
+  usedSources: Array<"knihovny" | "apple" | "google" | "openlibrary">;
   urls: {
     knihovny: string | null;
+    apple: string | null;
     google: string | null;
     openlibrary: string | null;
   };
@@ -50,11 +51,16 @@ declare module "../../prototype/src/openlibrary.mjs" {
   export function createOpenLibraryClient(opts?: Record<string, unknown>): unknown;
 }
 
+declare module "../../prototype/src/applebooks.mjs" {
+  export function createAppleBooksClient(opts?: Record<string, unknown>): unknown;
+}
+
 declare module "../../prototype/src/aggregate.mjs" {
   export function lookupBookMetadata(
     queryOrIsbn: string,
     opts?: {
       knihovny?: unknown;
+      apple?: unknown;
       google?: unknown;
       openLibrary?: unknown;
       limit?: number;
