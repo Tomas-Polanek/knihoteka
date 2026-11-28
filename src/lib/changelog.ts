@@ -4,11 +4,19 @@ export interface Release {
   items: string[];
 }
 
-export const APP_VERSION = "1.1.0";
-export const BUILD_NUMBER = "11";
+export const APP_VERSION = "1.2.0";
+export const BUILD_NUMBER = "12";
 export const IS_BETA = APP_VERSION.startsWith("0.");
 
 export const RELEASES: Release[] = [
+  {
+    version: "1.2.0",
+    date: "2026-11-29",
+    items: [
+      "Nový importér knih z Kindle a Goodreads (Nastavení → Import z Kindle / Goodreads): podporuje Goodreads CSV, Amazon Kindle GDPR CSV i My Clippings.txt.",
+      "Automatická detekce duplicit proti stávající knihovně, výběr knih v náhledu a volitelné dohledání ostrých obálek i metadat přes Apple Books a Knihovny.cz.",
+    ],
+  },
   {
     version: "1.1.0",
     date: "2026-11-29",

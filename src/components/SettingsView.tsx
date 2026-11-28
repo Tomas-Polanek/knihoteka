@@ -30,11 +30,13 @@ import { ACCENTS, AccentOption, formatDayCzech, ThemeOption } from "@/lib/models
 import { AdminAPI, AdminUser } from "@/lib/admin";
 import { APP_VERSION, BUILD_NUMBER, IS_BETA, RELEASES } from "@/lib/changelog";
 import { Select } from "./Select";
+import { ImportScreen } from "./ImportScreen";
 
 type SubScreen =
   | { type: "root" }
   | { type: "password" }
   | { type: "places" }
+  | { type: "import" }
   | { type: "users" }
   | { type: "userDetail"; user: AdminUser; isLastAdmin: boolean }
   | { type: "userPassword"; user: AdminUser }
@@ -93,6 +95,10 @@ export function SettingsView({
         onSavePlaces={onSavePlaces}
       />
     );
+  }
+
+  if (sub.type === "import") {
+    return <ImportScreen onBack={() => setSub({ type: "root" })} />;
   }
 
   if (sub.type === "users") {
@@ -227,6 +233,20 @@ export function SettingsView({
             onClick={() => setSub({ type: "places" })}
           >
             <span>Moje místa</span>
+            <ChevronRight size={18} className="chevron-icon" />
+          </button>
+        </div>
+      </div>
+
+      <div className="ios-section">
+        <div className="ios-section-header">Import dat</div>
+        <div className="ios-card">
+          <button
+            type="button"
+            className="ios-row ios-button-row space-between"
+            onClick={() => setSub({ type: "import" })}
+          >
+            <span>Import z Kindle / Goodreads</span>
             <ChevronRight size={18} className="chevron-icon" />
           </button>
         </div>

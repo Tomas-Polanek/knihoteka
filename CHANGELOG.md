@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0 (2026-11-29)
+- **Import z Kindle / Goodreads (`Nastavení → Import z Kindle / Goodreads`, `ImportScreen`, `kindleImport.mjs`)**: lokální klientský parser bez omezení počtu knih (limit velikosti souboru 10 MB) podporující **Goodreads CSV**, **Amazon Kindle GDPR CSV** i **My Clippings.txt** z Kindle přes USB.
+- **Chytrý import**: automatická detekce duplicit podle ISBN-13 i názvu/autora bez diakritiky, interaktivní výběr knih v náhledu, volitelné automatické dohledání ostrých obálek a metadat přes `/api/books` (Apple Books + Knihovny.cz + Google Books), ukazatel průběhu a unit testy (`src/lib/kindleImport.test.mjs`).
+
 ## 1.1.0 (2026-11-29)
 - **Apple Books API (`prototype/src/applebooks.mjs` + `/api/books`)**: napojeno bezplatné veřejné Apple Books / iTunes Search API (`country=cz`) bez nutnosti API klíče jako primární zdroj ostrých `600×900` Retina obálek při fulltextovém vyhledávání i skenování ISBN (s párováním podle názvu a autora k českým metadatům z Knihovny.cz).
 - **Výběr obálky online (`BookDetailView`)**: nová akce „Vyhledat obálku online“ v detailu knihy pro snadnou výměnu obálky u již uložených knih z galerie nalezených obálek.
