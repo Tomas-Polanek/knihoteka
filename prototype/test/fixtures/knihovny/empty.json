@@ -1,0 +1,9 @@
+{
+  "recordedAt": "2026-11-28T12:34:52.356Z",
+  "path": "/api/v1/search?lookfor=9789999999999&type=AllFields&limit=5&field[]=id&field[]=title&field[]=authors&field[]=formats&field[]=languages&field[]=isbns&field[]=publicationDates&field[]=publishers&field[]=physicalDescriptions&field[]=series&field[]=subjects&field[]=summary&field[]=cnb",
+  "status": 200,
+  "body": {
+    "resultCount": 0,
+    "status": "OK"
+  }
+}

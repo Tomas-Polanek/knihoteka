@@ -1,0 +1,133 @@
+{
+  "recordedAt": "2026-11-28T12:33:06.503Z",
+  "path": "/api/v1/search?lookfor=9788074919404&type=ISN&limit=5&field[]=id&field[]=title&field[]=authors&field[]=formats&field[]=languages&field[]=isbns&field[]=publicationDates&field[]=publishers&field[]=physicalDescriptions&field[]=series&field[]=subjects&field[]=summary&field[]=cnb",
+  "status": 200,
+  "body": {
+    "resultCount": 3,
+    "records": [
+      {
+        "id": "mkor.222365",
+        "title": "Hana",
+        "authors": {
+          "primary": {
+            "Alena Mornštajnová, 1963-": []
+          },
+          "secondary": [],
+          "corporate": []
+        },
+        "formats": [
+          "0/BOOKS/"
+        ],
+        "languages": [],
+        "isbns": [
+          "978-80-7491-940-4"
+        ],
+        "publicationDates": [
+          "2017"
+        ],
+        "publishers": [
+          "Host,"
+        ],
+        "physicalDescriptions": [
+          "306 stran ; 21 cm"
+        ],
+        "series": [],
+        "subjects": [
+          [
+            "skutečné příběhy"
+          ],
+          [
+            "romány pro ženy"
+          ],
+          [
+            "psychologické romány"
+          ]
+        ],
+        "summary": [
+          "Je zima roku 1954 a devítiletá Mira se přes zákaz rodičů vypraví k řece jezdit na ledových krách. Spadne do vody, čímž se její neposlušnost prozradí, a je za to potrestána tím, že na rodinné oslavě nedostane zákusek. Nevinná příhoda z dětství však pro Miru znamená zásadní životní zvrat. Následuje tragédie, která ji na dlouhá léta připoutá k nemluvné a depresivní tetě Haně a odhalí pohnutou rodinnou historii, jež nadále popluje s proudem jejího života jako ledová kra. Příběh vychází ze skutečných událostí."
+        ],
+        "cnb": "cnb002883522"
+      },
+      {
+        "id": "bookport.530580726",
+        "title": "Hana",
+        "authors": {
+          "primary": {
+            "Alena Mornštajnová": []
+          },
+          "secondary": [],
+          "corporate": []
+        },
+        "formats": [
+          "0/EBOOK/"
+        ],
+        "languages": [],
+        "isbns": [
+          "978-80-7577-081-3",
+          "978-80-7577-082-0",
+          "978-80-7491-940-4"
+        ],
+        "publicationDates": [
+          "2017"
+        ],
+        "publishers": [
+          "Host"
+        ],
+        "physicalDescriptions": [
+          "1 online zdroj (310 stran)"
+        ],
+        "series": [],
+        "subjects": [
+          [
+            "Česká současná beletrie"
+          ]
+        ],
+        "summary": [
+          "Vyprávění o kdysi šťastné rodině stíhané velkými dějinami"
+        ]
+      },
+      {
+        "id": "palmknihy.173205",
+        "title": "Hana",
+        "authors": {
+          "primary": {
+            "Alena Mornštajnová, 1963-": []
+          },
+          "secondary": [],
+          "corporate": []
+        },
+        "formats": [
+          "0/EBOOK/"
+        ],
+        "languages": [],
+        "isbns": [
+          "978-80-7491-940-4"
+        ],
+        "publicationDates": [
+          "2017"
+        ],
+        "publishers": [
+          "Host,"
+        ],
+        "physicalDescriptions": [
+          "306 stran ; 21 cm"
+        ],
+        "series": [],
+        "subjects": [
+          [
+            "české romány"
+          ],
+          [
+            "Czech fiction"
+          ]
+        ],
+        "summary": [
+          "Devítiletá Mira neumí poslouchat, čímž rozzlobila maminku a za trest nedostala při oslavě maminčiných třicátých narozenin v roce 1954 zákusek. To rozhodlo zcela zásadně o jejím příštím životě. Následná tragédie připoutá Miru k její podivínské nemluvné a podivně zestárlé tetě Haně. I v depresivních kulisách jejího domova se dívka snaží žít normální život. Jak dospívá, objevuje stopy rodinné minulosti, kterým nerozumí. Co se to tetě Haně stalo, že je taková, jaká je..? Je třeba vrátit se ve vyprávění do předválečné minulosti, v níž se v domě uprostřed moravského maloměsta odehrával poklidný život Miřiny babičky a jejích mladých dcer - tety Hany i maminky Rosy. Mohly prožít běžný život, kdyby se neblížila válka - a kdyby nebyly Židovky... Ve zrychlujícím se běhu událostí učiní zamilovaná Hana jedno zásadně mylné rozhodnutí - a od té chvíle není návratu. Hana se stává tím, kdo přináší svým nejbližším neštěstí, jehož strůjcem ovšem není ona, ale vražedná mašinerie nacistického \"konečného řešení židovské otázky\". Pocit provinění se táhne jejím životem přes všechno prožité utrpení i hluboko do poválečné doby, Hana se však nedokáže nikomu svěřit, protože lidi, kteří neprožili, nevědí, - a ani vědět nechtějí: \"Radili mi, že mám zapomenout, protože nechtěli slyšet, co bych mohla vyprávět... \" Může i v troskách, které za sebou Hana vidí, najít nový smysl života? Ve strhujícím tempu a se smyslem pro dramatičnost líčený, zdánlivě zcela věcný, nesentimentální, a přitom či právě proto nesmírně dojemný příběh sepsala autorka podle skutečných událostí.",
+          "Může si člověk odpustit, pokud způsobil utrpení svým blízkým? I když je nevinen a stal se jen bezmocným nástrojem osudu? V příběhu členek jedné židovské rodiny před a během války zahrálo jedno dívčí rozhodnutí velmi zásadní roli..."
+        ],
+        "cnb": "cnb002883522"
+      }
+    ],
+    "status": "OK"
+  }
+}

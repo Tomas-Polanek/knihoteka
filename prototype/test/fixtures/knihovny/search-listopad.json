@@ -1,0 +1,323 @@
+{
+  "recordedAt": "2026-11-28T12:35:41.716Z",
+  "path": "/api/v1/search?lookfor=Listop%C3%A1d%20Morn%C5%A1tajnov%C3%A1&type=AllFields&filter[]=record_format_facet_mv:\"0/BOOKS/\"&filter[]=language:\"Czech\"&limit=5&field[]=id&field[]=title&field[]=authors&field[]=formats&field[]=languages&field[]=isbns&field[]=publicationDates&field[]=publishers&field[]=physicalDescriptions&field[]=series&field[]=subjects&field[]=summary&field[]=cnb",
+  "status": 200,
+  "body": {
+    "resultCount": 8,
+    "records": [
+      {
+        "id": "cbvk.CbvkUsCat*1157148",
+        "title": "Listopád",
+        "authors": {
+          "primary": {
+            "Alena Mornštajnová, 1963-": []
+          },
+          "secondary": {
+            "Host (vydavatelství)": []
+          },
+          "corporate": []
+        },
+        "formats": [
+          "0/BOOKS/"
+        ],
+        "languages": [],
+        "isbns": [
+          "978-80-275-0811-2"
+        ],
+        "publicationDates": [
+          "2022"
+        ],
+        "publishers": [
+          "Host,"
+        ],
+        "physicalDescriptions": [
+          "292 stran ; 20 cm"
+        ],
+        "series": [],
+        "subjects": [
+          [
+            "1989"
+          ],
+          [
+            "Sametová revoluce (1989 : Československo)"
+          ],
+          [
+            "fiktivní dějiny"
+          ],
+          [
+            "české romány"
+          ]
+        ],
+        "summary": [
+          "Román vypráví příběh dvou žen ve světě, ve kterém události listopadu 1989 místo kýžené svobody přinesly jen tvrdší diktaturu.V noci z dvacátého šestého na dvacátého sedmého listopadu roku 1989 vyvlekli vojáci ve všech zemích Varšavské smlouvy muže a ženy ven z jejich domovů jen v pyžamech a nočních košilích a spoutané je naložili do vojenských transportérů. Jednou z těchto žen je i Maja, která tak ze dne na den přijde o manžela i dvě malé děti. V ženské věznici jí naději dodávají jen dopisy, které píše své dceři Leničce. V nově zřízené \"ozdravovně\" mezitím vyrůstá malá Magda. Tu rodičům odebrali, aby se v dospělosti přidala k nové generaci komunistických kádrů. Jejich příběhy k sobě mají velmi blízko, dokáží si ale k sobě najít cestu?"
+        ],
+        "cnb": "cnb003428172"
+      },
+      {
+        "id": "kjm.KjmUsCat*0040074",
+        "title": "Listopád",
+        "authors": {
+          "primary": {
+            "Alena Mornštajnová, 1963-": []
+          },
+          "secondary": [],
+          "corporate": []
+        },
+        "formats": [
+          "0/BOOKS/"
+        ],
+        "languages": [],
+        "isbns": [
+          "978-80-275-0593-7"
+        ],
+        "publicationDates": [
+          "2021"
+        ],
+        "publishers": [
+          "Host,"
+        ],
+        "physicalDescriptions": [
+          "292 stran ; 21 cm"
+        ],
+        "series": [
+          {
+            "name": "Román (Host)"
+          }
+        ],
+        "subjects": [
+          [
+            "česká literatura"
+          ],
+          [
+            "fiktivní dějiny"
+          ],
+          [
+            "Sametová revoluce (1989 : Československo)"
+          ],
+          [
+            "komunismus"
+          ],
+          [
+            "totalitarismus"
+          ],
+          [
+            "literární ceny"
+          ],
+          [
+            "Cena Česká kniha 2022"
+          ],
+          [
+            "české romány"
+          ]
+        ],
+        "summary": [
+          "V noci z dvacátého šestého na dvacátého sedmého listopadu roku 1989 vyvlekli vojáci ve všech zemích Varšavské smlouvy muže a ženy ven z jejich domovů a spoutané je naložili do vojenských transportérů. Jednou z těchto žen je i Maja, která tak ze dne na den přijde o manžela i dvě malé děti..."
+        ],
+        "cnb": "cnb003319649"
+      },
+      {
+        "id": "mkuo.100650",
+        "title": "Les v domě",
+        "authors": {
+          "primary": {
+            "Alena Mornštajnová, 1963-": []
+          },
+          "secondary": [],
+          "corporate": []
+        },
+        "formats": [
+          "0/BOOKS/"
+        ],
+        "languages": [],
+        "isbns": [
+          "9788027515868"
+        ],
+        "publicationDates": [
+          "2023"
+        ],
+        "publishers": [
+          "Host,"
+        ],
+        "physicalDescriptions": [
+          "297 stran ; 21 cm"
+        ],
+        "series": [],
+        "subjects": [
+          [
+            "české romány"
+          ]
+        ],
+        "summary": [
+          "Dramatický příběh o tom, že nic v životě není takové, jak to na první pohled vypadá, a že žádné tajemství není nikdy pohřbeno tak hluboko, aby se nedalo vykopat. Říkají jí Cácora a vypadá to, že je na světě nedopatřením a jakoby navíc. Otec kamsi zmizel při povodních, matka utíká před odpovědností k milencům a alkoholu -- a Cácora zůstala viset na krku nevraživé babičce, která obhospodařuje zahradnictví a je přesvědčená o tom, že všechno špatné lze v životě jednoduše vyhubit jako žravé plzáky. Nebo o tom prostě nemluvit. Jenže všude kolem je les, ve kterém se skrývá cosi hrozivého, a Cácora jednoho dne mluvit začne... Nakladatelská anotace."
+        ],
+        "cnb": "cnb003515778"
+      },
+      {
+        "id": "mzk.MZK01-001849843",
+        "title": "[Milan Kundera - Kniha smíchu a zapomnění : service de presse listopad 2017 až březen 2018] : [kniha výstřižků]",
+        "authors": {
+          "primary": [],
+          "secondary": {
+            "ATLANTIS®, spol. s r. o.": []
+          },
+          "corporate": []
+        },
+        "formats": [
+          "0/BOOKS/"
+        ],
+        "languages": [],
+        "isbns": [],
+        "publicationDates": [
+          "[mezi 2017 a 2018]"
+        ],
+        "publishers": [
+          "[Atlantis],"
+        ],
+        "physicalDescriptions": [
+          "166 nečíslovaných listů ; 30 cm"
+        ],
+        "series": [],
+        "subjects": [
+          [
+            "Kundera, Milan,",
+            "1929-",
+            "Kniha smíchu a zapomnění.",
+            "Česky"
+          ],
+          [
+            "české romány"
+          ],
+          [
+            "Czech fiction"
+          ],
+          [
+            "recenze"
+          ],
+          [
+            "reviews"
+          ]
+        ],
+        "summary": []
+      },
+      {
+        "id": "nkp.NKC01-003548518",
+        "title": "Stefan Michael Newerkla",
+        "authors": {
+          "primary": {
+            "Stefan Newerkla, 1972-": []
+          },
+          "secondary": {
+            "Pavel Kosek, 1972-": [],
+            "Tomáš Kubíček, 1966-": []
+          },
+          "corporate": []
+        },
+        "formats": [
+          "0/BOOKS/"
+        ],
+        "languages": [],
+        "isbns": [
+          "978-80-7051-340-8"
+        ],
+        "publicationDates": [
+          "2023"
+        ],
+        "publishers": [
+          "Moravská zemská knihovna,"
+        ],
+        "physicalDescriptions": [
+          "96 stran ; 20 cm"
+        ],
+        "series": [
+          {
+            "name": "Premia Bohemica"
+          }
+        ],
+        "subjects": [
+          [
+            "Newerkla, Stefan,",
+            "1972-"
+          ],
+          [
+            "20.-21. století"
+          ],
+          [
+            "Premia Bohemica (ocenění)"
+          ],
+          [
+            "slavisté",
+            "Rakousko",
+            "20.-21. století"
+          ],
+          [
+            "bohemisté",
+            "Rakousko",
+            "20.-21. století"
+          ],
+          [
+            "slavistika",
+            "Rakousko"
+          ],
+          [
+            "bohemistika",
+            "Rakousko"
+          ],
+          [
+            "česká filologie"
+          ],
+          [
+            "česká literatura"
+          ],
+          [
+            "Premia Bohemica Prize"
+          ],
+          [
+            "slavists",
+            "Austria",
+            "20th-21st centuries"
+          ],
+          [
+            "bohemists",
+            "Austria",
+            "20th-21st centuries"
+          ],
+          [
+            "Slavic studies",
+            "Austria"
+          ],
+          [
+            "Bohemistic studies",
+            "Austria"
+          ],
+          [
+            "Czech philology"
+          ],
+          [
+            "Czech literature"
+          ],
+          [
+            "studie"
+          ],
+          [
+            "sborníky"
+          ],
+          [
+            "personální bibliografie"
+          ],
+          [
+            "studies"
+          ],
+          [
+            "papers of several authors"
+          ],
+          [
+            "personal bibliography"
+          ]
+        ],
+        "summary": [],
+        "cnb": "cnb003548518"
+      }
+    ],
+    "status": "OK"
+  }
+}

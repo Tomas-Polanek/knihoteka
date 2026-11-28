@@ -1,0 +1,328 @@
+{
+  "recordedAt": "2026-11-28T12:33:05.970Z",
+  "path": "/api/v1/search?lookfor=Hana%20Morn%C5%A1tajnov%C3%A1&type=AllFields&filter[]=record_format_facet_mv:\"0/BOOKS/\"&filter[]=language:\"Czech\"&limit=5&field[]=id&field[]=title&field[]=authors&field[]=formats&field[]=languages&field[]=isbns&field[]=publicationDates&field[]=publishers&field[]=physicalDescriptions&field[]=series&field[]=subjects&field[]=summary&field[]=cnb",
+  "status": 200,
+  "body": {
+    "resultCount": 52,
+    "records": [
+      {
+        "id": "svkhk.HKA01-001021374",
+        "title": "Alena Mornštajnová, Hana : premiéry 1. a 2. června 2021 ve Studiu Beseda",
+        "authors": {
+          "primary": [],
+          "secondary": {
+            "Lenka Smrčková, 1991-": [],
+            "Klicperovo divadlo. Studio Beseda": []
+          },
+          "corporate": []
+        },
+        "formats": [
+          "0/BOOKS/"
+        ],
+        "languages": [],
+        "isbns": [],
+        "publicationDates": [
+          "[2021]"
+        ],
+        "publishers": [
+          "Klicperovo divadlo o.p.s.,"
+        ],
+        "physicalDescriptions": [
+          "13 nečíslovaných stran : ilustrace ; 15 cm"
+        ],
+        "series": [
+          {
+            "name": "Klicperovo divadlo Hradec Králové ;",
+            "number": "třetí premiéra sezony 2020/2021"
+          }
+        ],
+        "subjects": [
+          [
+            "Klicperovo divadlo.",
+            "Studio Beseda"
+          ],
+          [
+            "21. století"
+          ],
+          [
+            "2021-2030"
+          ],
+          [
+            "2021"
+          ],
+          [
+            "český román",
+            "21. století"
+          ],
+          [
+            "divadelní adaptace"
+          ],
+          [
+            "divadelní inscenace",
+            "Česko",
+            "2021-2030"
+          ],
+          [
+            "Hradec Králové (Česko)"
+          ],
+          [
+            "divadelní programy"
+          ]
+        ],
+        "summary": []
+      },
+      {
+        "id": "kvkl.LiUsCat*0673641",
+        "title": "Hana",
+        "authors": {
+          "primary": {
+            "Alena Mornštajnová, 1963-": []
+          },
+          "secondary": [],
+          "corporate": []
+        },
+        "formats": [
+          "0/BOOKS/"
+        ],
+        "languages": [],
+        "isbns": [
+          "978-80-7577-424-8"
+        ],
+        "publicationDates": [
+          "2018"
+        ],
+        "publishers": [
+          "Host,"
+        ],
+        "physicalDescriptions": [
+          "306 stran ; 20 cm"
+        ],
+        "series": [],
+        "subjects": [
+          [
+            "české romány"
+          ]
+        ],
+        "summary": [
+          "Je zima roku 1954 a devítiletá Mira se přes zákaz rodičů vypraví k řece jezdit na ledových krách. Spadne do vody, čímž se její neposlušnost prozradí, a je za to potrestána tím, že na rodinné oslavě nedostane zákusek. Nevinná příhoda z dětství však pro Miru znamená zásadní životní zvrat. Následuje tragédie, která ji na dlouhá léta připoutá k nemluvné a depresivní tetě Haně a odhalí pohnutou rodinnou historii, jež nadále popluje s proudem jejího života jako ledová kra",
+          "Třetí román úspěšné české autorky. Existuje-li něco, co prověřuje opravdovost lidského života, pak je to utrpení. A existuje-li něco, co život znehodnocuje, pak je to utrpení, které člověk působí jiným. Jenže co když je přesto nevinen? Co když je to všechno jen shoda okolností a člověk je pouze bezmocným nástrojem osudu? Je zima roku 1954 a devítiletá Mira se přes zákaz rodičů vypraví k řece jezdit na ledových krách. Spadne do vody, čímž se její neposlušnost prozradí, a je za to potrestána tím, že na rodinné oslavě nedostane zákusek. Nevinná příhoda z dětství však pro Miru znamená zásadní životní zvrat. Následuje tragédie, která ji na dlouhá léta připoutá k nemluvné a depresivní tetě Haně a odhalí pohnutou rodinnou historii, jež nadále popluje s proudem jejího života jako ledová kra. Příběh, který vychází ze skutečných událostí, popisuje Alena Mornštajnová ve strhujícím tempu a se smyslem pro dramatičnost, až má čtenář pocit, že sleduje napínavý film. Zůstává jen otázka, zda se kra osudu nakonec přece jen rozpustí… Alena Mornštajnová (nar. 1963) vystudovala angličtinu a češtinu na Filozofické fakultě Ostravské univerzity. V současné době pracuje jako lektorka anglického jazyka a překladatelka. Žije ve Valašském Meziříčí. Debutovala v roce 2013 románem Slepá mapa, který se dostal do užší nominace na Cenu Česká kniha 2014. Její druhý román Hotýlek vyšel v roce 2015."
+        ],
+        "cnb": "cnb002982408"
+      },
+      {
+        "id": "mkor.222365",
+        "title": "Hana",
+        "authors": {
+          "primary": {
+            "Alena Mornštajnová, 1963-": []
+          },
+          "secondary": [],
+          "corporate": []
+        },
+        "formats": [
+          "0/BOOKS/"
+        ],
+        "languages": [],
+        "isbns": [
+          "978-80-7491-940-4"
+        ],
+        "publicationDates": [
+          "2017"
+        ],
+        "publishers": [
+          "Host,"
+        ],
+        "physicalDescriptions": [
+          "306 stran ; 21 cm"
+        ],
+        "series": [],
+        "subjects": [
+          [
+            "skutečné příběhy"
+          ],
+          [
+            "romány pro ženy"
+          ],
+          [
+            "psychologické romány"
+          ]
+        ],
+        "summary": [
+          "Je zima roku 1954 a devítiletá Mira se přes zákaz rodičů vypraví k řece jezdit na ledových krách. Spadne do vody, čímž se její neposlušnost prozradí, a je za to potrestána tím, že na rodinné oslavě nedostane zákusek. Nevinná příhoda z dětství však pro Miru znamená zásadní životní zvrat. Následuje tragédie, která ji na dlouhá léta připoutá k nemluvné a depresivní tetě Haně a odhalí pohnutou rodinnou historii, jež nadále popluje s proudem jejího života jako ledová kra. Příběh vychází ze skutečných událostí."
+        ],
+        "cnb": "cnb002883522"
+      },
+      {
+        "id": "mkchom.771647",
+        "title": "Povídky na doma : dvaadvacet živých autorů a jeden digitální spisovatel",
+        "authors": {
+          "primary": {
+            "Alena Mornštajnová, 1963-": []
+          },
+          "secondary": {
+            "Jiří Kratochvil, 1940-": [],
+            "Klára Vlasáková, 1990-": [],
+            "Vladimír Balla, 1967-": [],
+            "Markéta Hejkalová, 1960-": [],
+            "Michal Šanda, 1965-": [],
+            "Hana Lehečková, 1990-": [],
+            "Přemysl Krejčík, 1991-": [],
+            "Bianca Bellová, 1970-": [],
+            "Miroslav Pech, 1986-": [],
+            "Anna Bolavá, 1981-": [],
+            "Jiří Dědeček, 1953-": [],
+            "Anna Hrbáčková, 1994-": [],
+            "Digitální spisovatel": [],
+            "Markéta Pilátová, 1973-": [],
+            "Tereza Semotamová, 1983-": [],
+            "Igor Malijevský, 1970-": [],
+            "Alena Scheinostová, 1977-": [],
+            "Ondřej Hübl, 1976-": [],
+            "Martina Adlerová": [],
+            "Lucie Faulerová, 1989-": [],
+            "Kateřina Rudčenková, 1976-": [],
+            "Lidmila Kábrtová, 1971-": [],
+            "Martina Fischmeister, 1995-": []
+          },
+          "corporate": []
+        },
+        "formats": [
+          "0/BOOKS/"
+        ],
+        "languages": [],
+        "isbns": [
+          "978-80-88322-31-3"
+        ],
+        "publicationDates": [
+          "2022"
+        ],
+        "publishers": [
+          "Novela bohemica,"
+        ],
+        "physicalDescriptions": [
+          "195 stran : barevné ilustrace ; 21 cm"
+        ],
+        "series": [],
+        "subjects": [
+          [
+            "21. století"
+          ],
+          [
+            "česká povídka",
+            "21. století"
+          ],
+          [
+            "slovenská povídka",
+            "21. století"
+          ],
+          [
+            "bydlení"
+          ],
+          [
+            "literární náměty"
+          ],
+          [
+            "Czech short stories",
+            "21st century"
+          ],
+          [
+            "Slovak short stories",
+            "21st century"
+          ],
+          [
+            "housing"
+          ],
+          [
+            "literary themes"
+          ],
+          [
+            "české povídky",
+            "magické příběhy",
+            "sociální aspekty",
+            "domov",
+            "bydlení"
+          ],
+          [
+            "české povídky"
+          ],
+          [
+            "slovenské povídky"
+          ],
+          [
+            "antologie"
+          ],
+          [
+            "Czech short stories"
+          ],
+          [
+            "Slovak short stories"
+          ],
+          [
+            "anthology"
+          ]
+        ],
+        "summary": [
+          "Kniha povídek, které spojuje společné téma - domov. Otázka bydlení trápí mnohé hrdiny těchto povídek, ať už je to nedostupnost bydlení, nebo třeba strašidelné bydlení. Mezi třiadvaceti autory Povídek na doma najdeme slovutné, populární a prestižními cenami ověnčené osobnosti i výrazné zástupce nejmladší české spisovatelské generace, jednoho slovenského prozaika a jednoho digitálního spisovatele. Podobně pestrý je i přístup jednotlivých tvůrců k zadanému tématu - od sociálně-kritických příběhů o nedostupnosti bydlení po magicko-realistická vyprávění o tajemných domech a jejich obyvatelích. Příběhy spojené tématem domova vycházely po dva roky v literární příloze Práva Salon v rámci projektu na podporu Platformy pro sociální bydlení. Nakladatelská anotace. Kráceno."
+        ],
+        "cnb": "cnb003421674"
+      },
+      {
+        "id": "kkvy.2550553",
+        "title": "Co se stane dál",
+        "authors": {
+          "primary": {
+            "Alena Mornštajnová, 1963-": []
+          },
+          "secondary": {
+            "Kateřina Tučková, 1980-": [],
+            "Michaela Klevisová, 1976-": [],
+            "Petra Dvořáková, 1977-": [],
+            "Anna Geislerová, 1976-": [],
+            "Viktorie Hanišová, 1980-": [],
+            "Markéta Pilátová, 1973-": [],
+            "Dora Čechova, 1971-": [],
+            "Anna Bolavá, 1981-": [],
+            "Irena Hejdová, 1977-": []
+          },
+          "corporate": []
+        },
+        "formats": [
+          "0/BOOKS/"
+        ],
+        "languages": [],
+        "isbns": [
+          "978-80-242-8406-4"
+        ],
+        "publicationDates": [
+          "2022"
+        ],
+        "publishers": [
+          "Listen,"
+        ],
+        "physicalDescriptions": [
+          "174 stran : ilustrace ; 19 cm"
+        ],
+        "series": [],
+        "subjects": [
+          [
+            "21. století"
+          ],
+          [
+            "česká povídka"
+          ],
+          [
+            "české povídky"
+          ],
+          [
+            "antologie"
+          ]
+        ],
+        "summary": [
+          "Hana se vrací do kraje svého mládí, doufajíc, že své dceři konečně představí jejího otce. Paní Jarmilu také čeká jedno \"poprvé\" - a to už brzy oslaví šedesáté narozeniny. Marie se chystá na sraz gymnázia po dvaceti letech a moc se jí tam nechce, protože ví, že hlavním tématem u stolu budou samozřejmě děti, zatímco Karla plánuje v Buenos Aires navštívit kurz češtiny, aby si konečně mohla promluvit se svou matkou."
+        ],
+        "cnb": "cnb003438483"
+      }
+    ],
+    "status": "OK"
+  }
+}

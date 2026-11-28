@@ -5,18 +5,17 @@
 
 ## 1. Verdikt realizovatelnosti
 
-**Realizovatelné – ano, s jednou zásadní výhradou: českých metadat je málo.**
+**Realizovatelné – ano, včetně vysokého pokrytí českých knih.**
 
 | Oblast | Hodnocení | Proč |
 |---|---|---|
 | Architektura, stack, hosting | 🟢 snadné | 1:1 převzetí z Filmotéky (Next.js 15 + Supabase + RLS + Vercel/RPi), ověřeno prototypem schématu |
 | Datový model (čtení v čase, vydání vs. dílo, série) | 🟢 vyřešeno | Navrženo a otestováno v `supabase/migrations/0001_init.sql` (6 testů RLS a integrity v PGlite) |
-| Vyhledání knihy / ISBN | 🟡 střední | Open Library funguje bez klíče, ale pokrývá jen ~2/3 českých titulů a obálky ~40 % |
-| České obálky a anotace | 🔴 slabé | ObalkyKnih.cz i NK ČR jsou bez registrace/povolené IP nedostupné, Google Books chce vlastní klíč |
-| Právní rizika | 🟢 nízká | Pokud zůstane **deníkem** (žádné soubory knih, jen metadata CC0 + vlastní poznámky) |
+| Česká bibliografická metadata (název, ISBN, žánry, strany, anotace) | 🟢 vyřešeno | **Knihovny.cz REST API** funguje bez klíče a v živém testu (28. 11. 2026) pokrylo **18/18** českých titulů |
+| Obálky knih | 🟡 střední | Knihovny.cz obálky neposkytuje; **Google Books API** (s volitelným klíčem) dalo **14/18**, **Open Library** (bez klíče) **7/18** |
+| Právní rizika | 🟢 nízká | Pokud zůstane **deníkem** (žádné soubory knih, jen katalogová metadata + URL obálek + vlastní poznámky/fotky) |
 
-Důsledek: **ruční zadání knihy + sken čárového kódu + vlastní foto obálky** musí být v MVP od začátku.
-Externí API jsou „pomocník“, ne zdroj pravdy – na rozdíl od Filmotéky, kde TMDB pokrývá prakticky vše.
+Důsledek: Kombinace **Knihovny.cz + (volitelný) Google Books + Open Library** pokryje drtivou většinu českých knih automaticky. **Ruční zadání knihy + sken čárového kódu + vlastní foto obálky** přesto zůstává v MVP od začátku jako plnohodnotná cesta (pro malé náklady, obálky bez Google klíče a vlastní vydání).
 
 Podrobnosti a důkazy: [`docs/OVERENI_ZDROJU.md`](docs/OVERENI_ZDROJU.md).
 
@@ -32,7 +31,7 @@ Analýza zdrojů `C:\Users\PC\Projects\filmoteka` (Next.js PWA, v0.5.2) a starš
 | `watchlist` | `books.want_to_read` | Kniha se do knihovny přidá i bez čtení |
 | Pohled `titles` | Pohled `library` (počet dočtení, průměr, rozečteno, aktuální strana) | `security_invoker = true` jako ve Filmotéce |
 | `place` (Netflix, kino…) | `place` (knihovna, Kindle, Audiolibrix…) + `format` print/ebook/audio | Vlastní seznam míst v `profiles.places` jako ve Filmotéce |
-| TMDB proxy (`/api/tmdb` → Edge Function, whitelist, cache 30 min) | `/api/books` proxy nad Open Library (User-Agent, limit 3 req/s, cache, timeout) | Bez tajného klíče – stačí Next.js route, Edge Function netřeba |
+| TMDB proxy (`/api/tmdb` → Edge Function, whitelist, cache 30 min) | `/api/books` proxy nad Knihovny.cz + Open Library + volitelným Google Books (User-Agent, rate limit, cache, timeout) | Tajný `GOOGLE_BOOKS_API_KEY` jen na serveru v Next.js route |
 | Index herců/režisérů | Autoři, překladatel (`by_statement`) | |
 | Profily, admin správa účtů, username→interní e-mail, keep-alive cron | beze změny | Převzít migraci `0005` (profiles) a `api/admin`, `api/keepalive` |
 | Kalendář, časová osa, Liquid Glass UI, sidebar / tab-bar | beze změny | Kalendář podle `finished_on` |
@@ -49,7 +48,7 @@ Při průzkumu kódu Filmotéky jsem našel věci, které nepřebírat:
 1. **Přihlášení** – username + heslo (převzato), správa uživatelů adminem.
 2. **Knihovna** – mřížka obálek / seznam, filtry (čtu / dočteno / chci číst / nedočteno), řazení, hledání v názvu a autorovi.
 3. **Přidání knihy** – tři cesty:
-   - hledání podle názvu/autora (Open Library, česká vydání první),
+   - vícezdrojové hledání podle názvu/autora (**Knihovny.cz** + volitelně **Google Books** + fallback **Open Library**, česká vydání první),
    - **sken čárového kódu** fotoaparátem (EAN-13 = ISBN-13) → `lookupIsbn`,
    - **ruční formulář** (vždy dostupný, předvyplní se z čehokoli nalezeného) + nahrání fotky obálky do Supabase Storage.
 4. **Čtení** – začít číst, aktualizovat stranu/%, dočíst (datum s přesností den/měsíc/rok), hodnocení 1–10, poznámka, „odložit“.
@@ -64,16 +63,17 @@ Při průzkumu kódu Filmotéky jsem našel věci, které nepřebírat:
 ```mermaid
 flowchart LR
   U["PWA (Next.js, iPhone/PC)"] -->|Supabase JS + RLS| DB[("Supabase Postgres: books, readings, profiles")]
-  U -->|/api/books| P["Next.js route: OL klient (UA, 3 req/s, cache, timeout)"]
-  P --> OL["Open Library API (CC0)"]
-  P -.volitelně s klíčem.-> GB["Google Books API"]
+  U -->|/api/books| P["Next.js route: agregátor (Knihovny.cz + Google + OL, cache, timeout)"]
+  P --> KH["Knihovny.cz REST API (primární CZ, bez klíče)"]
+  P -.volitelně s klíčem.-> GB["Google Books API (obálky, anotace)"]
+  P --> OL["Open Library API (CC0 fallback, Work/Edition)"]
   U -->|upload fotky obálky| ST[("Supabase Storage, bucket covers, RLS")]
   C["Vercel Cron"] -->|keep-alive + CRON_SECRET| DB
 ```
 
-- Klient Open Library z prototypu (`prototype/src/openlibrary.mjs`) se přenese do `src/lib/openlibrary.ts`
-  a obalí route `src/app/api/books/[...path]/route.ts` s whitelistem cest (stejný vzor jako `api/tmdb`).
-- Volání jdou přes server, ne přímo z prohlížeče: společná cache pro všechny uživatele a jeden identifikovaný User-Agent.
+- Klienti a agregátor z prototypu (`prototype/src/knihovny.mjs`, `google.mjs`, `openlibrary.mjs`, `aggregate.mjs`)
+  se přenesou do `src/lib/` a obalí serverovou route `src/app/api/books/` (stejný vzor jako `api/tmdb`).
+- Volání jdou přes server, ne přímo z prohlížeče: společná cache pro všechny uživatele, jednotný `User-Agent` a bezpečné skrytí `GOOGLE_BOOKS_API_KEY`.
 - Sken čárového kódu: nativní `BarcodeDetector` **není v Safari na iOS k dispozici** (dle MDN, neověřeno na zařízení) →
   použít knihovnu na bázi ZXing (např. `@zxing/browser`); v kroku 3 nejdřív krátký test na iPhonu.
 
@@ -96,13 +96,13 @@ Každý krok = verze v `package.json` + záznam v `CHANGELOG.md` + commit + tag 
 
 | Riziko | Pravděpodobnost | Dopad | Opatření |
 |---|---|---|---|
-| Česká kniha není v Open Library (ověřeno 6/18 nenalezeno) | vysoká | střední | Ruční zadání jako plnohodnotná cesta; sken ISBN předvyplní aspoň ISBN |
-| Chybí obálka (ověřeno 11/18 bez obálky) | vysoká | nízký | Vyfocení obálky telefonem → Storage; zástupná obálka s názvem |
-| Chybná data v OL (ověřeno: dva endpointy vrací různé knihy pro jedno ISBN; 978-80 ≠ čeština) | střední | nízký | Příznak `inconsistent`, uživatel vždy vidí a může upravit před uložením |
-| OL pomalá/nedostupná (ověřeno: jeden dotaz > 4 min) | střední | střední | Timeout 15 s, cache, chybová hláška s nabídkou ručního zadání |
-| Překročení limitů OL | nízká (rodina) | nízký | 3 req/s limiter + cache na serveru |
-| ObalkyKnih/NK ČR nedostupné bez dohody | jistá | střední | Nepočítat s nimi v MVP; případně požádat o přístup |
-| Google Books bez klíče nefunguje (ověřeno 429) | jistá | nízký | Volitelný klíč v env, aplikace funguje i bez něj |
+| Česká kniha není v jednom katalogu (OL 12/18, Google 15/18) | střední | nízký | Primární zdroj **Knihovny.cz** (ověřeno 18/18) + ruční zadání a sken ISBN |
+| Chybí obálka (Knihovny.cz bez obálek, OL 7/18) | střední | nízký | Volitelný **Google Books** (14/18 obálek) + vyfocení obálky telefonem → Storage; zástupná obálka |
+| Chybná/nekonzistentní data (OL jiná kniha pro ISBN; Knihovny.cz `type=ISN` falešná shoda; Google `OTHER` kódy) | střední | nízký | Validace shody ISBN v adaptérech, příznak `inconsistent` z OL, uživatel vše může upravit před uložením |
+| Pomalé externí API (OL > 4 min; Knihovny.cz ~20 s) | střední | střední | Timeout 15 s, TTL cache, tolerance dílčí chyby zdroje v agregátoru + ruční zadání |
+| Překročení limitů API | nízká (rodina) | nízký | Rate limiter (3–5 req/s) + serverová cache; Google kvóta ~1 000/den *(dokumentace)* |
+| ObalkyKnih/Hardcover nedostupné bez dohody/tokenu | jistá | nízký | Nepočítat s nimi v MVP; NK ČR Z39.50 (ověřeno funkční) není potřeba díky Knihovny.cz |
+| Google Books bez klíče nefunguje (ověřeno 429) | jistá | nízký | Volitelný serverový klíč v env, aplikace funguje i bez něj (Knihovny.cz + OL) |
 | Sken čárového kódu v iOS PWA | střední | střední | Spike v kroku 3; fallback = ruční psaní ISBN |
 | Supabase Free se po 7 dnech uspí | jistá bez cronu | střední | Keep-alive cron (převzít, opravit `CRON_SECRET`) |
 | Autorská práva | nízká | vysoký | Žádné soubory knih, jen URL obálek, vlastní fotky jen pro vlastní potřebu |
@@ -111,13 +111,17 @@ Každý krok = verze v `package.json` + záznam v `CHANGELOG.md` + commit + tag 
 
 ```bash
 npm install
-npm test                                   # 19 offline testů (ISBN, OL klient nad reálnými odpověďmi, DB schéma + RLS v PGlite)
-npm run lookup -- 978-80-246-0683-5        # živé vyhledání podle ISBN (síť)
-npm run lookup -- "Válka s mloky Čapek"    # živé fulltextové hledání (síť)
+npm test                                   # 43 offline testů (ISBN, Knihovny.cz, Google Books, OL, agregátor, DB schéma + RLS v PGlite)
+npm run lookup -- 978-80-246-0683-5        # živé vyhledání podle ISBN v Open Library (síť)
+npm run lookup -- --source=knihovny 9788074919404  # živé vyhledání v Knihovny.cz (síť)
+npm run lookup -- --source=all 9788024606835       # sloučení ze všech dostupných zdrojů (síť)
 ```
 
 - `prototype/src/isbn.mjs` – validace a převod ISBN-10/13 (základ pro sken i ruční zadání).
-- `prototype/src/openlibrary.mjs` – klient s User-Agentem, limitem 3 req/s, cache s TTL, timeoutem, normalizací Work/Edition
-  a detekcí nekonzistentních záznamů. Testy běží nad **skutečnými** odpověďmi nahranými `npm run fixtures`.
+- `prototype/src/knihovny.mjs` – klient Knihovny.cz REST API (preferuje `language:"Czech"` s fallbackem, ověřuje shodu normalizovaného ISBN, parsuje strany, autory, `subjects`, `summary`, `cnb`).
+- `prototype/src/google.mjs` – klient Google Books API (vyžaduje `apiKey`, maskuje klíč v cache a chybách, filtruje pouze validní `ISBN_13`/`ISBN_10`, ignoruje `pageCount: 0`, převádí obálky na `https://`).
+- `prototype/src/openlibrary.mjs` – klient s User-Agentem, limitem 3 req/s, cache s TTL, timeoutem, normalizací Work/Edition a detekcí nekonzistentních záznamů.
+- `prototype/src/aggregate.mjs` – sloučení metadat ze všech tří zdrojů pro předvyplnění v MVP s tolerancí dílčí chyby.
+- Všechny adaptéry jsou pokryty offline testy nad **skutečnými** zachycenými odpověďmi (`prototype/test/fixtures/`).
 - `supabase/migrations/0001_init.sql` + `supabase/test/` – schéma knih a čtení: izolace uživatelů přes RLS,
   ochrana proti připojení čtení k cizí knize (složený FK), agregace v pohledu `library`, integritní pravidla.

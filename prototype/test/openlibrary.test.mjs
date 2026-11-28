@@ -6,10 +6,12 @@ import { createOpenLibraryClient, createRateLimiter, OL_BASE, DEFAULT_UA } from 
 
 const dir = new URL('./fixtures/', import.meta.url);
 const fixtures = new Map(
-  readdirSync(dir).map((f) => {
-    const fx = JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
-    return [OL_BASE + fx.path, fx];
-  }),
+  readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.json'))
+    .map((entry) => {
+      const fx = JSON.parse(readFileSync(new URL(entry.name, dir), 'utf8'));
+      return [OL_BASE + fx.path, fx];
+    }),
 );
 
 /** Falešný fetch: vrací nahrané odpovědi, zaznamenává volání; neznámá URL = 404 (jako OL). */

@@ -1,0 +1,9 @@
+{
+  "recordedAt": "2026-11-28T12:36:19.507Z",
+  "path": "/books/v1/volumes?q=isbn:9788098765438&maxResults=5&key=REDACTED",
+  "status": 200,
+  "body": {
+    "kind": "books#volumes",
+    "totalItems": 0
+  }
+}

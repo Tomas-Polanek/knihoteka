@@ -1,0 +1,80 @@
+{
+  "recordedAt": "2026-11-28T12:33:12.399Z",
+  "path": "/books/v1/volumes?q=isbn:9788024606835&maxResults=5&key=REDACTED",
+  "status": 200,
+  "body": {
+    "kind": "books#volumes",
+    "totalItems": 1,
+    "items": [
+      {
+        "kind": "books#volume",
+        "id": "wKEYAQAAIAAJ",
+        "etag": "n4PnuMm+A9M",
+        "selfLink": "https://www.googleapis.com/books/v1/volumes/wKEYAQAAIAAJ",
+        "volumeInfo": {
+          "title": "Saturnin",
+          "authors": [
+            "Zdeněk Jirotka"
+          ],
+          "publisher": "Karolinum Press, Charles University",
+          "publishedDate": "2003",
+          "description": "On its initial publication in Czech in 1942, Saturnin was a best seller, its gentle satire offering an unexpected--if temporary--reprieve from the grim reality of the German occupation. In the years since, the novel has been hailed as a classic of Czech literature, and this translation makes it available to English-language readers for the first time--which is entirely appropriate, for author Zdeněk Jirotka clearly modeled his light comedy on the English masters Jerome K. Jerome and P. G. Wodehouse. The novel's main character, Saturnin, a \"gentleman's gentleman\" who obviously owes a debt to Wodehouse's beloved Jeeves, wages a constant battle to protect his master from romantic disaster and intrusive relatives, such as Aunt Catherine, the \"Prancing Dictionary of Slavic Proverbs.\" Saturnin will warm the heart of any fan of literary comedy.",
+          "industryIdentifiers": [
+            {
+              "type": "OTHER",
+              "identifier": "STANFORD:36105126909360"
+            }
+          ],
+          "readingModes": {
+            "text": false,
+            "image": false
+          },
+          "pageCount": 272,
+          "printType": "BOOK",
+          "categories": [
+            "Fiction"
+          ],
+          "maturityRating": "NOT_MATURE",
+          "allowAnonLogging": false,
+          "contentVersion": "1.5.2.0.preview.0",
+          "panelizationSummary": {
+            "containsEpubBubbles": false,
+            "containsImageBubbles": false
+          },
+          "imageLinks": {
+            "smallThumbnail": "http://books.google.com/books/content?id=wKEYAQAAIAAJ&printsec=frontcover&img=1&zoom=5&source=gbs_api",
+            "thumbnail": "http://books.google.com/books/content?id=wKEYAQAAIAAJ&printsec=frontcover&img=1&zoom=1&source=gbs_api"
+          },
+          "language": "en",
+          "previewLink": "http://books.google.cz/books?id=wKEYAQAAIAAJ&dq=isbn:9788024606835&hl=&cd=1&source=gbs_api",
+          "infoLink": "http://books.google.cz/books?id=wKEYAQAAIAAJ&dq=isbn:9788024606835&hl=&source=gbs_api",
+          "canonicalVolumeLink": "https://books.google.com/books/about/Saturnin.html?hl=&id=wKEYAQAAIAAJ"
+        },
+        "saleInfo": {
+          "country": "CZ",
+          "saleability": "NOT_FOR_SALE",
+          "isEbook": false
+        },
+        "accessInfo": {
+          "country": "CZ",
+          "viewability": "NO_PAGES",
+          "embeddable": false,
+          "publicDomain": false,
+          "textToSpeechPermission": "ALLOWED",
+          "epub": {
+            "isAvailable": false
+          },
+          "pdf": {
+            "isAvailable": false
+          },
+          "webReaderLink": "http://play.google.com/books/reader?id=wKEYAQAAIAAJ&hl=&source=gbs_api",
+          "accessViewStatus": "NONE",
+          "quoteSharingAllowed": false
+        },
+        "searchInfo": {
+          "textSnippet": "The novel&#39;s main character, Saturnin, a &quot;gentleman&#39;s gentleman&quot; who obviously owes a debt to Wodehouse&#39;s beloved Jeeves, wages a constant battle to protect his master from romantic disaster and intrusive relatives, such as Aunt Catherine, ..."
+        }
+      }
+    ]
+  }
+}

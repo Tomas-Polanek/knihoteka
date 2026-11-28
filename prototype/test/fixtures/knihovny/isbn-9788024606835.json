@@ -1,0 +1,99 @@
+{
+  "recordedAt": "2026-11-28T12:33:06.218Z",
+  "path": "/api/v1/search?lookfor=9788024606835&type=ISN&limit=5&field[]=id&field[]=title&field[]=authors&field[]=formats&field[]=languages&field[]=isbns&field[]=publicationDates&field[]=publishers&field[]=physicalDescriptions&field[]=series&field[]=subjects&field[]=summary&field[]=cnb",
+  "status": 200,
+  "body": {
+    "resultCount": 2,
+    "records": [
+      {
+        "id": "vkta.14330",
+        "title": "Saturnin",
+        "authors": {
+          "primary": {
+            "Zdeněk Jirotka, 1911-2003": []
+          },
+          "secondary": {
+            "Adolf Born, 1930-2016": [],
+            "Mark Corner, 1953-": []
+          },
+          "corporate": []
+        },
+        "formats": [
+          "0/BOOKS/"
+        ],
+        "languages": [],
+        "isbns": [
+          "8024606836"
+        ],
+        "publicationDates": [
+          "2003"
+        ],
+        "publishers": [
+          "Karolinum,"
+        ],
+        "physicalDescriptions": [
+          "263 s. : il."
+        ],
+        "series": [],
+        "subjects": [
+          [
+            "humoristické romány",
+            "angličtina"
+          ]
+        ],
+        "summary": [
+          "Nutno říci, že Saturnin je fenomén a svého autora skutečně proslavil. Málokdy se stává, že spisovatel oslní své současníky, a to dokonce hned svou prvotinou. Zdeněk Jirotka se nechal inspirovat milovanými anglickými humoristy, a přitom vytvořil dílko ryze české, jak dějovou stavbou a zápletkami, tak charakteristikou svých postav. Sluha Saturnin, teta Kateřina, Milouš, dědeček, doktor Vlach i slečna Barbora okouzlují už několik generací čtenářů.",
+          "Slavná humoristická kniha, která pobavila již několik generací čtenářů. Na jejích stránkách se čtenáři dozví, co se stane, když věrný sluha Saturnin přestěhuje svého pána z pohodlného bytu na loď, kde se pak objeví teta Kateřina se synem Miloušem, a co se přihodí při rodinné dovolené u dědečka, jehož dům je díky povodni načas odříznut od civilizace. Všem nepříjemnostem, katastrofám a přetvářce tety Kateřiny naštěstí umí s jiskřivým vtipem čelit Saturnin. Jeho schopnosti jsou téměř geniální, jak o něm píše v jednom dopise dědeček: „V bláznivých nápadech toho chlapíka je kus poezie, jeho humor, fantazie a podivuhodné myšlenkové přemety dovedou udělat detektivku z jízdního řádu.\""
+        ]
+      },
+      {
+        "id": "mkjh.1245993",
+        "title": "Saturnin",
+        "authors": {
+          "primary": {
+            "Zdeněk Jirotka, 1911-2003": []
+          },
+          "secondary": {
+            "Mark Corner, 1953-": []
+          },
+          "corporate": []
+        },
+        "formats": [
+          "0/BOOKS/"
+        ],
+        "languages": [],
+        "isbns": [
+          "978-80-246-3288-9"
+        ],
+        "publicationDates": [
+          "2016"
+        ],
+        "publishers": [
+          "Karolinum Press,"
+        ],
+        "physicalDescriptions": [
+          "254 stran ; 19 cm"
+        ],
+        "series": [
+          {
+            "name": "Modern Czech classics"
+          }
+        ],
+        "subjects": [
+          [
+            "české romány"
+          ],
+          [
+            "humoristické romány"
+          ]
+        ],
+        "summary": [
+          "Slavný humoristický román Zdeňka Jirotky navazuje na tradici českého humoru a autory, jakými byli J. Hašek, K. Čapek nebo K. Poláček, zároveň je zde také patrná inspirace anglosaskou humoristickou prózou J. K. Jeroma a P. G. Wodehouse. Humor, a především satira a parodie, jsou podstatnou součástí české literatury, Jirotka subverzivně využívá různé literární formy i žánry: od romantického čtení pro ženy a dobrodružné kovbojky pro chlapce až po zcela zlidovělé formy umění. Saturnin je příběhem zamilovaného mladého muže a jeho věrného sluhy Saturnina, sluhy, který mění zaběhnuté pořádky a obrací svému pánovi život naruby, připravuje mu výstřední životní situace a svérázně se dokáže vyrovnat s jakoukoli situací.",
+          "Nutno říci, že Saturnin je fenomén a svého autora skutečně proslavil. Málokdy se stává, že spisovatel oslní své současníky, a to dokonce hned svou prvotinou. Zdeněk Jirotka se nechal inspirovat milovanými anglickými humoristy, a přitom vytvořil dílko ryze české, jak dějovou stavbou a zápletkami, tak charakteristikou svých postav. Sluha Saturnin, teta Kateřina, Milouš, dědeček, doktor Vlach i slečna Barbora okouzlují už několik generací čtenářů."
+        ],
+        "cnb": "cnb002858152"
+      }
+    ],
+    "status": "OK"
+  }
+}
