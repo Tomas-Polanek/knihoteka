@@ -23,6 +23,43 @@ export async function setup(userIds) {
     grant usage on schema auth, public to anon, authenticated;
     grant execute on function auth.uid() to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;
+
+    create schema storage;
+    create table storage.buckets (
+      id text primary key,
+      name text not null,
+      owner uuid,
+      created_at timestamptz not null default now(),
+      updated_at timestamptz not null default now(),
+      public boolean not null default false,
+      avif_autodetection boolean not null default false,
+      file_size_limit bigint,
+      allowed_mime_types text[]
+    );
+    create table storage.objects (
+      id uuid primary key default gen_random_uuid(),
+      bucket_id text references storage.buckets(id),
+      name text,
+      owner uuid default auth.uid(),
+      created_at timestamptz not null default now(),
+      updated_at timestamptz not null default now(),
+      last_accessed_at timestamptz not null default now(),
+      metadata jsonb,
+      unique (bucket_id, name)
+    );
+    alter table storage.objects enable row level security;
+    create function storage.foldername(name text) returns text[]
+      language sql immutable
+      as $$
+        select case
+          when name is null or btrim(name) = '' then '{}'::text[]
+          else (string_to_array(name, '/'))[1:greatest(array_length(string_to_array(name, '/'), 1) - 1, 0)]
+        end
+      $$;
+    grant usage on schema storage to anon, authenticated;
+    grant select on storage.buckets to anon, authenticated;
+    grant select, insert, update, delete on storage.objects to anon, authenticated;
+    grant execute on function storage.foldername(text) to anon, authenticated;
   `);
   for (let i = 0; i < userIds.length; i++) {
     const id = userIds[i];

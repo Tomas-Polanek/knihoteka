@@ -1,11 +1,28 @@
 "use client";
 
-import React, { useRef, useState } from "react";
-import { AlertTriangle, BookPlus, Edit3, Keyboard, ScanBarcode, Search, Sparkles } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  BookPlus,
+  Camera,
+  Edit3,
+  Keyboard,
+  ScanBarcode,
+  Search,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { getMyUserId, supabase } from "@/lib/supabase";
 import { Book, BookFormat, BookSource, todayIsoString } from "@/lib/models";
 import { BookSearchCandidate, searchBooksApi } from "@/lib/bookSearch";
 import { parseManualIsbnInput, resolveManualFallbackPrefill } from "@/lib/isbnScanner.mjs";
+import { validateCoverFile } from "@/lib/coverImageLogic.mjs";
+import {
+  CompressedCoverResult,
+  compressCoverImage,
+  deleteBookCoverByUrl,
+  uploadCompressedCover,
+} from "@/lib/coverUpload";
 import { BarcodeScannerModal } from "./BarcodeScannerModal";
 import { BookCover } from "./BookCover";
 import { Select } from "./Select";
@@ -81,7 +98,77 @@ export function AddBookModal({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
+  const [pendingCover, setPendingCover] = useState<
+    (CompressedCoverResult & { previewUrl: string }) | null
+  >(null);
+  const [coverBusy, setCoverBusy] = useState(false);
+  const [coverError, setCoverError] = useState<string | null>(null);
+
   const searchSeqRef = useRef(0);
+  const coverSeqRef = useRef(0);
+  const mountedRef = useRef(true);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const previousCoverUrl = editingBook?.cover_url ?? null;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      coverSeqRef.current += 1;
+    };
+  }, []);
+
+  useEffect(() => {
+    const url = pendingCover?.previewUrl;
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [pendingCover?.previewUrl]);
+
+  function clearPendingCover() {
+    coverSeqRef.current += 1;
+    setPendingCover(null);
+    setCoverError(null);
+    setCoverBusy(false);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  }
+
+  async function handleCoverFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    const validation = validateCoverFile({
+      name: file.name,
+      type: file.type,
+      size: file.size,
+    });
+    if (!validation.ok) {
+      setCoverError(validation.error);
+      return;
+    }
+
+    const seq = ++coverSeqRef.current;
+    setCoverBusy(true);
+    setCoverError(null);
+    try {
+      const compressed = await compressCoverImage(file);
+      if (!mountedRef.current || seq !== coverSeqRef.current) return;
+      const previewUrl = URL.createObjectURL(compressed.blob);
+      setPendingCover({ ...compressed, previewUrl });
+    } catch (err) {
+      if (!mountedRef.current || seq !== coverSeqRef.current) return;
+      setCoverError(
+        err instanceof Error ? err.message : "Obrázek obálky se nepodařilo zpracovat."
+      );
+    } finally {
+      if (mountedRef.current && seq === coverSeqRef.current) {
+        setCoverBusy(false);
+      }
+    }
+  }
 
   async function executeSearch(rawQuery: string, force = false) {
     const q = rawQuery.trim();
@@ -168,6 +255,7 @@ export function AddBookModal({
     setTranslator(c.byStatement || "");
     setGenresText((c.subjects || []).slice(0, 6).join(", "));
     setCoverUrl(c.coverUrl || "");
+    clearPendingCover();
     setDescription(c.description || "");
     setSaveError(null);
     setMode("form");
@@ -197,7 +285,7 @@ export function AddBookModal({
 
   async function saveBook() {
     const cleanTitle = title.trim();
-    if (!cleanTitle || saving) return;
+    if (!cleanTitle || saving || coverBusy) return;
 
     const rawIsbn = isbnText.trim();
     const parsedIsbn = rawIsbn ? parseManualIsbnInput(rawIsbn) : null;
@@ -241,7 +329,20 @@ export function AddBookModal({
 
     setSaving(true);
     setSaveError(null);
+    let uploadedCoverUrl: string | null = null;
+    let coverOwnerUid: string | null = null;
+
     try {
+      if (pendingCover) {
+        coverOwnerUid = await getMyUserId();
+        uploadedCoverUrl = await uploadCompressedCover(
+          coverOwnerUid,
+          pendingCover,
+          editingBook?.id ? `book-${editingBook.id}` : "book"
+        );
+      }
+      const finalCoverUrl = uploadedCoverUrl ?? (coverUrl.trim() || null);
+
       const bookPayload = {
         source,
         ol_work_key: olWorkKey,
@@ -258,7 +359,7 @@ export function AddBookModal({
         format,
         genres,
         description: description.trim() || null,
-        cover_url: coverUrl.trim() || null,
+        cover_url: finalCoverUrl,
         series: series.trim() || null,
         series_index: series.trim() ? seriesIndex : null,
         want_to_read: isEditing ? wantToRead : startReadingNow ? false : wantToRead,
@@ -302,9 +403,20 @@ export function AddBookModal({
         }
       }
 
+      if (isEditing && previousCoverUrl && previousCoverUrl !== finalCoverUrl) {
+        await deleteBookCoverByUrl(previousCoverUrl, coverOwnerUid ?? undefined).catch(
+          () => {}
+        );
+      }
+
       onSaved();
       onClose();
     } catch (e) {
+      if (uploadedCoverUrl) {
+        await deleteBookCoverByUrl(uploadedCoverUrl, coverOwnerUid ?? undefined).catch(
+          () => {}
+        );
+      }
       setSaveError(e instanceof Error ? e.message : "Nepodařilo se uložit knihu.");
     } finally {
       setSaving(false);
@@ -313,14 +425,26 @@ export function AddBookModal({
 
   return (
     <>
-      <div className="modal-backdrop" onClick={onClose}>
+      <div
+        className="modal-backdrop"
+        onClick={() => {
+          if (!saving) onClose();
+        }}
+      >
         <div
           className="modal-sheet"
           style={{ maxWidth: 640 }}
           onClick={(e) => e.stopPropagation()}
         >
         <div className="modal-navbar">
-          <button type="button" className="nav-btn" onClick={onClose}>
+          <button
+            type="button"
+            className="nav-btn"
+            disabled={saving}
+            onClick={() => {
+              if (!saving) onClose();
+            }}
+          >
             Zrušit
           </button>
           <div className="nav-title">{isEditing ? "Upravit knihu" : "Přidat knihu"}</div>
@@ -328,7 +452,7 @@ export function AddBookModal({
             <button
               type="button"
               className="nav-btn bold"
-              disabled={!title.trim() || saving}
+              disabled={!title.trim() || saving || coverBusy}
               onClick={() => void saveBook()}
             >
               {saving ? "Ukládám…" : isEditing ? "Uložit změny" : "Uložit"}
@@ -539,27 +663,78 @@ export function AddBookModal({
                 </div>
               )}
 
-              <div
-                style={{
-                  display: "flex",
-                  gap: 14,
-                  alignItems: "center",
-                  marginBottom: 14,
-                }}
-              >
+              <div className="cover-upload-header">
                 <BookCover
-                  coverUrl={coverUrl.trim() || null}
+                  coverUrl={pendingCover?.previewUrl || coverUrl.trim() || null}
                   title={title.trim() || "Nová kniha"}
                   author={authorsText.split(",")[0]?.trim()}
                   size="thumb"
                 />
-                <div style={{ flex: 1 }}>
+                <div className="cover-upload-info">
                   <div style={{ fontWeight: 600, fontSize: 15 }}>
                     {title.trim() || "Nová kniha"}
                   </div>
                   <div className="secondary-text" style={{ fontSize: 13 }}>
                     Zdroj: {sourceBadgeLabel(source)}
                   </div>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    hidden
+                    onChange={(e) => void handleCoverFileChange(e)}
+                  />
+                  <div className="cover-upload-actions">
+                    <button
+                      type="button"
+                      className="cover-upload-btn"
+                      disabled={coverBusy || saving}
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <Camera size={15} />
+                      <span>
+                        {coverBusy ? "Zpracovávám…" : "Nahrát / vyfotit obálku"}
+                      </span>
+                    </button>
+                    {pendingCover ? (
+                      <button
+                        type="button"
+                        className="cover-upload-clear-btn"
+                        disabled={saving}
+                        onClick={clearPendingCover}
+                      >
+                        <X size={14} />
+                        <span>Zrušit vybranou fotku</span>
+                      </button>
+                    ) : (
+                      coverUrl.trim() && (
+                        <button
+                          type="button"
+                          className="cover-upload-clear-btn"
+                          disabled={saving}
+                          onClick={() => {
+                            setCoverUrl("");
+                            setCoverError(null);
+                          }}
+                        >
+                          <X size={14} />
+                          <span>Odebrat obálku</span>
+                        </button>
+                      )
+                    )}
+                  </div>
+                  {pendingCover && (
+                    <div className="cover-upload-meta">
+                      Připraveno k uložení: {pendingCover.width}×{pendingCover.height} px ·{" "}
+                      {Math.max(1, Math.round(pendingCover.compressedSize / 1024))} kB{" "}
+                      {pendingCover.contentType === "image/webp" ? "WebP" : "JPEG"}
+                    </div>
+                  )}
+                  {coverError && (
+                    <div className="error-text" style={{ fontSize: 13, marginTop: 6 }}>
+                      {coverError}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -677,7 +852,11 @@ export function AddBookModal({
                       className="ios-input"
                       placeholder="URL obálky (https://...)"
                       value={coverUrl}
-                      onChange={(e) => setCoverUrl(e.target.value)}
+                      onChange={(e) => {
+                        setCoverUrl(e.target.value);
+                        if (pendingCover) clearPendingCover();
+                        else setCoverError(null);
+                      }}
                     />
                   </div>
                 </div>

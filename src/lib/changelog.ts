@@ -4,11 +4,21 @@ export interface Release {
   items: string[];
 }
 
-export const APP_VERSION = "0.6.0";
-export const BUILD_NUMBER = "6";
+export const APP_VERSION = "0.7.0";
+export const BUILD_NUMBER = "7";
 export const IS_BETA = APP_VERSION.startsWith("0.");
 
 export const RELEASES: Release[] = [
+  {
+    version: "0.7.0",
+    date: "2026-11-28",
+    items: [
+      "Vlastní fotka obálky knihy při přidání, úpravě i přímo z detailu knihy (výběr z galerie nebo vyfocení na iPhonu).",
+      "Klientská komprese přes Canvas na WebP / JPEG (max. 800×1200 px, limit 2 MB, odstranění EXIF metadat) s českými chybovými hláškami i pro HEIC/HEIF.",
+      "Nová SQL migrace Supabase Storage bucketu covers s RLS politikami izolovanými podle uživatele a PGlite testy.",
+      "Automatický rollback a best-effort úklid nahrazených nebo smazaných vlastních obálek bez osiřelých souborů.",
+    ],
+  },
   {
     version: "0.6.0",
     date: "2026-11-28",

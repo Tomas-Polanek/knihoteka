@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0 (2026-11-28)
+- **Supabase Storage bucket `covers` (`0003_storage_covers.sql`)**: idempotentní založení veřejného bucketu `covers` (`file_size_limit = 2097152`, `image/webp`, `image/jpeg`, `image/png`) a 4 RLS politik na `storage.objects` izolovaných podle `(storage.foldername(name))[1] = (select auth.uid())::text`.
+- **Klientská komprese a validace obálek (`coverImageLogic.mjs` + `coverUpload.ts`)**: kontrola formátu (JPEG, PNG, WebP, HEIC/HEIF) a vstupní velikosti (max. 15 MB), proporcionální zmenšení bez zvětšování (max. 800×1200 px), export přes `<canvas>` do WebP (`0.82`) s JPEG fallbackem na bílém podkladu, ochrana proti limitu 2 MB a české hlášky včetně nápovědy pro HEIC na desktopu.
+- **Upload a správa obálek v UI (`AddBookModal`, `BookDetailView`)**: nahrání/vyfocení vlastní obálky s okamžitým náhledem a údajem o velikosti, odložený upload až při uložení bez osiřelých souborů při zrušení, přímá změna/odstranění vlastní obálky v detailu knihy, rollback při chybě DB a best-effort úklid staré vlastní obálky ze Storage.
+- **Automatizované testy**: PGlite mock schématu `storage` v `supabase/test/harness.mjs` s testy izolace v `supabase/test/storage.test.mjs` a unit testy v `src/lib/coverImageLogic.test.mjs`.
+
 ## 0.6.0 (2026-11-28)
 - **Plná správa čtení** (`ReadingModal` + `readingLogic.mjs`): vytváření, úprava i mazání čtení ve stavech `reading` (Rozečteno), `finished` (Dočteno) a `abandoned` (Odloženo), obousměrná synchronizace přečtených stran a procent, přesnost data dočtení (`day` / `month` / `year`), hodnocení `1–10`, výběr místa z `profiles.book_places` (s uložením posledního místa v `localStorage`) a české mapování databázových omezení (`readings_one_active_uq`, kontrola dat).
 - **Vlastní český kalendář (`DatePicker`)** v Liquid Glass stylu (týden Po–Ne, omezení `min`/`max`, zvýraznění dneška).

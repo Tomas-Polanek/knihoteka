@@ -2585,3 +2585,61 @@ body:has(.modal-backdrop) .tab-bar {
   background: color-mix(in srgb, var(--accent) 10%, transparent);
   cursor: default;
 }
+
+/* M3: Upload vlastní obálky v Liquid Glass stylu (lehké layoutové třídy) */
+.cover-upload-header {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  margin-bottom: 14px;
+}
+
+.cover-upload-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.cover-upload-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.cover-upload-btn,
+.cover-upload-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-subtle);
+  box-shadow: var(--glass-highlight);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+
+.cover-upload-clear-btn {
+  color: var(--text-secondary);
+}
+
+.cover-upload-btn:hover,
+.cover-upload-clear-btn:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--glass-border));
+}
+
+.cover-upload-btn:disabled,
+.cover-upload-clear-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.cover-upload-meta {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 6px;
+}

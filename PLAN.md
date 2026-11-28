@@ -86,7 +86,7 @@ flowchart LR
 | 2 | ✅ `/api/books` proxy + hledání + přidání knihy z výsledku; ruční formulář + živá Knihovna / Chci číst | hotovo (`v0.4.0`) |
 | 3 | ✅ Sken čárového kódu (ZXing) + fallback „Zadat ISBN ručně“ a validace ISBN-10/13 | hotovo (`v0.5.0`) |
 | 4 | ✅ Čtení: stav, průběh, dočtení, hodnocení; detail knihy; knihovna s filtry | hotovo (`v0.6.0`) |
-| 5 | Obálky: upload do Supabase Storage (bucket `covers`, RLS podle `user_id`), komprese na klientu | 1 večer |
+| 5 | ✅ Obálky: upload do Supabase Storage (bucket `covers`, RLS podle `user_id`), komprese na klientu | hotovo (`v0.7.0`) |
 | 6 | Kalendář/časová osa, statistiky, Service Worker, Vercel deploy + cron → **v1.0.0** | 1–2 večery |
 | 7 (volitelně) | Google Books s vlastním klíčem jako druhý zdroj; žádost o registraci na ObalkyKnih.cz; spike Z39.50 NK ČR | dle potřeby |
 

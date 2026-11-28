@@ -4,15 +4,17 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   Bookmark,
   BookOpen,
+  Camera,
   Check,
   ChevronLeft,
   ChevronRight,
+  ImageOff,
   PauseCircle,
   Pencil,
   Plus,
   Trash2,
 } from "lucide-react";
-import { getMyUserId, supabase } from "@/lib/supabase";
+import { SUPABASE_URL, getMyUserId, supabase } from "@/lib/supabase";
 import {
   Book,
   czechPlural,
@@ -32,6 +34,8 @@ import {
   syncProgressFromPct,
 } from "@/lib/readingLogic.mjs";
 import { getSeriesBooks } from "@/lib/libraryLogic.mjs";
+import { extractCoverStoragePathFromUrl } from "@/lib/coverImageLogic.mjs";
+import { deleteBookCoverByUrl, uploadBookCover } from "@/lib/coverUpload";
 import { BookCover } from "./BookCover";
 import { ReadingModal } from "./ReadingModal";
 import { AddBookModal } from "./AddBookModal";
@@ -74,20 +78,35 @@ export function BookDetailView({
   const [quickPctText, setQuickPctText] = useState("");
   const [savingProgress, setSavingProgress] = useState(false);
   const [progressMsg, setProgressMsg] = useState<string | null>(null);
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const [coverActionError, setCoverActionError] = useState<string | null>(null);
 
+  const coverFileInputRef = useRef<HTMLInputElement | null>(null);
   const prevBookIdRef = useRef<number>(book.id);
   const activeBookIdRef = useRef<number>(book.id);
   activeBookIdRef.current = book.id;
+  const mountedRef = useRef(true);
+  const coverOpSeqRef = useRef(0);
   const bookDetailReqIdRef = useRef(0);
   const readingsReqIdRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      coverOpSeqRef.current += 1;
+    };
+  }, []);
 
   useEffect(() => {
     setBookDetail(book);
   }, [book]);
 
   useEffect(() => {
+    activeBookIdRef.current = book.id;
     if (prevBookIdRef.current !== book.id) {
       prevBookIdRef.current = book.id;
+      coverOpSeqRef.current += 1;
       setReadings([]);
       setLoadingReadings(true);
       setQuickPagesText("");
@@ -100,6 +119,8 @@ export function BookDetailView({
       setSavingProgress(false);
       setExpandedDesc(false);
       setProgressMsg(null);
+      setUploadingCover(false);
+      setCoverActionError(null);
       setError(null);
     }
   }, [book.id]);
@@ -334,12 +355,138 @@ export function BookDetailView({
     }
   }
 
+  const hasOwnStorageCover = useMemo(
+    () => extractCoverStoragePathFromUrl(bookDetail.cover_url, SUPABASE_URL) != null,
+    [bookDetail.cover_url]
+  );
+
+  async function handleDirectCoverUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || uploadingCover || deletingBook) return;
+
+    const seq = ++coverOpSeqRef.current;
+    const targetBookId = activeBookIdRef.current;
+    const previousCoverUrl = bookDetail.cover_url;
+    setUploadingCover(true);
+    setCoverActionError(null);
+
+    let uploadedUrl: string | null = null;
+    let uid: string | null = null;
+    try {
+      uid = await getMyUserId();
+      uploadedUrl = await uploadBookCover(uid, file, `book-${targetBookId}`);
+      const { data: updatedRow, error: updateErr } = await supabase
+        .from("books")
+        .update({ cover_url: uploadedUrl })
+        .eq("id", targetBookId)
+        .select("id")
+        .maybeSingle();
+      if (updateErr || !updatedRow) {
+        await deleteBookCoverByUrl(uploadedUrl, uid).catch(() => {});
+        uploadedUrl = null;
+        if (updateErr) throw updateErr;
+        throw new Error("Knihu se nepodařilo najít pro uložení obálky.");
+      }
+
+      if (previousCoverUrl && previousCoverUrl !== uploadedUrl) {
+        await deleteBookCoverByUrl(previousCoverUrl, uid).catch(() => {});
+      }
+      if (
+        mountedRef.current &&
+        activeBookIdRef.current === targetBookId &&
+        seq === coverOpSeqRef.current
+      ) {
+        setBookDetail((prev) => ({ ...prev, cover_url: uploadedUrl }));
+      }
+      onChanged();
+    } catch (err) {
+      if (uploadedUrl) {
+        await deleteBookCoverByUrl(uploadedUrl, uid ?? undefined).catch(() => {});
+      }
+      if (
+        mountedRef.current &&
+        activeBookIdRef.current === targetBookId &&
+        seq === coverOpSeqRef.current
+      ) {
+        setCoverActionError(
+          err instanceof Error ? err.message : "Nepodařilo se nahrát vlastní obálku."
+        );
+      }
+    } finally {
+      if (
+        mountedRef.current &&
+        activeBookIdRef.current === targetBookId &&
+        seq === coverOpSeqRef.current
+      ) {
+        setUploadingCover(false);
+      }
+    }
+  }
+
+  async function handleRemoveOwnCover() {
+    if (uploadingCover || deletingBook || !hasOwnStorageCover) return;
+    const seq = ++coverOpSeqRef.current;
+    const targetBookId = activeBookIdRef.current;
+    const previousCoverUrl = bookDetail.cover_url;
+    setUploadingCover(true);
+    setCoverActionError(null);
+
+    try {
+      const uid = await getMyUserId();
+      const { data: updatedRow, error: updateErr } = await supabase
+        .from("books")
+        .update({ cover_url: null })
+        .eq("id", targetBookId)
+        .select("id")
+        .maybeSingle();
+      if (updateErr) throw updateErr;
+      if (!updatedRow) {
+        throw new Error("Knihu se nepodařilo najít pro odstranění obálky.");
+      }
+
+      if (previousCoverUrl) {
+        await deleteBookCoverByUrl(previousCoverUrl, uid).catch(() => {});
+      }
+      if (
+        mountedRef.current &&
+        activeBookIdRef.current === targetBookId &&
+        seq === coverOpSeqRef.current
+      ) {
+        setBookDetail((prev) => ({ ...prev, cover_url: null }));
+      }
+      onChanged();
+    } catch (err) {
+      if (
+        mountedRef.current &&
+        activeBookIdRef.current === targetBookId &&
+        seq === coverOpSeqRef.current
+      ) {
+        setCoverActionError(
+          err instanceof Error ? err.message : "Nepodařilo se odstranit vlastní obálku."
+        );
+      }
+    } finally {
+      if (
+        mountedRef.current &&
+        activeBookIdRef.current === targetBookId &&
+        seq === coverOpSeqRef.current
+      ) {
+        setUploadingCover(false);
+      }
+    }
+  }
+
   async function handleDeleteBook() {
-    if (deletingBook) return;
+    if (deletingBook || uploadingCover) return;
     setDeletingBook(true);
+    const coverUrlToCleanup = bookDetail.cover_url;
     try {
       const { error: err } = await supabase.from("books").delete().eq("id", bookDetail.id);
       if (err) throw err;
+      if (coverUrlToCleanup) {
+        await deleteBookCoverByUrl(coverUrlToCleanup).catch(() => {});
+      }
       setConfirmDeleteBook(false);
       onChanged();
       onBack();
@@ -894,6 +1041,42 @@ export function BookDetailView({
           <div className="ios-section">
             <div className="ios-section-header">Správa knihy</div>
             <div className="ios-card">
+              <input
+                ref={coverFileInputRef}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(e) => void handleDirectCoverUpload(e)}
+              />
+              <button
+                type="button"
+                className="ios-row ios-button-row accent-text"
+                disabled={uploadingCover}
+                onClick={() => coverFileInputRef.current?.click()}
+              >
+                <Camera size={16} style={{ marginRight: 8 }} />
+                {uploadingCover
+                  ? "Nahrávám obálku…"
+                  : bookDetail.cover_url
+                  ? "Změnit / vyfotit obálku"
+                  : "Nahrát vlastní obálku"}
+              </button>
+              {hasOwnStorageCover && (
+                <button
+                  type="button"
+                  className="ios-row ios-button-row destructive-text"
+                  disabled={uploadingCover}
+                  onClick={() => void handleRemoveOwnCover()}
+                >
+                  <ImageOff size={16} style={{ marginRight: 8 }} />
+                  Odstranit vlastní obálku
+                </button>
+              )}
+              {coverActionError && (
+                <div className="ios-row error-text" style={{ fontSize: 13 }}>
+                  {coverActionError}
+                </div>
+              )}
               <button
                 type="button"
                 className="ios-row ios-button-row accent-text"
@@ -905,6 +1088,7 @@ export function BookDetailView({
               <button
                 type="button"
                 className="ios-row ios-button-row destructive-text"
+                disabled={deletingBook || uploadingCover}
                 onClick={() => setConfirmDeleteBook(true)}
               >
                 <Trash2 size={16} style={{ marginRight: 8 }} />
@@ -983,7 +1167,7 @@ export function BookDetailView({
               <button
                 type="button"
                 className="ios-alert-btn destructive bold"
-                disabled={deletingBook}
+                disabled={deletingBook || uploadingCover}
                 onClick={() => void handleDeleteBook()}
               >
                 {deletingBook ? "Mažu…" : "Smazat"}
