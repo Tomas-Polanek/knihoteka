@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Bookmark, BookOpen, Calendar, Settings, Sparkles, UserCheck } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
-import { Profile, roleLabel } from "@/lib/account";
+import { DEFAULT_PLACES, Profile, roleLabel } from "@/lib/account";
 import { ACCENTS, AccentOption, formatDayCzech, ThemeOption } from "@/lib/models";
 import { APP_VERSION, IS_BETA, RELEASES } from "@/lib/changelog";
 import { AuthView } from "@/components/AuthView";
@@ -211,8 +211,20 @@ export default function HomePage() {
 
       <div className="app-shell">
         <main className="app-main">
-          {tab === "library" && <LibraryView key={`lib-${userId}`} mode="library" />}
-          {tab === "want" && <LibraryView key={`want-${userId}`} mode="want" />}
+          {tab === "library" && (
+            <LibraryView
+              key={`lib-${userId}`}
+              mode="library"
+              places={profile?.book_places ?? DEFAULT_PLACES}
+            />
+          )}
+          {tab === "want" && (
+            <LibraryView
+              key={`want-${userId}`}
+              mode="want"
+              places={profile?.book_places ?? DEFAULT_PLACES}
+            />
+          )}
           {tab === "calendar" && (
             <SectionPlaceholder
               title="Kalendář"

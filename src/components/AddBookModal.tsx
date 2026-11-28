@@ -3,7 +3,7 @@
 import React, { useRef, useState } from "react";
 import { AlertTriangle, BookPlus, Edit3, Keyboard, ScanBarcode, Search, Sparkles } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { BookFormat, BookSource, todayIsoString } from "@/lib/models";
+import { Book, BookFormat, BookSource, todayIsoString } from "@/lib/models";
 import { BookSearchCandidate, searchBooksApi } from "@/lib/bookSearch";
 import { parseManualIsbnInput, resolveManualFallbackPrefill } from "@/lib/isbnScanner.mjs";
 import { BarcodeScannerModal } from "./BarcodeScannerModal";
@@ -21,14 +21,17 @@ function sourceBadgeLabel(src: string): string {
 
 export function AddBookModal({
   defaultWantToRead = false,
+  editingBook = null,
   onClose,
   onSaved,
 }: {
   defaultWantToRead?: boolean;
+  editingBook?: Book | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [mode, setMode] = useState<ModalMode>("search");
+  const isEditing = editingBook != null;
+  const [mode, setMode] = useState<ModalMode>(isEditing ? "form" : "search");
   const [scannerOpen, setScannerOpen] = useState(false);
   const [scannerInitialMode, setScannerInitialMode] = useState<"camera" | "manual">("camera");
 
@@ -41,27 +44,38 @@ export function AddBookModal({
   const [searchedOnce, setSearchedOnce] = useState(false);
 
   // Formulář knihy
-  const [source, setSource] = useState<BookSource>("manual");
-  const [olWorkKey, setOlWorkKey] = useState<string | null>(null);
-  const [olEditionKey, setOlEditionKey] = useState<string | null>(null);
-  const [cnb, setCnb] = useState<string | null>(null);
+  const [source, setSource] = useState<BookSource>(editingBook?.source ?? "manual");
+  const [olWorkKey, setOlWorkKey] = useState<string | null>(editingBook?.ol_work_key ?? null);
+  const [olEditionKey, setOlEditionKey] = useState<string | null>(
+    editingBook?.ol_edition_key ?? null
+  );
+  const [cnb, setCnb] = useState<string | null>(editingBook?.cnb ?? null);
+  const [language, setLanguage] = useState<string>(editingBook?.language ?? "cze");
   const [inconsistent, setInconsistent] = useState(false);
 
-  const [title, setTitle] = useState("");
-  const [authorsText, setAuthorsText] = useState("");
-  const [isbnText, setIsbnText] = useState("");
-  const [publishYearText, setPublishYearText] = useState("");
-  const [pagesText, setPagesText] = useState("");
-  const [publisher, setPublisher] = useState("");
-  const [translator, setTranslator] = useState("");
-  const [format, setFormat] = useState<BookFormat>("print");
-  const [series, setSeries] = useState("");
-  const [seriesIndexText, setSeriesIndexText] = useState("");
-  const [genresText, setGenresText] = useState("");
-  const [coverUrl, setCoverUrl] = useState("");
-  const [description, setDescription] = useState("");
-  const [note, setNote] = useState("");
-  const [wantToRead, setWantToRead] = useState(defaultWantToRead);
+  const [title, setTitle] = useState(editingBook?.title ?? "");
+  const [authorsText, setAuthorsText] = useState((editingBook?.authors ?? []).join(", "));
+  const [isbnText, setIsbnText] = useState(editingBook?.isbn13 ?? "");
+  const [publishYearText, setPublishYearText] = useState(
+    editingBook?.publish_year != null ? String(editingBook.publish_year) : ""
+  );
+  const [pagesText, setPagesText] = useState(
+    editingBook?.pages != null ? String(editingBook.pages) : ""
+  );
+  const [publisher, setPublisher] = useState(editingBook?.publisher ?? "");
+  const [translator, setTranslator] = useState(editingBook?.translator ?? "");
+  const [format, setFormat] = useState<BookFormat>(editingBook?.format ?? "print");
+  const [series, setSeries] = useState(editingBook?.series ?? "");
+  const [seriesIndexText, setSeriesIndexText] = useState(
+    editingBook?.series_index != null ? String(editingBook.series_index) : ""
+  );
+  const [genresText, setGenresText] = useState((editingBook?.genres ?? []).join(", "));
+  const [coverUrl, setCoverUrl] = useState(editingBook?.cover_url ?? "");
+  const [description, setDescription] = useState(editingBook?.description ?? "");
+  const [note, setNote] = useState(editingBook?.note ?? "");
+  const [wantToRead, setWantToRead] = useState(
+    editingBook ? editingBook.want_to_read : defaultWantToRead
+  );
   const [startReadingNow, setStartReadingNow] = useState(false);
 
   const [saving, setSaving] = useState(false);
@@ -208,8 +222,11 @@ export function AddBookModal({
     const seriesIndex = seriesIndexText.trim()
       ? Number(seriesIndexText.trim().replace(",", "."))
       : null;
-    if (seriesIndex !== null && Number.isNaN(seriesIndex)) {
-      setSaveError("Číslo dílu série musí být číslo (např. 1 nebo 2.5).");
+    if (
+      seriesIndex !== null &&
+      (!Number.isFinite(seriesIndex) || seriesIndex < 0 || seriesIndex > 9999.99)
+    ) {
+      setSaveError("Pořadí v sérii musí být číslo od 0 do 9999,99.");
       return;
     }
 
@@ -225,48 +242,64 @@ export function AddBookModal({
     setSaving(true);
     setSaveError(null);
     try {
-      const { data: inserted, error } = await supabase
-        .from("books")
-        .insert({
-          source,
-          ol_work_key: olWorkKey,
-          ol_edition_key: olEditionKey,
-          isbn13,
-          cnb,
-          title: cleanTitle,
-          authors,
-          translator: translator.trim() || null,
-          publisher: publisher.trim() || null,
-          publish_year: publishYear,
-          pages,
-          language: "cze",
-          format,
-          genres,
-          description: description.trim() || null,
-          cover_url: coverUrl.trim() || null,
-          series: series.trim() || null,
-          series_index: series.trim() ? seriesIndex : null,
-          want_to_read: startReadingNow ? false : wantToRead,
-          note: note.trim() || null,
-        })
-        .select("id")
-        .single();
+      const bookPayload = {
+        source,
+        ol_work_key: olWorkKey,
+        ol_edition_key: olEditionKey,
+        isbn13,
+        cnb,
+        title: cleanTitle,
+        authors,
+        translator: translator.trim() || null,
+        publisher: publisher.trim() || null,
+        publish_year: publishYear,
+        pages,
+        language: language.trim() || "cze",
+        format,
+        genres,
+        description: description.trim() || null,
+        cover_url: coverUrl.trim() || null,
+        series: series.trim() || null,
+        series_index: series.trim() ? seriesIndex : null,
+        want_to_read: isEditing ? wantToRead : startReadingNow ? false : wantToRead,
+        note: note.trim() || null,
+      };
 
-      if (error) {
-        if (error.code === "23505") {
-          throw new Error("Knihu s tímto ISBN-13 už v knihovně máš.");
+      if (isEditing && editingBook) {
+        const { error } = await supabase
+          .from("books")
+          .update(bookPayload)
+          .eq("id", editingBook.id);
+
+        if (error) {
+          if (error.code === "23505") {
+            throw new Error("Knihu s tímto ISBN-13 už v knihovně máš.");
+          }
+          throw error;
         }
-        throw error;
-      }
+      } else {
+        const { data: inserted, error } = await supabase
+          .from("books")
+          .insert(bookPayload)
+          .select("id")
+          .single();
 
-      if (startReadingNow && inserted?.id) {
-        const { error: readErr } = await supabase.from("readings").insert({
-          book_id: inserted.id,
-          status: "reading",
-          started_on: todayIsoString(),
-          date_precision: "day",
-        });
-        if (readErr) throw readErr;
+        if (error) {
+          if (error.code === "23505") {
+            throw new Error("Knihu s tímto ISBN-13 už v knihovně máš.");
+          }
+          throw error;
+        }
+
+        if (startReadingNow && inserted?.id) {
+          const { error: readErr } = await supabase.from("readings").insert({
+            book_id: inserted.id,
+            status: "reading",
+            started_on: todayIsoString(),
+            date_precision: "day",
+          });
+          if (readErr) throw readErr;
+        }
       }
 
       onSaved();
@@ -290,7 +323,7 @@ export function AddBookModal({
           <button type="button" className="nav-btn" onClick={onClose}>
             Zrušit
           </button>
-          <div className="nav-title">Přidat knihu</div>
+          <div className="nav-title">{isEditing ? "Upravit knihu" : "Přidat knihu"}</div>
           {mode === "form" ? (
             <button
               type="button"
@@ -298,7 +331,7 @@ export function AddBookModal({
               disabled={!title.trim() || saving}
               onClick={() => void saveBook()}
             >
-              {saving ? "Ukládám…" : "Uložit"}
+              {saving ? "Ukládám…" : isEditing ? "Uložit změny" : "Uložit"}
             </button>
           ) : (
             <span className="nav-btn-placeholder" />
@@ -307,24 +340,26 @@ export function AddBookModal({
 
         <div className="modal-body">
           {/* Přepínač Vyhledat / Ruční zadání */}
-          <div className="segmented-control" style={{ marginBottom: 16 }}>
-            <button
-              type="button"
-              className={`segment-btn ${mode === "search" ? "active" : ""}`}
-              onClick={() => setMode("search")}
-            >
-              <Search size={15} style={{ marginRight: 6, verticalAlign: "-2px" }} />
-              Vyhledat knihu
-            </button>
-            <button
-              type="button"
-              className={`segment-btn ${mode === "form" ? "active" : ""}`}
-              onClick={openFormTab}
-            >
-              <Edit3 size={15} style={{ marginRight: 6, verticalAlign: "-2px" }} />
-              Ruční zadání
-            </button>
-          </div>
+          {!isEditing && (
+            <div className="segmented-control" style={{ marginBottom: 16 }}>
+              <button
+                type="button"
+                className={`segment-btn ${mode === "search" ? "active" : ""}`}
+                onClick={() => setMode("search")}
+              >
+                <Search size={15} style={{ marginRight: 6, verticalAlign: "-2px" }} />
+                Vyhledat knihu
+              </button>
+              <button
+                type="button"
+                className={`segment-btn ${mode === "form" ? "active" : ""}`}
+                onClick={openFormTab}
+              >
+                <Edit3 size={15} style={{ marginRight: 6, verticalAlign: "-2px" }} />
+                Ruční zadání
+              </button>
+            </div>
+          )}
 
           {mode === "search" && (
             <>
@@ -661,18 +696,20 @@ export function AddBookModal({
                       onChange={(e) => setWantToRead(e.target.checked)}
                     />
                   </div>
-                  <div className="ios-row space-between">
-                    <span>Rovnou začít číst dnes</span>
-                    <input
-                      type="checkbox"
-                      className="ios-switch"
-                      checked={startReadingNow}
-                      onChange={(e) => {
-                        setStartReadingNow(e.target.checked);
-                        if (e.target.checked) setWantToRead(false);
-                      }}
-                    />
-                  </div>
+                  {!isEditing && (
+                    <div className="ios-row space-between">
+                      <span>Rovnou začít číst dnes</span>
+                      <input
+                        type="checkbox"
+                        className="ios-switch"
+                        checked={startReadingNow}
+                        onChange={(e) => {
+                          setStartReadingNow(e.target.checked);
+                          if (e.target.checked) setWantToRead(false);
+                        }}
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
 

@@ -1,0 +1,573 @@
+export const CZECH_MONTHS_STANDALONE = [
+  "leden",
+  "únor",
+  "březen",
+  "duben",
+  "květen",
+  "červen",
+  "červenec",
+  "srpen",
+  "září",
+  "říjen",
+  "listopad",
+  "prosinec",
+];
+
+export const CZECH_MONTHS_GENITIVE = [
+  "ledna",
+  "února",
+  "března",
+  "dubna",
+  "května",
+  "června",
+  "července",
+  "srpna",
+  "září",
+  "října",
+  "listopadu",
+  "prosince",
+];
+
+const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const ISO_MONTH_RE = /^(\d{4})-(\d{2})$/;
+
+function getLocalTodayIso() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Ověří, že řetězec je platné kalendářní datum ve formátu YYYY-MM-DD.
+ * @param {unknown} isoDate
+ * @returns {boolean}
+ */
+export function isValidIsoDate(isoDate) {
+  if (typeof isoDate !== "string") return false;
+  const m = ISO_DATE_RE.exec(isoDate.trim());
+  if (!m) return false;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  return (
+    dt.getUTCFullYear() === year &&
+    dt.getUTCMonth() === month - 1 &&
+    dt.getUTCDate() === day
+  );
+}
+
+/**
+ * Převede "YYYY-MM-DD" nebo "YYYY-MM" na "červen 2024".
+ * @param {string} isoDateOrMonth
+ * @returns {string}
+ */
+export function formatMonthFromIso(isoDateOrMonth) {
+  if (typeof isoDateOrMonth !== "string") return "";
+  const trimmed = isoDateOrMonth.trim();
+  const fullMatch = ISO_DATE_RE.exec(trimmed);
+  const monthMatch = fullMatch || ISO_MONTH_RE.exec(trimmed);
+  if (!monthMatch) return isoDateOrMonth;
+  const year = Number(monthMatch[1]);
+  const month = Number(monthMatch[2]);
+  const monthName = CZECH_MONTHS_STANDALONE[month - 1];
+  if (!monthName) return isoDateOrMonth;
+  return `${monthName} ${year}`;
+}
+
+/**
+ * Naformátuje datum čtení podle přesnosti:
+ * - "day": "15. června 2024"
+ * - "month": "červen 2024"
+ * - "year": "2024"
+ * @param {string | null | undefined} isoDate
+ * @param {"day" | "month" | "year"} [precision]
+ * @returns {string}
+ */
+export function formatReadingDateCzech(isoDate, precision = "day") {
+  if (typeof isoDate !== "string" || !isoDate.trim()) return "";
+  const trimmed = isoDate.trim();
+
+  if (precision === "year") {
+    const yearMatch = /^(\d{4})(?:-\d{2}(?:-\d{2})?)?$/.exec(trimmed);
+    if (yearMatch) return yearMatch[1];
+    return trimmed;
+  }
+
+  if (precision === "month") {
+    const formatted = formatMonthFromIso(trimmed);
+    return formatted || trimmed;
+  }
+
+  const m = ISO_DATE_RE.exec(trimmed);
+  if (!m) return trimmed;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const monthName = CZECH_MONTHS_GENITIVE[month - 1];
+  if (!monthName) return trimmed;
+  return `${day}. ${monthName} ${year}`;
+}
+
+/**
+ * Sestaví uložené ISO datum (YYYY-MM-DD) podle vybrané přesnosti.
+ * @param {"day" | "month" | "year"} precision
+ * @param {{ dayIso?: string; year?: number; month?: number; todayIso?: string }} [options]
+ * @returns {string}
+ */
+export function buildDateForPrecision(precision, options = {}) {
+  const todayIso =
+    options.todayIso && isValidIsoDate(options.todayIso)
+      ? options.todayIso
+      : getLocalTodayIso();
+  const currentYear = Number(todayIso.slice(0, 4));
+  const currentMonth = Number(todayIso.slice(5, 7));
+
+  if (precision === "day") {
+    return options.dayIso && isValidIsoDate(options.dayIso)
+      ? options.dayIso
+      : todayIso;
+  }
+
+  const year =
+    typeof options.year === "number" && Number.isInteger(options.year)
+      ? options.year
+      : currentYear;
+
+  if (precision === "year") {
+    return `${year}-01-01`;
+  }
+
+  const rawMonth =
+    typeof options.month === "number" && Number.isInteger(options.month)
+      ? options.month
+      : currentMonth;
+  const boundedMonth =
+    year === currentYear
+      ? Math.min(Math.max(1, rawMonth), currentMonth)
+      : Math.min(12, Math.max(1, rawMonth));
+  return `${year}-${String(boundedMonth).padStart(2, "0")}-01`;
+}
+
+function parseOptionalInt(raw) {
+  if (raw === null || raw === undefined) return { empty: true, value: null, valid: true };
+  if (typeof raw === "number") {
+    if (!Number.isFinite(raw) || !Number.isInteger(raw)) {
+      return { empty: false, value: null, valid: false };
+    }
+    return { empty: false, value: raw, valid: true };
+  }
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed) return { empty: true, value: null, valid: true };
+    if (!/^-?\d+$/.test(trimmed)) {
+      return { empty: false, value: null, valid: false };
+    }
+    const n = Number(trimmed);
+    return { empty: false, value: n, valid: Number.isSafeInteger(n) };
+  }
+  return { empty: false, value: null, valid: false };
+}
+
+/**
+ * Obousměrná synchronizace průběhu ze zadaného počtu stran.
+ * @param {number | string | null | undefined} rawPages
+ * @param {number | null | undefined} totalPages
+ * @returns {{ progress_pages: number | null; progress_pct: number | null | undefined }}
+ */
+export function syncProgressFromPages(rawPages, totalPages) {
+  const parsed = parseOptionalInt(rawPages);
+  const hasTotal = typeof totalPages === "number" && Number.isFinite(totalPages) && totalPages > 0;
+
+  if (parsed.empty || !parsed.valid || parsed.value === null || parsed.value < 0) {
+    return {
+      progress_pages: null,
+      progress_pct: hasTotal ? null : undefined,
+    };
+  }
+
+  const pages = parsed.value;
+  if (!hasTotal) {
+    return { progress_pages: pages, progress_pct: undefined };
+  }
+
+  const pct = Math.min(100, Math.max(0, Math.round((pages / totalPages) * 100)));
+  return { progress_pages: pages, progress_pct: pct };
+}
+
+/**
+ * Obousměrná synchronizace průběhu ze zadaných procent (0..100).
+ * @param {number | string | null | undefined} rawPct
+ * @param {number | null | undefined} totalPages
+ * @returns {{ progress_pages: number | null | undefined; progress_pct: number | null }}
+ */
+export function syncProgressFromPct(rawPct, totalPages) {
+  const parsed = parseOptionalInt(rawPct);
+  const hasTotal = typeof totalPages === "number" && Number.isFinite(totalPages) && totalPages > 0;
+
+  if (parsed.empty || !parsed.valid || parsed.value === null) {
+    return {
+      progress_pages: hasTotal ? null : undefined,
+      progress_pct: null,
+    };
+  }
+
+  const pct = parsed.value;
+  if (!hasTotal) {
+    return { progress_pages: undefined, progress_pct: pct };
+  }
+
+  const clampedPct = Math.min(100, Math.max(0, pct));
+  const pages = Math.min(totalPages, Math.max(0, Math.round((clampedPct / 100) * totalPages)));
+  return { progress_pages: pages, progress_pct: pct };
+}
+
+/**
+ * Zvaliduje a normalizuje payload pro vložení nebo úpravu záznamu v tabulce `readings`.
+ * @param {{
+ *   book_id: number;
+ *   status: string;
+ *   started_on?: string | null;
+ *   finished_on?: string | null;
+ *   date_precision?: string | null;
+ *   progress_pages?: number | string | null;
+ *   progress_pct?: number | string | null;
+ *   place?: string | null;
+ *   rating?: number | null;
+ *   note?: string | null;
+ * }} input
+ * @param {{ bookPages?: number | null; hasOtherActiveReading?: boolean; todayIso?: string }} [options]
+ * @returns {{ ok: true; payload: {
+ *   book_id: number;
+ *   status: "reading" | "finished" | "abandoned";
+ *   started_on: string | null;
+ *   finished_on: string | null;
+ *   date_precision: "day" | "month" | "year";
+ *   progress_pages: number | null;
+ *   progress_pct: number | null;
+ *   place: string | null;
+ *   rating: number | null;
+ *   note: string | null;
+ * } } | { ok: false; error: string }}
+ */
+export function normalizeReadingPayload(input, options = {}) {
+  const todayIso =
+    options.todayIso && isValidIsoDate(options.todayIso)
+      ? options.todayIso
+      : getLocalTodayIso();
+  const bookPages =
+    typeof options.bookPages === "number" && Number.isFinite(options.bookPages) && options.bookPages > 0
+      ? options.bookPages
+      : null;
+
+  if (!input || !Number.isInteger(input.book_id) || input.book_id <= 0) {
+    return { ok: false, error: "Chybí platný identifikátor knihy." };
+  }
+
+  const status = input.status;
+  if (status !== "reading" && status !== "finished" && status !== "abandoned") {
+    return { ok: false, error: "Neplatný stav čtení." };
+  }
+
+  if (status === "reading" && options.hasOtherActiveReading) {
+    return {
+      ok: false,
+      error: "Tuto knihu už máš rozečtenou. Nejprve stávající čtení dočti nebo odlož.",
+    };
+  }
+
+  let startedOn = null;
+  if (typeof input.started_on === "string" && input.started_on.trim() !== "") {
+    const candidate = input.started_on.trim();
+    if (!isValidIsoDate(candidate)) {
+      return { ok: false, error: "Neplatné datum začátku čtení." };
+    }
+    if (candidate > todayIso) {
+      return { ok: false, error: "Datum začátku čtení nemůže být v budoucnosti." };
+    }
+    startedOn = candidate;
+  }
+
+  let datePrecision = "day";
+  if (status === "finished") {
+    const p = input.date_precision ?? "day";
+    if (p !== "day" && p !== "month" && p !== "year") {
+      return { ok: false, error: "Neplatná přesnost data dočtení." };
+    }
+    datePrecision = p;
+  }
+
+  let finishedOn = null;
+  if (status === "finished") {
+    const rawFinished =
+      typeof input.finished_on === "string" ? input.finished_on.trim() : "";
+    if (!rawFinished) {
+      return { ok: false, error: "U dočtené knihy zadej datum dočtení." };
+    }
+    if (!isValidIsoDate(rawFinished)) {
+      return { ok: false, error: "Neplatné datum dočtení." };
+    }
+
+    if (datePrecision === "day") {
+      if (rawFinished > todayIso) {
+        return { ok: false, error: "Datum dočtení nemůže být v budoucnosti." };
+      }
+      if (startedOn && rawFinished < startedOn) {
+        return {
+          ok: false,
+          error: "Datum dočtení nemůže být před datem začátku čtení.",
+        };
+      }
+      finishedOn = rawFinished;
+    } else if (datePrecision === "month") {
+      const finYm = rawFinished.slice(0, 7);
+      const todayYm = todayIso.slice(0, 7);
+      if (finYm > todayYm) {
+        return { ok: false, error: "Měsíc dočtení nemůže být v budoucnosti." };
+      }
+      if (startedOn) {
+        const startYm = startedOn.slice(0, 7);
+        if (finYm < startYm) {
+          return {
+            ok: false,
+            error: "Měsíc dočtení nemůže být před začátkem čtení.",
+          };
+        }
+      }
+      let candidate = rawFinished > todayIso ? todayIso : rawFinished;
+      if (startedOn && candidate < startedOn) {
+        candidate = startedOn;
+      }
+      finishedOn = candidate;
+    } else {
+      const finY = rawFinished.slice(0, 4);
+      const todayY = todayIso.slice(0, 4);
+      if (finY > todayY) {
+        return { ok: false, error: "Rok dočtení nemůže být v budoucnosti." };
+      }
+      if (startedOn) {
+        const startY = startedOn.slice(0, 4);
+        if (finY < startY) {
+          return {
+            ok: false,
+            error: "Rok dočtení nemůže být před rokem začátku čtení.",
+          };
+        }
+      }
+      let candidate = rawFinished > todayIso ? todayIso : rawFinished;
+      if (startedOn && candidate < startedOn) {
+        candidate = startedOn;
+      }
+      finishedOn = candidate;
+    }
+  }
+
+  const parsedPages = parseOptionalInt(input.progress_pages);
+  if (!parsedPages.valid) {
+    return {
+      ok: false,
+      error: "Počet přečtených stran musí být nezáporné celé číslo.",
+    };
+  }
+  if (parsedPages.value !== null && parsedPages.value < 0) {
+    return {
+      ok: false,
+      error: "Počet přečtených stran musí být nezáporné celé číslo.",
+    };
+  }
+  if (bookPages && parsedPages.value !== null && parsedPages.value > bookPages) {
+    return {
+      ok: false,
+      error: "Počet přečtených stran nemůže přesáhnout rozsah knihy.",
+    };
+  }
+
+  const parsedPct = parseOptionalInt(input.progress_pct);
+  if (!parsedPct.valid) {
+    return {
+      ok: false,
+      error: "Procento přečtení musí být celé číslo od 0 do 100.",
+    };
+  }
+  if (parsedPct.value !== null && (parsedPct.value < 0 || parsedPct.value > 100)) {
+    return {
+      ok: false,
+      error: "Procento přečtení musí být celé číslo od 0 do 100.",
+    };
+  }
+
+  let progressPages = parsedPages.value;
+  let progressPct = parsedPct.value;
+
+  if (status === "finished") {
+    progressPct = 100;
+    if (bookPages) {
+      progressPages = bookPages;
+    }
+  } else if (bookPages) {
+    if (progressPages !== null && progressPct === null) {
+      progressPct = Math.min(100, Math.max(0, Math.round((progressPages / bookPages) * 100)));
+    } else if (progressPct !== null && progressPages === null) {
+      progressPages = Math.min(bookPages, Math.max(0, Math.round((progressPct / 100) * bookPages)));
+    }
+  }
+
+  let rating = null;
+  if (input.rating !== null && input.rating !== undefined) {
+    if (!Number.isInteger(input.rating) || input.rating < 1 || input.rating > 10) {
+      return {
+        ok: false,
+        error: "Hodnocení musí být celé číslo od 1 do 10.",
+      };
+    }
+    rating = input.rating;
+  }
+
+  const place =
+    typeof input.place === "string" && input.place.trim() !== ""
+      ? input.place.trim()
+      : null;
+  const note =
+    typeof input.note === "string" && input.note.trim() !== ""
+      ? input.note.trim()
+      : null;
+
+  return {
+    ok: true,
+    payload: {
+      book_id: input.book_id,
+      status,
+      started_on: startedOn,
+      finished_on: finishedOn,
+      date_precision: datePrecision,
+      progress_pages: progressPages,
+      progress_pct: progressPct,
+      place,
+      rating,
+      note,
+    },
+  };
+}
+
+/**
+ * Seřadí čtení pro zobrazení v detailu knihy:
+ * aktivní (`reading`) vždy první, poté sestupně podle data dočtení / začátku / vytvoření a ID.
+ * @template {{ id: number; status: string; started_on?: string | null; finished_on?: string | null; created_at?: string | null }} T
+ * @param {T[]} readings
+ * @returns {T[]}
+ */
+export function sortReadingsForDetail(readings) {
+  return [...readings].sort((a, b) => {
+    const aActive = a.status === "reading" ? 1 : 0;
+    const bActive = b.status === "reading" ? 1 : 0;
+    if (aActive !== bActive) return bActive - aActive;
+
+    const aDate = a.finished_on ?? a.started_on ?? (a.created_at ? a.created_at.slice(0, 10) : "");
+    const bDate = b.finished_on ?? b.started_on ?? (b.created_at ? b.created_at.slice(0, 10) : "");
+    if (aDate !== bDate) return aDate > bDate ? -1 : 1;
+
+    return (b.id ?? 0) - (a.id ?? 0);
+  });
+}
+
+/**
+ * Spočítá statistiky čtení jedné knihy pro panel Statistiky v detailu knihy.
+ * @template {{ id: number; status: string; started_on?: string | null; finished_on?: string | null; date_precision?: "day" | "month" | "year"; rating?: number | null; created_at?: string | null }} T
+ * @param {T[]} readings
+ * @returns {{
+ *   finishedCount: number;
+ *   abandonedCount: number;
+ *   activeReading: T | null;
+ *   firstFinished: { finished_on: string; date_precision: "day" | "month" | "year" } | null;
+ *   lastFinished: { finished_on: string; date_precision: "day" | "month" | "year" } | null;
+ *   avgRating: number | null;
+ * }}
+ */
+export function computeBookReadingStats(readings) {
+  const sorted = sortReadingsForDetail(readings);
+  const activeReading = sorted.find((r) => r.status === "reading") ?? null;
+  const finished = sorted.filter((r) => r.status === "finished" && r.finished_on);
+  const abandonedCount = sorted.filter((r) => r.status === "abandoned").length;
+
+  const finishedSortedByDate = [...finished].sort((a, b) => {
+    const ad = a.finished_on ?? "";
+    const bd = b.finished_on ?? "";
+    if (ad !== bd) return ad < bd ? -1 : 1;
+    return (a.id ?? 0) - (b.id ?? 0);
+  });
+
+  const first = finishedSortedByDate[0] ?? null;
+  const last = finishedSortedByDate[finishedSortedByDate.length - 1] ?? null;
+
+  const ratings = sorted
+    .map((r) => r.rating)
+    .filter((r) => typeof r === "number" && Number.isFinite(r));
+  const avgRating =
+    ratings.length > 0
+      ? Math.round((ratings.reduce((sum, r) => sum + r, 0) / ratings.length) * 10) / 10
+      : null;
+
+  return {
+    finishedCount: sorted.filter((r) => r.status === "finished").length,
+    abandonedCount,
+    activeReading,
+    firstFinished: first && first.finished_on
+      ? {
+          finished_on: first.finished_on,
+          date_precision: first.date_precision ?? "day",
+        }
+      : null,
+    lastFinished: last && last.finished_on
+      ? {
+          finished_on: last.finished_on,
+          date_precision: last.date_precision ?? "day",
+        }
+      : null,
+    avgRating,
+  };
+}
+
+/**
+ * Převede databázovou chybu PostgreSQL / Supabase u tabulky `readings` do češtiny.
+ * @param {unknown} error
+ * @returns {string}
+ */
+export function mapReadingDbError(error) {
+  if (!error || typeof error !== "object") {
+    return "Nepodařilo se uložit čtení.";
+  }
+  const err = /** @type {{ code?: string; message?: string; details?: string }} */ (error);
+  const code = err.code ?? "";
+  const msg = `${err.message ?? ""} ${err.details ?? ""}`.toLowerCase();
+
+  if (code === "23505" || msg.includes("readings_one_active_uq")) {
+    return "Tuto knihu už máš rozečtenou. Nejprve stávající čtení dočti nebo odlož.";
+  }
+  if (code === "23514") {
+    if (
+      /\breadings_check\b/.test(msg) ||
+      msg.includes("started_on") ||
+      (msg.includes("finished_on") && msg.includes(">="))
+    ) {
+      return "Datum dočtení musí být stejné nebo pozdější než datum začátku čtení.";
+    }
+    if (
+      /\breadings_check1\b/.test(msg) ||
+      msg.includes("status") ||
+      msg.includes("finished_on")
+    ) {
+      return "U dočtené knihy musí být vyplněno datum dočtení.";
+    }
+    return "Zadané údaje čtení nejsou v povoleném rozsahu.";
+  }
+  if (code === "23503") {
+    return "Kniha nebyla nalezena nebo k ní nemáš přístup.";
+  }
+  if (typeof err.message === "string" && err.message.trim() !== "") {
+    return err.message;
+  }
+  return "Nepodařilo se uložit čtení.";
+}

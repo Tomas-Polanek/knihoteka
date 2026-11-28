@@ -2440,3 +2440,148 @@ body:has(.modal-backdrop) .tab-bar {
     overflow-wrap: anywhere;
   }
 }
+
+/* M2: Knihovna – odznaky stavů, progress bary, aktivní čtení a série */
+.poster-badge.reading {
+  background: var(--accent);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.poster-badge.abandoned {
+  background: rgba(12, 15, 24, 0.84);
+  color: var(--text-secondary);
+}
+
+.poster-progress-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.poster-progress-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+.library-filter-segments {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.library-filter-segments::-webkit-scrollbar {
+  display: none;
+}
+
+.library-filter-segments .segment-btn {
+  white-space: nowrap;
+  padding: 7px 10px;
+}
+
+.detail-backdrop.book-hero {
+  aspect-ratio: auto;
+  height: 118px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent) 32%, var(--bg)) 0%,
+    color-mix(in srgb, var(--accent) 10%, var(--bg)) 100%
+  );
+}
+
+.detail-hero-content.book-hero-content {
+  margin-top: -68px;
+}
+
+@media (max-width: 599px) {
+  .detail-backdrop.book-hero {
+    height: 82px;
+  }
+  .detail-hero-content.book-hero-content {
+    margin-top: -48px;
+  }
+  .detail-hero-content.book-hero-content .detail-title-block {
+    padding-top: 52px;
+  }
+}
+
+.reading-progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--glass-bg-subtle);
+  border: 1px solid var(--glass-border);
+  overflow: hidden;
+}
+
+.reading-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--accent),
+    color-mix(in srgb, var(--accent) 70%, #ffffff)
+  );
+  transition: width 0.2s ease;
+}
+
+.quick-progress-row {
+  gap: 10px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.active-reading-actions {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.quick-step-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-subtle);
+  box-shadow: var(--glass-highlight);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.quick-step-btn:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--glass-border));
+}
+
+.reading-status-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+}
+
+.reading-status-pill.reading {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--accent);
+}
+
+.reading-status-pill.finished {
+  background: rgba(52, 199, 89, 0.16);
+  color: var(--success);
+}
+
+.reading-status-pill.abandoned {
+  background: var(--glass-bg-subtle);
+  color: var(--text-secondary);
+}
+
+.series-item-active {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  cursor: default;
+}

@@ -132,6 +132,8 @@ export function formatMonthCzech(year: number, month1Based: number): string {
   return `${name} ${year}`;
 }
 
+export { formatMonthFromIso, formatReadingDateCzech } from "./readingLogic.mjs";
+
 export function todayIsoString(): string {
   const now = new Date();
   const y = now.getFullYear();

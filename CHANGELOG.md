@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 (2026-11-28)
+- **Plná správa čtení** (`ReadingModal` + `readingLogic.mjs`): vytváření, úprava i mazání čtení ve stavech `reading` (Rozečteno), `finished` (Dočteno) a `abandoned` (Odloženo), obousměrná synchronizace přečtených stran a procent, přesnost data dočtení (`day` / `month` / `year`), hodnocení `1–10`, výběr místa z `profiles.book_places` (s uložením posledního místa v `localStorage`) a české mapování databázových omezení (`readings_one_active_uq`, kontrola dat).
+- **Vlastní český kalendář (`DatePicker`)** v Liquid Glass stylu (týden Po–Ne, omezení `min`/`max`, zvýraznění dneška).
+- **Plný detail knihy (`BookDetailView`)** a **úprava knihy (`AddBookModal` s `editingBook`)**: kompletní metadata, rozbalovací anotace, propojení ostatních dílů série, aktivní čtení s progress barem a rychlým posunem stran (`+10`, `+25`, `Dočíst`, `Odložit`), statistiky, historie čtení s potvrzením smazání a přepínač „Chci číst“.
+- **Rozšířená Knihovna (`LibraryView` + `libraryLogic.mjs`)**: předání vlastních míst čtení z profilu, filtr **Odloženo**, 7 způsobů řazení s českou kolací, vyhledávání včetně ISBN-13 s pomlčkami, zobrazení průběhu čtení na kartách i v seznamu, perzistence řazení a zobrazení v `localStorage` a obnova pozice scrollu.
+- **Automatizované testy**: nové unit testy v `src/lib/readingLogic.test.mjs` a `src/lib/libraryLogic.test.mjs` + rozšířené PGlite testy životního cyklu čtení a RLS v `supabase/test/schema.test.mjs`.
+
 ## 0.5.0 (2026-11-28)
 - Klientský kamerový skener čárových kódů (`BarcodeScannerModal`) postavený na `@zxing/browser` a `@zxing/library` s preferencí zadní kamery (`facingMode: ideal "environment"`), atributy `playsInline muted autoPlay` pro iOS Safari/PWA, čistým uvolněním streamu a ošetřením chyb oprávnění či ne-HTTPS kontextu.
 - Plnohodnotný fallback **„Zadat ISBN ručně“** s okamžitým uvolněním kamery, možností vyhledat knihu podle zadaného ISBN i přejít do ručního formuláře s předvyplněným ISBN.

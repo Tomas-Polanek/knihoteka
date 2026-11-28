@@ -4,11 +4,21 @@ export interface Release {
   items: string[];
 }
 
-export const APP_VERSION = "0.5.0";
-export const BUILD_NUMBER = "5";
+export const APP_VERSION = "0.6.0";
+export const BUILD_NUMBER = "6";
 export const IS_BETA = APP_VERSION.startsWith("0.");
 
 export const RELEASES: Release[] = [
+  {
+    version: "0.6.0",
+    date: "2026-11-28",
+    items: [
+      "Plná správa čtení: založení, úprava i smazání záznamu (Rozečteno / Dočteno / Odloženo), průběh stran i procent s obousměrným přepočtem a přesnost data dočtení (den / měsíc / rok).",
+      "Vlastní český kalendář (DatePicker) v Liquid Glass stylu, výběr místa čtení z profilu, hodnocení 1–10 a poznámky.",
+      "Plný detail knihy (BookDetailView): metadata, anotace, aktivní čtení s rychlým posunem stran, statistiky, historie čtení, propojení dílů série a úprava knihy.",
+      "Rozšířená Knihovna: filtr Odloženo, 7 způsobů řazení, vyhledávání včetně ISBN s pomlčkami, ukazatel průběhu na obálkách a uložení předvoleb v prohlížeči.",
+    ],
+  },
   {
     version: "0.5.0",
     date: "2026-11-28",

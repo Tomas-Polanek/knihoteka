@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { BookOpen } from "lucide-react";
 
 export function BookCover({
@@ -8,13 +8,19 @@ export function BookCover({
   title,
   author,
   size = "card",
+  className = "",
 }: {
   coverUrl: string | null | undefined;
   title: string;
   author?: string | null;
   size?: "thumb" | "card" | "detail";
+  className?: string;
 }) {
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [coverUrl]);
 
   const dims =
     size === "thumb"
@@ -26,6 +32,7 @@ export function BookCover({
   if (coverUrl && !failed) {
     return (
       <div
+        className={className || undefined}
         style={{
           ...dims,
           overflow: "hidden",
@@ -53,6 +60,7 @@ export function BookCover({
 
   return (
     <div
+      className={className || undefined}
       style={{
         ...dims,
         flexShrink: 0,
