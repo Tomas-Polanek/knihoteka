@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 (2026-11-28)
+- Kostra webové PWA aplikace **Knihotéka** v Next.js 15 + React 19 + TypeScript (responzivní Liquid Glass rozhraní: levý sidebar na PC, spodní navigace na iPhonu, vlastní ikona a `manifest.json`).
+- Přihlášení jménem a heslem (`@users.knihoteka.app`), správa profilů, motivu/akcentu, vlastních míst čtení a správa uživatelů pro správce (`/api/admin`).
+- Zabezpečený keep-alive endpoint (`/api/keepalive` s ověřením `CRON_SECRET` + `vercel.json` cron) a čisté čtení Supabase proměnných bez natvrdo zapsaných fallbacků.
+- Databázová migrace `0002_profiles_and_metadata.sql` (`profiles` s RLS a signup triggerem + rozšíření `books` o zdroj `knihovny`, `genres`, `description`, `cnb`) pokrytá 3 novými PGlite testy (celkem 46/46 testů).
+
 ## 0.2.0 (2026-11-28)
 - Živé ověření dalších knižních zdrojů nad 18 českými tituly: Knihovny.cz REST API (18/18 českých metadat bez obálek), Google Books API s klíčem (15/18 nalezeno, 14/18 obálek), Hardcover.app (vyžaduje Bearer token) a NK ČR (X-Server 403, SRU `:9991` jen zjednodušený DC XML, Z39.50 `:9991` funkční anonymně přes TCP/BER bez obálek a anotací).
 - Přidány průzkumné skripty `research/coverage-knihovny.mjs` a `research/coverage-google.mjs`.
