@@ -218,7 +218,11 @@ test("swCachePolicy klasifikuje app shell, /_next/static/*, navigaci a obálky s
     "cache-first"
   );
   assert.equal(
-    classifySwRequest({ url: `${APP_ORIGIN}/icon.png`, appOrigin: APP_ORIGIN }),
+    classifySwRequest({ url: `${APP_ORIGIN}/apple-touch-icon.png`, appOrigin: APP_ORIGIN }),
+    "cache-first"
+  );
+  assert.equal(
+    classifySwRequest({ url: `${APP_ORIGIN}/icon-maskable-512.png`, appOrigin: APP_ORIGIN }),
     "cache-first"
   );
   assert.equal(

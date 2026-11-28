@@ -18,7 +18,8 @@ export const SHELL_ASSETS = [
   "/manifest.json",
   "/icon.svg",
   "/squircle.svg",
-  "/icon.png",
+  "/apple-touch-icon.png",
+  "/icon-maskable-512.png",
 ];
 
 export const ALLOWED_COVER_HOSTS = [

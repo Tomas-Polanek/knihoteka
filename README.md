@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="public/icon.svg" alt="Knihotéka" width="112" />
+<img src="docs/icon.png" alt="Knihotéka" width="112" />
 
 # Knihotéka
 

@@ -16,7 +16,8 @@ const SHELL_ASSETS = [
   "/manifest.json",
   "/icon.svg",
   "/squircle.svg",
-  "/icon.png",
+  "/apple-touch-icon.png",
+  "/icon-maskable-512.png",
 ];
 
 const STATIC_SHELL_SET = new Set(SHELL_ASSETS.filter(function (p) { return p !== "/"; }));
