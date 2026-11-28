@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.1 (2026-11-29)
+- **README a demo ukázky (`README.md`, `docs/screenshots/*.webp`)**: přepsán `README.md` do češtiny ve stylu Filmotéky s odkazem na `knihoteka.vercel.app` a 9 demo screenshoty (počítač i iPhone: Knihovna, Detail knihy, Přidání knihy, Kalendář a roční statistiky, Chci číst).
+
 ## 1.2.0 (2026-11-29)
 - **Import z Kindle / Goodreads (`Nastavení → Import z Kindle / Goodreads`, `ImportScreen`, `kindleImport.mjs`)**: lokální klientský parser bez omezení počtu knih (limit velikosti souboru 10 MB) podporující **Goodreads CSV**, **Amazon Kindle GDPR CSV** i **My Clippings.txt** z Kindle přes USB.
 - **Chytrý import**: automatická detekce duplicit podle ISBN-13 i názvu/autora bez diakritiky, interaktivní výběr knih v náhledu, volitelné automatické dohledání ostrých obálek a metadat přes `/api/books` (Apple Books + Knihovny.cz + Google Books), ukazatel průběhu a unit testy (`src/lib/kindleImport.test.mjs`).

@@ -4,11 +4,18 @@ export interface Release {
   items: string[];
 }
 
-export const APP_VERSION = "1.2.0";
-export const BUILD_NUMBER = "12";
+export const APP_VERSION = "1.2.1";
+export const BUILD_NUMBER = "13";
 export const IS_BETA = APP_VERSION.startsWith("0.");
 
 export const RELEASES: Release[] = [
+  {
+    version: "1.2.1",
+    date: "2026-11-29",
+    items: [
+      "Kompletní české README.md ve stylu Filmotéky s demo ukázkami aplikace pro počítač i iPhone (docs/screenshots/).",
+    ],
+  },
   {
     version: "1.2.0",
     date: "2026-11-29",

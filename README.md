@@ -4,50 +4,118 @@
 
 # Knihotéka
 
-**A private reading diary and a "Want to read" list.**
-The book counterpart of [Filmotéka](https://github.com/Tomas-Polanek/filmoteka): track what you read and what you want to read next.
+**Tvůj osobní čtenářský deník a seznam „Chci číst“.**
+Knižní obdoba [Filmotéky](https://github.com/Tomas-Polanek/filmoteka): zaznamenej, co čteš, co jsi dočetl, kolik stran máš za sebou, kde knihu čteš a jak se ti líbila.
 
-[Plan](PLAN.md) · Next.js PWA · Supabase · Knihovny.cz
+[**knihoteka.vercel.app**](https://knihoteka.vercel.app) · Next.js PWA · Supabase · Knihovny.cz · Apple Books
 
 </div>
 
-## Status
+![Knihovna na počítači](docs/screenshots/desktop-knihovna.webp)
 
-Work in progress (v0.5.0). The feasibility plan and the book-data source checks are done, and the app already has a library, an add-book flow and a barcode scanner. The app and its planning documents are in Czech.
+<p align="center">
+  <img src="docs/screenshots/iphone-knihovna.webp" alt="Knihovna na iPhonu" width="250" />
+  <img src="docs/screenshots/iphone-detail.webp" alt="Detail knihy na iPhonu" width="250" />
+  <img src="docs/screenshots/iphone-pridat.webp" alt="Přidání knihy na iPhonu" width="250" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/iphone-kalendar.webp" alt="Kalendář na iPhonu" width="250" />
+  <img src="docs/screenshots/iphone-chci-cist.webp" alt="Chci číst na iPhonu" width="250" />
+</p>
 
-## What it does
+## Co umí
 
-- **Library and "Want to read":** grid or list, filters, sorting and a quick book detail.
-- **Add a book:** search by title, author or ISBN with the cover, genres, page count and description filled in, or enter it by hand. Start reading right away or put it on the "Want to read" list.
-- **Barcode scanner:** scan an ISBN with the phone camera, or type it in manually. ISBN-10, EAN-13 and the +2 / +5 add-on codes are handled.
-- **Czech book data:** metadata from [Knihovny.cz](https://www.knihovny.cz/) (no API key needed), covers from Google Books and Open Library.
-- **Private:** every user sees only their own data (Supabase row level security, covered by tests).
-- **Shared account system with Filmotéka:** both apps can run on one Supabase project.
+- **Knihovna a „Chci číst“:** mřížka obálek nebo seznam, filtry (*Vše / Rozečteno / Dočteno / Odloženo / Chci číst*), 7 způsobů řazení a vyhledávání podle názvu, autora, série, žánru i ISBN.
+- **Chytré přidání knihy:** vyhledávání přes **Knihovny.cz** (česká metadata, žánry, strany, anotace), **Apple Books** (ostré Retina obálky 600×900), **Google Books** a **Open Library** — nebo plnohodnotný ruční formulář.
+- **Sken čárového kódu (ISBN / EAN-13):** skenování zadní stranou knihy přímo kamerou telefonu s fallbackem na ruční zadání ISBN (včetně ISBN-10 a Bookland +2/+5).
+- **Detail knihy a průběh čtení:** stav (*Rozečteno / Dočteno / Odloženo*), průběh ve stranách i procentech s rychlými kroky (`+10`, `+25`), datum dočtení s přesností na den / měsíc / rok, hodnocení 1–10, vlastní místa čtení (*Kindle, Domácí knihovna…*), poznámky, opakovaná čtení a propojení dílů série.
+- **Vlastní obálky:** vyfocení/nahrání vlastní obálky s klientskou kompresí do Supabase Storage (bucket `covers` s RLS), nebo výběr ostřejší obálky online přímo z detailu knihy.
+- **Kalendář, časová osa a roční statistiky:** měsíční kalendář s miniaturami obálek, časová osa dočtených knih a přehled počtu knih, přečtených stran a průměrného hodnocení za rok i celkem.
+- **Import z Kindle a Goodreads:** lokální import z **Goodreads CSV**, **Amazon Kindle GDPR CSV** i **`My Clippings.txt`** s automatickou detekcí duplicit a doplněním obálek i metadat.
+- **Offline PWA na iPhonu i PC:** Service Worker pro čtení uložené knihovny, detailů i kalendáře bez signálu, instalace na plochu iPhonu přes Safari bez App Storu.
+- **Soukromé a sdílené účty:** každý uživatel vidí jen svá data (Supabase RLS); podporuje sdílení jednoho Supabase projektu s [Filmotékou](https://github.com/Tomas-Polanek/filmoteka).
+- **Vzhled:** responzivní **Liquid Glass** rozhraní (levý Sidebar na PC, spodní navigace na mobilu), světlý / tmavý motiv a volitelná barva akcentu.
 
-## Tech
+<table>
+  <tr>
+    <td><img src="docs/screenshots/desktop-detail.webp" alt="Detail knihy" /></td>
+    <td><img src="docs/screenshots/desktop-kalendar.webp" alt="Kalendář a statistiky" /></td>
+  </tr>
+  <tr>
+    <td align="center">Detail knihy a historie čtení</td>
+    <td align="center">Kalendář a roční statistiky</td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/screenshots/desktop-chci-cist.webp" alt="Chci číst" /></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">Chci číst</td>
+  </tr>
+</table>
 
-| Part | Used |
+## Technologie
+
+| Část | Použito |
 |---|---|
-| App | Next.js 15 (App Router), React 19, TypeScript, PWA |
-| Data and sign-in | Supabase (Postgres with RLS, migrations in `supabase/migrations`) |
-| Book data | Knihovny.cz, Google Books and Open Library through the `/api/books` route |
-| Scanner | `@zxing/browser` |
-| Hosting | Designed for Vercel or a Raspberry Pi (see [PLAN.md](PLAN.md)) |
+| Aplikace | Next.js 15 (App Router), React 19, TypeScript, PWA + Service Worker |
+| Data a přihlášení | Supabase (PostgreSQL s RLS, Auth, Storage bucket `covers`, Edge Function `admin`) |
+| Knižní zdroje | Knihovny.cz REST API, Apple Books API, Google Books API (volitelný klíč), Open Library přes `/api/books` |
+| Skener ISBN | `@zxing/browser` + `@zxing/library` |
+| Hosting | Vercel (automatický deploy z `main` + keep-alive cron), případně Raspberry Pi + Tailscale Funnel |
 
-Structure:
-- `src/` the app (pages, components, API routes, shared logic)
-- `prototype/` the verification prototype: ISBN handling and clients for Open Library, Google Books and Knihovny.cz, with offline test fixtures
-- `supabase/` database migrations and tests of the schema and data isolation
-- `docs/` and `research/` source verification notes and coverage scripts
-- `PLAN.md` and `CHANGELOG.md` the plan and the release history
+Struktura:
+- `src/` aplikace, komponenty, klientská logika a serverové API routy (`/api/books`, `/api/admin`, `/api/keepalive`)
+- `public/` PWA manifest, ikony a Service Worker (`sw.js`)
+- `prototype/` ověřovací adaptéry a agregátor knižních API s offline testy nad reálnými fixtures
+- `supabase/` databázové migrace (`0001`–`0003`) a PGlite testy izolace dat (RLS + Storage)
+- `docs/` a `research/` ověření zdrojů, plán a demo screenshoty do tohoto README (`docs/screenshots/`)
 
-## Run it
+---
 
-Requires Node.js 20 or newer. `.env.example` lists the environment variables.
+## 1. Databáze (Supabase)
+
+1. Supabase Dashboard → **SQL Editor** → postupně spusť migrace v `supabase/migrations/`:
+   - `0001_init.sql` (tabulky `books`, `readings`, pohled `library` a RLS)
+   - `0002_profiles_and_metadata.sql` (idempotentní profily + oddělený sloupec `profiles.book_places` a rozšířená metadata knih — bezpečně funguje i nad existujícím Supabase projektem Filmotéky)
+   - `0003_storage_covers.sql` (Storage bucket `covers` s RLS podle `user_id`)
+2. Pokud sdílíš projekt s Filmotékou, účty i Edge Function `admin` už fungují automaticky.
+
+---
+
+## 2. Lokální spuštění a testy
+
+Vyžaduje Node.js 20+.
 
 ```bash
+cp .env.example .env.local   # vyplň NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, CRON_SECRET, volitelně GOOGLE_BOOKS_API_KEY
 npm install
-npm run dev                           # start the app
-npm test                              # offline tests
-npm run lookup -- 9788024606835       # live lookup of one ISBN
+npm test                     # 113 offline testů (adaptéry, logika, SW, PGlite RLS + Storage)
+npm run dev                  # spustí na http://localhost:3000
 ```
+
+---
+
+## 3. Nasazení: Vercel
+
+1. Na [vercel.com](https://vercel.com) → **Add New → Project** → repozitář `Tomas-Polanek/knihoteka`.
+2. **Environment Variables:**
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+   - `CRON_SECRET` (náhodný tajný řetězec pro `/api/keepalive`)
+   - `GOOGLE_BOOKS_API_KEY` *(volitelný serverový klíč pro doplňkové obálky a anotace)*
+3. **Deploy.** `vercel.json` automaticky nastaví keep-alive cron každé 4 dny.
+
+---
+
+## 4. Instalace na plochu iPhonu (PWA)
+
+1. Otevři **https://knihoteka.vercel.app** v **Safari**.
+2. Klepni na **Sdílet** → **Přidat na plochu**.
+3. Knihotéka se spouští na celou obrazovku s vlastní ikonou a offline podporou jako nativní aplikace.
+
+---
+
+## Verze
+
+Historie změn je v [CHANGELOG.md](CHANGELOG.md) a přímo v aplikaci v **Nastavení → Co je nového**.
+Podrobný plán realizace a ověření knižních zdrojů najdeš v [PLAN.md](PLAN.md) a [docs/OVERENI_ZDROJU.md](docs/OVERENI_ZDROJU.md).
