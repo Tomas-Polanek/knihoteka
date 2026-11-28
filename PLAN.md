@@ -84,7 +84,7 @@ flowchart LR
 | 0 | ✅ Tento plán + prototyp (ISBN, OL klient, DB schéma s testy) | hotovo |
 | 1 | ✅ Kostra: fork struktury Filmotéky (layout, Liquid Glass CSS, auth, profiles, admin, keepalive s `CRON_SECRET`), migrace `0002_profiles_and_metadata.sql` s testy | hotovo (`v0.3.0`) |
 | 2 | ✅ `/api/books` proxy + hledání + přidání knihy z výsledku; ruční formulář + živá Knihovna / Chci číst | hotovo (`v0.4.0`) |
-| 3 | Sken čárového kódu (ZXing) – **nejdřív spike na iPhonu v Safari/PWA** | 1 večer |
+| 3 | ✅ Sken čárového kódu (ZXing) + fallback „Zadat ISBN ručně“ a validace ISBN-10/13 | hotovo (`v0.5.0`) |
 | 4 | Čtení: stav, průběh, dočtení, hodnocení; detail knihy; knihovna s filtry | 2 večery |
 | 5 | Obálky: upload do Supabase Storage (bucket `covers`, RLS podle `user_id`), komprese na klientu | 1 večer |
 | 6 | Kalendář/časová osa, statistiky, Service Worker, Vercel deploy + cron → **v1.0.0** | 1–2 večery |
@@ -111,7 +111,7 @@ Každý krok = verze v `package.json` + záznam v `CHANGELOG.md` + commit + tag 
 
 ```bash
 npm install
-npm test                                   # 43 offline testů (ISBN, Knihovny.cz, Google Books, OL, agregátor, DB schéma + RLS v PGlite)
+npm test                                   # offline testy (ISBN, skener/fallback, Knihovny.cz, Google Books, OL, agregátor, DB schéma + RLS v PGlite)
 npm run lookup -- 978-80-246-0683-5        # živé vyhledání podle ISBN v Open Library (síť)
 npm run lookup -- --source=knihovny 9788074919404  # živé vyhledání v Knihovny.cz (síť)
 npm run lookup -- --source=all 9788024606835       # sloučení ze všech dostupných zdrojů (síť)

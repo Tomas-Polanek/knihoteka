@@ -4,11 +4,20 @@ export interface Release {
   items: string[];
 }
 
-export const APP_VERSION = "0.4.0";
-export const BUILD_NUMBER = "4";
+export const APP_VERSION = "0.5.0";
+export const BUILD_NUMBER = "5";
 export const IS_BETA = APP_VERSION.startsWith("0.");
 
 export const RELEASES: Release[] = [
+  {
+    version: "0.5.0",
+    date: "2026-11-28",
+    items: [
+      "Skenování čárových kódů (EAN-13 / Bookland ISBN-13) zadní kamerou přes ZXing s úpravou pro iOS Safari / PWA.",
+      "Plnohodnotný ruční fallback „Zadat ISBN ručně“ při odmítnutí kamery nebo bez HTTPS s vyhledáním i přechodem do formuláře.",
+      "Plná validace ISBN-10 (včetně X) a ISBN-13 včetně kontroly kontrolní číslice a českých chybových hlášek.",
+    ],
+  },
   {
     version: "0.4.0",
     date: "2026-11-28",

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0 (2026-11-28)
+- Klientský kamerový skener čárových kódů (`BarcodeScannerModal`) postavený na `@zxing/browser` a `@zxing/library` s preferencí zadní kamery (`facingMode: ideal "environment"`), atributy `playsInline muted autoPlay` pro iOS Safari/PWA, čistým uvolněním streamu a ošetřením chyb oprávnění či ne-HTTPS kontextu.
+- Plnohodnotný fallback **„Zadat ISBN ručně“** s okamžitým uvolněním kamery, možností vyhledat knihu podle zadaného ISBN i přejít do ručního formuláře s předvyplněným ISBN.
+- Sdílená testovatelná logika `src/lib/isbnScanner.mjs` (nad `prototype/src/isbn.mjs`) s podporou Bookland EAN-13+2/+5, ISBN-10 (včetně `X`), kontrolní číslice a konkrétních českých chybových hlášek, pokrytá novými testy v `src/lib/isbnScanner.test.mjs`.
+
 ## 0.4.0 (2026-11-28)
 - Serverová route `/api/books` (ověřená přes Supabase Bearer token) napojená na vícezdrojový agregátor **Knihovny.cz + Google Books + Open Library**.
 - Modal pro přidání knihy (`AddBookModal`): vyhledávání podle názvu/autora/ISBN s předvyplněním obálky, žánrů, stran a anotace + plnohodnotný ruční formulář a volba „Chci číst“ / „Rovnou začít číst“.

@@ -1,21 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
-import { AlertTriangle, BookPlus, Edit3, Search, Sparkles } from "lucide-react";
+import React, { useRef, useState } from "react";
+import { AlertTriangle, BookPlus, Edit3, Keyboard, ScanBarcode, Search, Sparkles } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { BookFormat, BookSource, todayIsoString } from "@/lib/models";
 import { BookSearchCandidate, searchBooksApi } from "@/lib/bookSearch";
+import { parseManualIsbnInput, resolveManualFallbackPrefill } from "@/lib/isbnScanner.mjs";
+import { BarcodeScannerModal } from "./BarcodeScannerModal";
 import { BookCover } from "./BookCover";
 import { Select } from "./Select";
 
 type ModalMode = "search" | "form";
-
-function normalizeIsbn13Input(raw: string): string | null {
-  const clean = raw.replace(/[^0-9]/g, "");
-  if (!clean) return null;
-  if (/^97[89][0-9]{10}$/.test(clean)) return clean;
-  return null;
-}
 
 function sourceBadgeLabel(src: string): string {
   if (src === "knihovny") return "Knihovny.cz";
@@ -34,6 +29,8 @@ export function AddBookModal({
   onSaved: () => void;
 }) {
   const [mode, setMode] = useState<ModalMode>("search");
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scannerInitialMode, setScannerInitialMode] = useState<"camera" | "manual">("camera");
 
   // Vyhledávání
   const [query, setQuery] = useState("");
@@ -70,15 +67,18 @@ export function AddBookModal({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  async function runSearch(e?: React.FormEvent) {
-    if (e) e.preventDefault();
-    const q = query.trim();
-    if (q.length < 2 || searching) return;
+  const searchSeqRef = useRef(0);
+
+  async function executeSearch(rawQuery: string, force = false) {
+    const q = rawQuery.trim();
+    if (q.length < 2 || (!force && searching)) return;
+    const seq = ++searchSeqRef.current;
     setSearching(true);
     setSearchError(null);
     setSearchNotice(null);
     try {
       const res = await searchBooksApi(q, 8);
+      if (seq !== searchSeqRef.current) return;
       setResults(res.results);
       setSearchedOnce(true);
       const errKeys = Object.keys(res.errors || {});
@@ -88,10 +88,46 @@ export function AddBookModal({
         );
       }
     } catch (err) {
+      if (seq !== searchSeqRef.current) return;
       setSearchError(err instanceof Error ? err.message : "Vyhledávání se nepovedlo.");
     } finally {
-      setSearching(false);
+      if (seq === searchSeqRef.current) {
+        setSearching(false);
+      }
     }
+  }
+
+  async function runSearch(e?: React.FormEvent) {
+    if (e) e.preventDefault();
+    await executeSearch(query);
+  }
+
+  function openScanner(initialMode: "camera" | "manual") {
+    setScannerInitialMode(initialMode);
+    setScannerOpen(true);
+  }
+
+  function handleBarcodeDetected(isbn13: string) {
+    setScannerOpen(false);
+    setMode("search");
+    setQuery(isbn13);
+    setIsbnText(isbn13);
+    void executeSearch(isbn13, true);
+  }
+
+  function handleManualFallback(prefill?: string) {
+    setScannerOpen(false);
+    setSource("manual");
+    const resolved = resolveManualFallbackPrefill(prefill);
+    if (resolved) {
+      setIsbnText(resolved);
+      const parsed = parseManualIsbnInput(resolved);
+      if (parsed.valid && parsed.isbn13) {
+        setQuery(parsed.isbn13);
+      }
+    }
+    setSaveError(null);
+    setMode("form");
   }
 
   function applyCandidate(c: BookSearchCandidate) {
@@ -103,6 +139,7 @@ export function AddBookModal({
       ? "openlibrary"
       : "manual";
 
+    const queryIsbn = parseManualIsbnInput(query);
     setSource(primarySource);
     setOlWorkKey(c.workKey);
     setOlEditionKey(c.editionKey);
@@ -110,7 +147,7 @@ export function AddBookModal({
     setInconsistent(Boolean(c.inconsistent));
     setTitle(c.title || "");
     setAuthorsText((c.authors || []).join(", "));
-    setIsbnText(c.isbn13 || "");
+    setIsbnText(c.isbn13 || queryIsbn.isbn13 || "");
     setPublishYearText(c.publishYear ? String(c.publishYear) : "");
     setPagesText(c.pages ? String(c.pages) : "");
     setPublisher(c.publishers?.[0] || "");
@@ -124,13 +161,23 @@ export function AddBookModal({
 
   function startManualFromQuery() {
     setSource("manual");
-    const maybeIsbn = normalizeIsbn13Input(query);
-    if (maybeIsbn) {
-      setIsbnText(maybeIsbn);
+    const parsedIsbn = parseManualIsbnInput(query);
+    if (parsedIsbn.valid && parsedIsbn.isbn13) {
+      setIsbnText(parsedIsbn.isbn13);
     } else if (query.trim() && !title.trim()) {
       setTitle(query.trim());
     }
     setSaveError(null);
+    setMode("form");
+  }
+
+  function openFormTab() {
+    if (!isbnText.trim()) {
+      const parsedIsbn = parseManualIsbnInput(query);
+      if (parsedIsbn.valid && parsedIsbn.isbn13) {
+        setIsbnText(parsedIsbn.isbn13);
+      }
+    }
     setMode("form");
   }
 
@@ -139,11 +186,12 @@ export function AddBookModal({
     if (!cleanTitle || saving) return;
 
     const rawIsbn = isbnText.trim();
-    const isbn13 = rawIsbn ? normalizeIsbn13Input(rawIsbn) : null;
-    if (rawIsbn && !isbn13) {
-      setSaveError("ISBN-13 musí mít 13 číslic a začínat 978 nebo 979 (nebo pole nech prázdné).");
+    const parsedIsbn = rawIsbn ? parseManualIsbnInput(rawIsbn) : null;
+    if (parsedIsbn && !parsedIsbn.valid) {
+      setSaveError(parsedIsbn.error || "Neplatné ISBN.");
       return;
     }
+    const isbn13 = parsedIsbn?.isbn13 ?? null;
 
     const publishYear = publishYearText.trim() ? Number(publishYearText.trim()) : null;
     if (publishYear !== null && (!Number.isInteger(publishYear) || publishYear < 1400 || publishYear > 2100)) {
@@ -231,12 +279,13 @@ export function AddBookModal({
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div
-        className="modal-sheet"
-        style={{ maxWidth: 640 }}
-        onClick={(e) => e.stopPropagation()}
-      >
+    <>
+      <div className="modal-backdrop" onClick={onClose}>
+        <div
+          className="modal-sheet"
+          style={{ maxWidth: 640 }}
+          onClick={(e) => e.stopPropagation()}
+        >
         <div className="modal-navbar">
           <button type="button" className="nav-btn" onClick={onClose}>
             Zrušit
@@ -270,7 +319,7 @@ export function AddBookModal({
             <button
               type="button"
               className={`segment-btn ${mode === "form" ? "active" : ""}`}
-              onClick={() => setMode("form")}
+              onClick={openFormTab}
             >
               <Edit3 size={15} style={{ marginRight: 6, verticalAlign: "-2px" }} />
               Ruční zadání
@@ -279,7 +328,7 @@ export function AddBookModal({
 
           {mode === "search" && (
             <>
-              <form onSubmit={runSearch} style={{ display: "flex", gap: 8, marginBottom: 14 }}>
+              <form onSubmit={runSearch} style={{ display: "flex", gap: 8, marginBottom: 10 }}>
                 <div className="search-bar" style={{ flex: 1, marginBottom: 0 }}>
                   <Search size={17} className="search-icon" />
                   <input
@@ -300,10 +349,39 @@ export function AddBookModal({
                 </button>
               </form>
 
+              <div className="scanner-trigger-row">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => openScanner("camera")}
+                >
+                  <ScanBarcode size={17} />
+                  <span>Skenovat čárový kód</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => openScanner("manual")}
+                >
+                  <Keyboard size={17} />
+                  <span>Zadat ISBN ručně</span>
+                </button>
+              </div>
+
               {searchError && (
                 <div className="ios-section">
                   <div className="ios-card">
-                    <div className="ios-row error-text">{searchError}</div>
+                    <div className="ios-row" style={{ flexDirection: "column", gap: 10, alignItems: "stretch" }}>
+                      <span className="error-text">{searchError}</span>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={startManualFromQuery}
+                      >
+                        <BookPlus size={17} />
+                        <span>Zadat ručně</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}
@@ -487,7 +565,7 @@ export function AddBookModal({
                     <input
                       type="text"
                       className="ios-input"
-                      placeholder="ISBN-13 (např. 9788027508112)"
+                      placeholder="ISBN-10 nebo ISBN-13 (např. 9788027508112)"
                       value={isbnText}
                       onChange={(e) => setIsbnText(e.target.value)}
                     />
@@ -626,5 +704,15 @@ export function AddBookModal({
         </div>
       </div>
     </div>
+
+      {scannerOpen && (
+        <BarcodeScannerModal
+          initialMode={scannerInitialMode}
+          onDetected={handleBarcodeDetected}
+          onManualFallback={handleManualFallback}
+          onClose={() => setScannerOpen(false)}
+        />
+      )}
+    </>
   );
 }
