@@ -409,7 +409,7 @@ export function TimelineView({
 
         <div className="stats-grid">
           <div className="stat-card">
-            <div className="stat-label">Dočteno knih</div>
+            <div className="stat-label">Dočteno</div>
             <div className="stat-value">{yearStats.finishedCount}</div>
             <div className="stat-sub">
               {yearStats.uniqueBooksCount !== yearStats.finishedCount
@@ -421,7 +421,7 @@ export function TimelineView({
           </div>
 
           <div className="stat-card">
-            <div className="stat-label">Přečteno stran</div>
+            <div className="stat-label">Strany</div>
             <div className="stat-value">
               {yearStats.totalPages.toLocaleString("cs-CZ")}
             </div>
@@ -435,7 +435,7 @@ export function TimelineView({
           </div>
 
           <div className="stat-card">
-            <div className="stat-label">Průměrné hodnocení</div>
+            <div className="stat-label">Hodnocení</div>
             <div className="stat-value">
               {yearStats.averageRating != null
                 ? `★ ${yearStats.averageRating.toFixed(1).replace(".", ",")}`

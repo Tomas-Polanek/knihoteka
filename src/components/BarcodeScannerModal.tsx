@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AlertCircle, BookPlus, Camera, Keyboard, Search } from "lucide-react";
 import type { IScannerControls } from "@zxing/browser";
 import {
@@ -260,7 +261,7 @@ export function BarcodeScannerModal({
     onManualFallback(prefill || undefined);
   }
 
-  return (
+  const modalContent = (
     <div className="modal-backdrop scanner-backdrop" onClick={handleClose}>
       <div
         className="modal-sheet scanner-sheet"
@@ -388,4 +389,7 @@ export function BarcodeScannerModal({
       </div>
     </div>
   );
+
+  if (typeof document === "undefined") return modalContent;
+  return createPortal(modalContent, document.body);
 }

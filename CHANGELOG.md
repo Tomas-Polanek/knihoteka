@@ -1,10 +1,15 @@
 # Changelog
 
+## 1.0.1 (2026-11-29)
+- **Oprava skeneru čárového kódu na iPhonu (`AddBookModal`, `BarcodeScannerModal`)**: odstraněn kolizní `autoFocus` z vyhledávacího pole (který na iOS zachytával první klepnutí na tlačítko skeneru), skener je vykreslen přes `createPortal` nad všemi vrstvami (`z-index: 120`) a tlačítka „Skenovat kód“ / „Zadat ISBN“ jsou zarovnána do jednoho řádku.
+- **Čistší dialog Přidat knihu**: odstraněn informační text o kombinaci externích vyhledávacích zdrojů.
+- **Vyladění mobilního Kalendáře (`TimelineView`, `globals.css`)**: přepínač „Kalendář / Časová osa“ se už nezalamuje na dva řádky, karty ročních statistik mají zarovnané hodnoty v jedné rovině a buňky kalendáře jsou na mobilu kompaktnější (`52px`), aby spodní řádek nezasahoval pod navigaci.
+
 ## 1.0.0 (2026-11-28)
 - **Kalendář a časová osa (`TimelineView` + `timelineStats.mjs`)**: měsíční kalendář s miniaturami obálek (`BookCover size="mini"`), bočním panelem vybraného dne i knih s přesností na měsíc („Dočteno v tomto měsíci“), časová osa rozdělená podle roků a měsíců včetně samostatné skupiny „Celý rok“ pro přesnost `year`, a proklik do plného detailu knihy (`BookDetailView`).
 - **Roční statistiky**: přepínač roku (včetně volby „Všechny roky“) s přehledem počtu dočtených knih, přečtených stran a průměrného hodnocení.
 - **Offline PWA režim (`public/sw.js`, `ServiceWorkerRegistrar`, `offlineCache.mjs`, `swCachePolicy.mjs`)**: bezpečné cachování app shellu, `/_next/static/*` a obálek se zákazem cachování `/api/*` a Supabase auth/REST dotazů; uživatelsky izolovaná offline cache v `localStorage` s českým offline bannerem, automatickým obnovením po návratu signálu a promazáním při odhlášení (`CLEAR_RUNTIME_CACHE`).
-- **PWA ikona a manifest**: doplněna validní RGBA PNG ikona `public/icon.png` (`1024×1024 px`) do `public/manifest.json` a `apple-touch-icon` v `src/app/layout.tsx`.
+- **PWA ikony a manifest**: ikony `public/icon.svg`, `public/apple-touch-icon.png` a `public/icon-maskable-512.png` v `public/manifest.json` a `src/app/layout.tsx`.
 - **Automatizované testy**: nové unit testy v `src/lib/timelineStats.test.mjs`, `src/lib/offlineCache.test.mjs` a `src/lib/swCachePolicy.test.mjs` (včetně ověření `public/sw.js` v `node:vm`).
 
 ## 0.7.0 (2026-11-28)

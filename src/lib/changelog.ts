@@ -4,11 +4,20 @@ export interface Release {
   items: string[];
 }
 
-export const APP_VERSION = "1.0.0";
-export const BUILD_NUMBER = "8";
+export const APP_VERSION = "1.0.1";
+export const BUILD_NUMBER = "9";
 export const IS_BETA = APP_VERSION.startsWith("0.");
 
 export const RELEASES: Release[] = [
+  {
+    version: "1.0.1",
+    date: "2026-11-29",
+    items: [
+      "Opraveno otevírání skeneru čárového kódu na iPhonu (odstraněn kolizní autoFocus na vyhledávacím poli, skener vykreslen přes portal nad všemi vrstvami, kompaktní tlačítka v jednom řádku).",
+      "Odstraněn informační text o kombinaci vyhledávacích zdrojů v dialogu Přidat knihu.",
+      "Vyladěn Kalendář pro mobilní obrazovky (iPhone): jednořádkový přepínač Kalendář / Časová osa, srovnané karty ročních statistik a kompaktnější buňky kalendáře nad spodní navigací.",
+    ],
+  },
   {
     version: "1.0.0",
     date: "2026-11-28",
@@ -16,7 +25,7 @@ export const RELEASES: Release[] = [
       "Kalendář a časová osa dočtených knih (TimelineView) s přepínáním pohledů, tlačítkem Dnes, přesností data (den / měsíc / rok) a proklikem do detailu knihy.",
       "Roční statistiky čtení (počet dočtených knih, přečtené strany a průměrné hodnocení) s přepínačem roku i souhrnem za všechny roky.",
       "Service Worker (public/sw.js) a klientská offline cache vázaná na uživatele pro prohlížení uložené knihovny, detailů i kalendáře bez signálu.",
-      "Nová PWA ikona icon.png (1024×1024 px) pro iPhone / iOS Plochu a úprava manifest.json.",
+      "PWA ikony (icon.svg, apple-touch-icon.png, icon-maskable-512.png) pro iPhone / iOS Plochu a úprava manifest.json.",
     ],
   },
   {

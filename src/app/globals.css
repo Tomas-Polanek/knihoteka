@@ -2278,9 +2278,9 @@ body:has(.modal-backdrop) .tab-bar {
   cursor: default;
 }
 
-/* Barcode Scanner Modal (nad .modal-backdrop se z-index: 60, pod .select-popover se z-index: 90) */
+/* Barcode Scanner Modal (přes portal nad všemi modaly i tab-barem) */
 .modal-backdrop.scanner-backdrop {
-  z-index: 75;
+  z-index: 120;
 }
 
 .modal-sheet.scanner-sheet {
@@ -2379,14 +2379,19 @@ body:has(.modal-backdrop) .tab-bar {
 }
 
 .scanner-trigger-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 14px;
-  flex-wrap: wrap;
 }
 
 .scanner-trigger-row > button {
-  flex: 1 1 180px;
+  min-height: 44px;
+  padding: 10px 12px;
+  white-space: nowrap;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2709,6 +2714,9 @@ body:has(.modal-backdrop) .tab-bar {
   border-radius: 16px;
   padding: 13px 15px;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 
 .stat-label {
@@ -2716,6 +2724,9 @@ body:has(.modal-backdrop) .tab-bar {
   font-weight: 600;
   color: var(--text-secondary);
   margin-bottom: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .stat-value {
@@ -2744,12 +2755,34 @@ body:has(.modal-backdrop) .tab-bar {
 }
 
 @media (max-width: 599px) {
+  .toolbar-actions {
+    width: 100%;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .compact-segments {
+    flex: 1 1 auto;
+  }
+
+  .compact-segments .segment-btn {
+    white-space: nowrap;
+    padding: 8px 10px;
+    font-size: 14px;
+  }
+
+  .secondary-pill-btn {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
   .stats-grid {
     gap: 8px;
   }
 
   .stat-card {
-    padding: 10px;
+    padding: 10px 11px;
     border-radius: 14px;
   }
 
@@ -2760,5 +2793,27 @@ body:has(.modal-backdrop) .tab-bar {
 
   .stat-value {
     font-size: 20px;
+  }
+
+  .calendar-split-layout {
+    gap: 16px;
+  }
+
+  .calendar-card {
+    padding: 10px 8px;
+  }
+
+  .calendar-cell {
+    height: 52px;
+    padding: 4px 2px;
+    border-radius: 9px;
+  }
+
+  .calendar-month-header {
+    padding: 0 2px 8px;
+  }
+
+  .calendar-month-title {
+    font-size: 17px;
   }
 }

@@ -9,7 +9,6 @@ import {
   Keyboard,
   ScanBarcode,
   Search,
-  Sparkles,
   X,
 } from "lucide-react";
 import { getMyUserId, supabase } from "@/lib/supabase";
@@ -204,6 +203,9 @@ export function AddBookModal({
   }
 
   function openScanner(initialMode: "camera" | "manual") {
+    if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
     setScannerInitialMode(initialMode);
     setScannerOpen(true);
   }
@@ -492,10 +494,9 @@ export function AddBookModal({
                   <Search size={17} className="search-icon" />
                   <input
                     type="text"
-                    placeholder="Název, autor nebo ISBN (např. Listopád Mornštajnová)"
+                    placeholder="Název, autor nebo ISBN…"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    autoFocus
                   />
                 </div>
                 <button
@@ -514,16 +515,16 @@ export function AddBookModal({
                   className="btn-secondary"
                   onClick={() => openScanner("camera")}
                 >
-                  <ScanBarcode size={17} />
-                  <span>Skenovat čárový kód</span>
+                  <ScanBarcode size={17} className="shrink-0" />
+                  <span>Skenovat kód</span>
                 </button>
                 <button
                   type="button"
                   className="btn-secondary"
                   onClick={() => openScanner("manual")}
                 >
-                  <Keyboard size={17} />
-                  <span>Zadat ISBN ručně</span>
+                  <Keyboard size={17} className="shrink-0" />
+                  <span>Zadat ISBN</span>
                 </button>
               </div>
 
@@ -626,14 +627,6 @@ export function AddBookModal({
                       </button>
                     </div>
                   </div>
-                </div>
-              )}
-
-              {!searchedOnce && (
-                <div className="ios-section-footer" style={{ textAlign: "center", paddingTop: 12 }}>
-                  <Sparkles size={14} style={{ verticalAlign: "-2px", marginRight: 5 }} />
-                  Vyhledávání kombinuje Knihovny.cz (česká metadata, žánry, anotace), Google Books
-                  (obálky) a Open Library.
                 </div>
               )}
             </>
