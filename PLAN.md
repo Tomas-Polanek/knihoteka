@@ -83,7 +83,7 @@ flowchart LR
 |---|---|---|
 | 0 | ✅ Tento plán + prototyp (ISBN, OL klient, DB schéma s testy) | hotovo |
 | 1 | ✅ Kostra: fork struktury Filmotéky (layout, Liquid Glass CSS, auth, profiles, admin, keepalive s `CRON_SECRET`), migrace `0002_profiles_and_metadata.sql` s testy | hotovo (`v0.3.0`) |
-| 2 | `/api/books` proxy + hledání + přidání knihy z výsledku; ruční formulář | 1–2 večery |
+| 2 | ✅ `/api/books` proxy + hledání + přidání knihy z výsledku; ruční formulář + živá Knihovna / Chci číst | hotovo (`v0.4.0`) |
 | 3 | Sken čárového kódu (ZXing) – **nejdřív spike na iPhonu v Safari/PWA** | 1 večer |
 | 4 | Čtení: stav, průběh, dočtení, hodnocení; detail knihy; knihovna s filtry | 2 večery |
 | 5 | Obálky: upload do Supabase Storage (bucket `covers`, RLS podle `user_id`), komprese na klientu | 1 večer |

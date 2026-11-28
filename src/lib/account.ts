@@ -1,6 +1,7 @@
 export const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{2,31}$/;
 export const MIN_PASSWORD_LENGTH = 6;
-export const EMAIL_DOMAIN = "users.knihoteka.app";
+// Sdílený Supabase projekt s Filmotékou → stejné účty (<username>@users.filmoteka.app)
+export const EMAIL_DOMAIN = "users.filmoteka.app";
 
 export const USERNAME_HINT =
   "Jméno má 3–32 znaků: malá písmena bez diakritiky, číslice, tečka, podtržítko nebo pomlčka; začíná písmenem nebo číslicí.";
@@ -57,7 +58,7 @@ export interface Profile {
   user_id: string;
   username: string;
   role: Role;
-  places: string[] | null;
+  book_places: string[] | null;
 }
 
 export const DEFAULT_PLACES = [

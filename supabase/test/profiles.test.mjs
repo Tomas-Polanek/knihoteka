@@ -16,14 +16,14 @@ test('profiles: běžný uživatel vidí jen svůj profil a může měnit jen pl
   assert.equal(own.rows[0].username, 'user1');
   assert.equal(own.rows[0].role, 'user');
 
-  // Může si uložit vlastní místa
+  // Může si uložit vlastní místa pro knihy (book_places)
   await as('authenticated', ALICE, () =>
-    db.query("update public.profiles set places = array['Kindle', 'Knihovna'] where user_id = $1", [ALICE])
+    db.query("update public.profiles set book_places = array['Kindle', 'Knihovna'] where user_id = $1", [ALICE])
   );
   const updated = await as('authenticated', ALICE, () =>
-    db.query('select places from public.profiles where user_id = $1', [ALICE])
+    db.query('select book_places from public.profiles where user_id = $1', [ALICE])
   );
-  assert.deepEqual(updated.rows[0].places, ['Kindle', 'Knihovna']);
+  assert.deepEqual(updated.rows[0].book_places, ['Kindle', 'Knihovna']);
 
   // Nesmí povýšit svou roli na admin
   await assert.rejects(

@@ -441,7 +441,7 @@ function PlacesScreen({
   const [error, setError] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
-  const places = profile?.places ?? DEFAULT_PLACES;
+  const places = profile?.book_places ?? DEFAULT_PLACES;
   const trimmed = newPlace.trim();
   const canAdd =
     trimmed.length > 0 &&
@@ -566,7 +566,7 @@ function PlacesScreen({
           <button
             type="button"
             className="ios-row ios-button-row accent-text"
-            disabled={profile?.places == null}
+            disabled={profile?.book_places == null}
             onClick={() => setConfirmReset(true)}
           >
             Obnovit výchozí

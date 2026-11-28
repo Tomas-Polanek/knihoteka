@@ -9,6 +9,7 @@ import { APP_VERSION, IS_BETA, RELEASES } from "@/lib/changelog";
 import { AuthView } from "@/components/AuthView";
 import { SettingsView } from "@/components/SettingsView";
 import { SectionPlaceholder } from "@/components/SectionPlaceholder";
+import { LibraryView } from "@/components/LibraryView";
 
 type TabId = "library" | "want" | "calendar" | "settings";
 
@@ -99,7 +100,7 @@ export default function HomePage() {
     try {
       const { data, error } = await supabase
         .from("profiles")
-        .select("user_id, username, role, places")
+        .select("user_id, username, role, book_places")
         .eq("user_id", userId)
         .single();
       if (error) throw error;
@@ -127,9 +128,9 @@ export default function HomePage() {
     if (!userId) throw new Error("Nejsi přihlášen.");
     const { data, error } = await supabase
       .from("profiles")
-      .update({ places })
+      .update({ book_places: places })
       .eq("user_id", userId)
-      .select("user_id, username, role, places")
+      .select("user_id, username, role, book_places")
       .single();
     if (error) throw error;
     setProfile(data as Profile);
@@ -210,18 +211,8 @@ export default function HomePage() {
 
       <div className="app-shell">
         <main className="app-main">
-          {tab === "library" && (
-            <SectionPlaceholder
-              title="Knihovna"
-              subtitle="Vyhledávání knih (Knihovny.cz + Google Books + Open Library), ruční přidání a přehled rozečtených i dočtených knih přibudou v dalším kroku."
-            />
-          )}
-          {tab === "want" && (
-            <SectionPlaceholder
-              title="Chci číst"
-              subtitle="Seznam knih, které máš v plánu přečíst, včetně rychlého přepnutí na rozečteno."
-            />
-          )}
+          {tab === "library" && <LibraryView key={`lib-${userId}`} mode="library" />}
+          {tab === "want" && <LibraryView key={`want-${userId}`} mode="want" />}
           {tab === "calendar" && (
             <SectionPlaceholder
               title="Kalendář"

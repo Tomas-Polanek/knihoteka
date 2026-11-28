@@ -1,0 +1,68 @@
+export interface AggregatedBookCandidate {
+  isbn13: string | null;
+  cnb: string | null;
+  title: string;
+  authors: string[];
+  byStatement: string | null;
+  publishers: string[];
+  publishYear: number | null;
+  pages: number | null;
+  languages: string[];
+  subjects: string[];
+  description: string | null;
+  coverUrl: string | null;
+  workKey: string | null;
+  editionKey: string | null;
+  inconsistent: boolean;
+  usedSources: Array<"knihovny" | "google" | "openlibrary">;
+  urls: {
+    knihovny: string | null;
+    google: string | null;
+    openlibrary: string | null;
+  };
+}
+
+export interface LookupIsbnResponse {
+  mode: "isbn";
+  isbn13: string;
+  book: AggregatedBookCandidate | null;
+  errors: Record<string, string>;
+}
+
+export interface LookupSearchResponse {
+  mode: "search";
+  query: string;
+  results: AggregatedBookCandidate[];
+  errors: Record<string, string>;
+}
+
+export type LookupMetadataResponse = LookupIsbnResponse | LookupSearchResponse;
+
+declare module "../../prototype/src/knihovny.mjs" {
+  export function createKnihovnyClient(opts?: Record<string, unknown>): unknown;
+}
+
+declare module "../../prototype/src/google.mjs" {
+  export function createGoogleBooksClient(opts?: { apiKey?: string; [k: string]: unknown }): unknown;
+}
+
+declare module "../../prototype/src/openlibrary.mjs" {
+  export function createOpenLibraryClient(opts?: Record<string, unknown>): unknown;
+}
+
+declare module "../../prototype/src/aggregate.mjs" {
+  export function lookupBookMetadata(
+    queryOrIsbn: string,
+    opts?: {
+      knihovny?: unknown;
+      google?: unknown;
+      openLibrary?: unknown;
+      limit?: number;
+    }
+  ): Promise<LookupMetadataResponse>;
+}
+
+declare module "../../prototype/src/isbn.mjs" {
+  export function toIsbn13(input: string): string | null;
+  export function normalizeIsbn(input: string): string;
+}

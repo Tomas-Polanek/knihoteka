@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 (2026-11-28)
+- Serverová route `/api/books` (ověřená přes Supabase Bearer token) napojená na vícezdrojový agregátor **Knihovny.cz + Google Books + Open Library**.
+- Modal pro přidání knihy (`AddBookModal`): vyhledávání podle názvu/autora/ISBN s předvyplněním obálky, žánrů, stran a anotace + plnohodnotný ruční formulář a volba „Chci číst“ / „Rovnou začít číst“.
+- Živá **Knihovna** a záložka **Chci číst** (`LibraryView` + `BookCover`) napojené na Supabase (`books` + pohled `library`) s mřížkou/seznamem, filtry, řazením a rychlým detailem knihy.
+- Podpora sdíleného Supabase projektu s Filmotékou (`@users.filmoteka.app`, idempotentní migrace `0002_profiles_and_metadata.sql` s odděleným sloupcem `profiles.book_places`).
+
 ## 0.3.0 (2026-11-28)
 - Kostra webové PWA aplikace **Knihotéka** v Next.js 15 + React 19 + TypeScript (responzivní Liquid Glass rozhraní: levý sidebar na PC, spodní navigace na iPhonu, vlastní ikona a `manifest.json`).
 - Přihlášení jménem a heslem (`@users.knihoteka.app`), správa profilů, motivu/akcentu, vlastních míst čtení a správa uživatelů pro správce (`/api/admin`).

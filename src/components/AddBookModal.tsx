@@ -1,0 +1,630 @@
+"use client";
+
+import React, { useState } from "react";
+import { AlertTriangle, BookPlus, Edit3, Search, Sparkles } from "lucide-react";
+import { supabase } from "@/lib/supabase";
+import { BookFormat, BookSource, todayIsoString } from "@/lib/models";
+import { BookSearchCandidate, searchBooksApi } from "@/lib/bookSearch";
+import { BookCover } from "./BookCover";
+import { Select } from "./Select";
+
+type ModalMode = "search" | "form";
+
+function normalizeIsbn13Input(raw: string): string | null {
+  const clean = raw.replace(/[^0-9]/g, "");
+  if (!clean) return null;
+  if (/^97[89][0-9]{10}$/.test(clean)) return clean;
+  return null;
+}
+
+function sourceBadgeLabel(src: string): string {
+  if (src === "knihovny") return "Knihovny.cz";
+  if (src === "google") return "Google";
+  if (src === "openlibrary") return "Open Library";
+  return src;
+}
+
+export function AddBookModal({
+  defaultWantToRead = false,
+  onClose,
+  onSaved,
+}: {
+  defaultWantToRead?: boolean;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [mode, setMode] = useState<ModalMode>("search");
+
+  // Vyhledávání
+  const [query, setQuery] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchNotice, setSearchNotice] = useState<string | null>(null);
+  const [results, setResults] = useState<BookSearchCandidate[]>([]);
+  const [searchedOnce, setSearchedOnce] = useState(false);
+
+  // Formulář knihy
+  const [source, setSource] = useState<BookSource>("manual");
+  const [olWorkKey, setOlWorkKey] = useState<string | null>(null);
+  const [olEditionKey, setOlEditionKey] = useState<string | null>(null);
+  const [cnb, setCnb] = useState<string | null>(null);
+  const [inconsistent, setInconsistent] = useState(false);
+
+  const [title, setTitle] = useState("");
+  const [authorsText, setAuthorsText] = useState("");
+  const [isbnText, setIsbnText] = useState("");
+  const [publishYearText, setPublishYearText] = useState("");
+  const [pagesText, setPagesText] = useState("");
+  const [publisher, setPublisher] = useState("");
+  const [translator, setTranslator] = useState("");
+  const [format, setFormat] = useState<BookFormat>("print");
+  const [series, setSeries] = useState("");
+  const [seriesIndexText, setSeriesIndexText] = useState("");
+  const [genresText, setGenresText] = useState("");
+  const [coverUrl, setCoverUrl] = useState("");
+  const [description, setDescription] = useState("");
+  const [note, setNote] = useState("");
+  const [wantToRead, setWantToRead] = useState(defaultWantToRead);
+  const [startReadingNow, setStartReadingNow] = useState(false);
+
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  async function runSearch(e?: React.FormEvent) {
+    if (e) e.preventDefault();
+    const q = query.trim();
+    if (q.length < 2 || searching) return;
+    setSearching(true);
+    setSearchError(null);
+    setSearchNotice(null);
+    try {
+      const res = await searchBooksApi(q, 8);
+      setResults(res.results);
+      setSearchedOnce(true);
+      const errKeys = Object.keys(res.errors || {});
+      if (errKeys.length > 0 && res.results.length > 0) {
+        setSearchNotice(
+          `Část zdrojů neodpověděla (${errKeys.join(", ")}), zobrazeny dostupné výsledky.`
+        );
+      }
+    } catch (err) {
+      setSearchError(err instanceof Error ? err.message : "Vyhledávání se nepovedlo.");
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  function applyCandidate(c: BookSearchCandidate) {
+    const primarySource: BookSource = c.usedSources.includes("knihovny")
+      ? "knihovny"
+      : c.usedSources.includes("google")
+      ? "google"
+      : c.usedSources.includes("openlibrary")
+      ? "openlibrary"
+      : "manual";
+
+    setSource(primarySource);
+    setOlWorkKey(c.workKey);
+    setOlEditionKey(c.editionKey);
+    setCnb(c.cnb);
+    setInconsistent(Boolean(c.inconsistent));
+    setTitle(c.title || "");
+    setAuthorsText((c.authors || []).join(", "));
+    setIsbnText(c.isbn13 || "");
+    setPublishYearText(c.publishYear ? String(c.publishYear) : "");
+    setPagesText(c.pages ? String(c.pages) : "");
+    setPublisher(c.publishers?.[0] || "");
+    setTranslator(c.byStatement || "");
+    setGenresText((c.subjects || []).slice(0, 6).join(", "));
+    setCoverUrl(c.coverUrl || "");
+    setDescription(c.description || "");
+    setSaveError(null);
+    setMode("form");
+  }
+
+  function startManualFromQuery() {
+    setSource("manual");
+    const maybeIsbn = normalizeIsbn13Input(query);
+    if (maybeIsbn) {
+      setIsbnText(maybeIsbn);
+    } else if (query.trim() && !title.trim()) {
+      setTitle(query.trim());
+    }
+    setSaveError(null);
+    setMode("form");
+  }
+
+  async function saveBook() {
+    const cleanTitle = title.trim();
+    if (!cleanTitle || saving) return;
+
+    const rawIsbn = isbnText.trim();
+    const isbn13 = rawIsbn ? normalizeIsbn13Input(rawIsbn) : null;
+    if (rawIsbn && !isbn13) {
+      setSaveError("ISBN-13 musí mít 13 číslic a začínat 978 nebo 979 (nebo pole nech prázdné).");
+      return;
+    }
+
+    const publishYear = publishYearText.trim() ? Number(publishYearText.trim()) : null;
+    if (publishYear !== null && (!Number.isInteger(publishYear) || publishYear < 1400 || publishYear > 2100)) {
+      setSaveError("Rok vydání musí být celé číslo mezi 1400 a 2100.");
+      return;
+    }
+
+    const pages = pagesText.trim() ? Number(pagesText.trim()) : null;
+    if (pages !== null && (!Number.isInteger(pages) || pages <= 0)) {
+      setSaveError("Počet stran musí být kladné celé číslo.");
+      return;
+    }
+
+    const seriesIndex = seriesIndexText.trim()
+      ? Number(seriesIndexText.trim().replace(",", "."))
+      : null;
+    if (seriesIndex !== null && Number.isNaN(seriesIndex)) {
+      setSaveError("Číslo dílu série musí být číslo (např. 1 nebo 2.5).");
+      return;
+    }
+
+    const authors = authorsText
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const genres = genresText
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const { data: inserted, error } = await supabase
+        .from("books")
+        .insert({
+          source,
+          ol_work_key: olWorkKey,
+          ol_edition_key: olEditionKey,
+          isbn13,
+          cnb,
+          title: cleanTitle,
+          authors,
+          translator: translator.trim() || null,
+          publisher: publisher.trim() || null,
+          publish_year: publishYear,
+          pages,
+          language: "cze",
+          format,
+          genres,
+          description: description.trim() || null,
+          cover_url: coverUrl.trim() || null,
+          series: series.trim() || null,
+          series_index: series.trim() ? seriesIndex : null,
+          want_to_read: startReadingNow ? false : wantToRead,
+          note: note.trim() || null,
+        })
+        .select("id")
+        .single();
+
+      if (error) {
+        if (error.code === "23505") {
+          throw new Error("Knihu s tímto ISBN-13 už v knihovně máš.");
+        }
+        throw error;
+      }
+
+      if (startReadingNow && inserted?.id) {
+        const { error: readErr } = await supabase.from("readings").insert({
+          book_id: inserted.id,
+          status: "reading",
+          started_on: todayIsoString(),
+          date_precision: "day",
+        });
+        if (readErr) throw readErr;
+      }
+
+      onSaved();
+      onClose();
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : "Nepodařilo se uložit knihu.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div
+        className="modal-sheet"
+        style={{ maxWidth: 640 }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="modal-navbar">
+          <button type="button" className="nav-btn" onClick={onClose}>
+            Zrušit
+          </button>
+          <div className="nav-title">Přidat knihu</div>
+          {mode === "form" ? (
+            <button
+              type="button"
+              className="nav-btn bold"
+              disabled={!title.trim() || saving}
+              onClick={() => void saveBook()}
+            >
+              {saving ? "Ukládám…" : "Uložit"}
+            </button>
+          ) : (
+            <span className="nav-btn-placeholder" />
+          )}
+        </div>
+
+        <div className="modal-body">
+          {/* Přepínač Vyhledat / Ruční zadání */}
+          <div className="segmented-control" style={{ marginBottom: 16 }}>
+            <button
+              type="button"
+              className={`segment-btn ${mode === "search" ? "active" : ""}`}
+              onClick={() => setMode("search")}
+            >
+              <Search size={15} style={{ marginRight: 6, verticalAlign: "-2px" }} />
+              Vyhledat knihu
+            </button>
+            <button
+              type="button"
+              className={`segment-btn ${mode === "form" ? "active" : ""}`}
+              onClick={() => setMode("form")}
+            >
+              <Edit3 size={15} style={{ marginRight: 6, verticalAlign: "-2px" }} />
+              Ruční zadání
+            </button>
+          </div>
+
+          {mode === "search" && (
+            <>
+              <form onSubmit={runSearch} style={{ display: "flex", gap: 8, marginBottom: 14 }}>
+                <div className="search-bar" style={{ flex: 1, marginBottom: 0 }}>
+                  <Search size={17} className="search-icon" />
+                  <input
+                    type="text"
+                    placeholder="Název, autor nebo ISBN (např. Listopád Mornštajnová)"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    autoFocus
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="btn-primary"
+                  style={{ width: "auto", padding: "0 18px" }}
+                  disabled={query.trim().length < 2 || searching}
+                >
+                  {searching ? "Hledám…" : "Hledat"}
+                </button>
+              </form>
+
+              {searchError && (
+                <div className="ios-section">
+                  <div className="ios-card">
+                    <div className="ios-row error-text">{searchError}</div>
+                  </div>
+                </div>
+              )}
+
+              {searchNotice && (
+                <div className="ios-section-footer" style={{ marginBottom: 10 }}>
+                  {searchNotice}
+                </div>
+              )}
+
+              {results.length > 0 && (
+                <div className="ios-section">
+                  <div className="ios-section-header">
+                    Nalezené knihy ({results.length}) — kliknutím předvyplníš formulář
+                  </div>
+                  <div className="ios-card">
+                    {results.map((c, idx) => (
+                      <button
+                        key={`${c.isbn13 || c.title}-${idx}`}
+                        type="button"
+                        className="ios-row ios-button-row"
+                        style={{ gap: 12, alignItems: "flex-start", textAlign: "left" }}
+                        onClick={() => applyCandidate(c)}
+                      >
+                        <BookCover
+                          coverUrl={c.coverUrl}
+                          title={c.title}
+                          author={c.authors?.[0]}
+                          size="thumb"
+                        />
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontWeight: 600, fontSize: 15 }}>{c.title}</div>
+                          <div className="secondary-text" style={{ fontSize: 13 }}>
+                            {[
+                              c.authors?.join(", "),
+                              c.publishYear,
+                              c.pages ? `${c.pages} s.` : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </div>
+                          {c.subjects?.length > 0 && (
+                            <div
+                              className="secondary-text"
+                              style={{ fontSize: 12, marginTop: 2, opacity: 0.85 }}
+                            >
+                              {c.subjects.slice(0, 3).join(", ")}
+                            </div>
+                          )}
+                          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
+                            {c.usedSources.map((s) => (
+                              <span key={s} className="role-badge" style={{ fontSize: 11 }}>
+                                {sourceBadgeLabel(s)}
+                              </span>
+                            ))}
+                            {c.isbn13 && (
+                              <span className="secondary-text" style={{ fontSize: 11 }}>
+                                ISBN {c.isbn13}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {searchedOnce && results.length === 0 && !searching && !searchError && (
+                <div className="ios-section">
+                  <div className="ios-card">
+                    <div className="ios-row" style={{ flexDirection: "column", gap: 10 }}>
+                      <span className="secondary-text">
+                        Kniha nebyla nalezena v katalozích. Můžeš ji zadat ručně:
+                      </span>
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        onClick={startManualFromQuery}
+                      >
+                        <BookPlus size={17} />
+                        <span>Zadat ručně</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {!searchedOnce && (
+                <div className="ios-section-footer" style={{ textAlign: "center", paddingTop: 12 }}>
+                  <Sparkles size={14} style={{ verticalAlign: "-2px", marginRight: 5 }} />
+                  Vyhledávání kombinuje Knihovny.cz (česká metadata, žánry, anotace), Google Books
+                  (obálky) a Open Library.
+                </div>
+              )}
+            </>
+          )}
+
+          {mode === "form" && (
+            <>
+              {inconsistent && (
+                <div className="ios-section">
+                  <div className="ios-card">
+                    <div className="ios-row" style={{ gap: 8, color: "var(--warning)" }}>
+                      <AlertTriangle size={16} />
+                      <span style={{ fontSize: 13 }}>
+                        Open Library hlásí nekonzistentní záznam pro toto ISBN — zkontroluj prosím
+                        údaje před uložením.
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {saveError && (
+                <div className="ios-section">
+                  <div className="ios-card">
+                    <div className="ios-row error-text">{saveError}</div>
+                  </div>
+                </div>
+              )}
+
+              <div
+                style={{
+                  display: "flex",
+                  gap: 14,
+                  alignItems: "center",
+                  marginBottom: 14,
+                }}
+              >
+                <BookCover
+                  coverUrl={coverUrl.trim() || null}
+                  title={title.trim() || "Nová kniha"}
+                  author={authorsText.split(",")[0]?.trim()}
+                  size="thumb"
+                />
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontWeight: 600, fontSize: 15 }}>
+                    {title.trim() || "Nová kniha"}
+                  </div>
+                  <div className="secondary-text" style={{ fontSize: 13 }}>
+                    Zdroj: {sourceBadgeLabel(source)}
+                  </div>
+                </div>
+              </div>
+
+              <div className="ios-section">
+                <div className="ios-section-header">Základní údaje</div>
+                <div className="ios-card">
+                  <div className="ios-row">
+                    <input
+                      type="text"
+                      className="ios-input"
+                      placeholder="Název knihy *"
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                    />
+                  </div>
+                  <div className="ios-row">
+                    <input
+                      type="text"
+                      className="ios-input"
+                      placeholder="Autoři (oddělení čárkou)"
+                      value={authorsText}
+                      onChange={(e) => setAuthorsText(e.target.value)}
+                    />
+                  </div>
+                  <div className="ios-row space-between">
+                    <span>Formát</span>
+                    <Select<BookFormat>
+                      value={format}
+                      options={[
+                        { value: "print", label: "Tištěná" },
+                        { value: "ebook", label: "E-kniha" },
+                        { value: "audio", label: "Audiokniha" },
+                      ]}
+                      onChange={setFormat}
+                    />
+                  </div>
+                  <div className="ios-row">
+                    <input
+                      type="text"
+                      className="ios-input"
+                      placeholder="ISBN-13 (např. 9788027508112)"
+                      value={isbnText}
+                      onChange={(e) => setIsbnText(e.target.value)}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="ios-section">
+                <div className="ios-section-header">Vydání a zařazení</div>
+                <div className="ios-card">
+                  <div className="ios-row" style={{ gap: 10 }}>
+                    <input
+                      type="number"
+                      className="ios-input"
+                      placeholder="Rok vydání"
+                      value={publishYearText}
+                      onChange={(e) => setPublishYearText(e.target.value)}
+                    />
+                    <input
+                      type="number"
+                      className="ios-input"
+                      placeholder="Počet stran"
+                      value={pagesText}
+                      onChange={(e) => setPagesText(e.target.value)}
+                    />
+                  </div>
+                  <div className="ios-row">
+                    <input
+                      type="text"
+                      className="ios-input"
+                      placeholder="Nakladatel"
+                      value={publisher}
+                      onChange={(e) => setPublisher(e.target.value)}
+                    />
+                  </div>
+                  <div className="ios-row">
+                    <input
+                      type="text"
+                      className="ios-input"
+                      placeholder="Překladatel"
+                      value={translator}
+                      onChange={(e) => setTranslator(e.target.value)}
+                    />
+                  </div>
+                  <div className="ios-row" style={{ gap: 10 }}>
+                    <input
+                      type="text"
+                      className="ios-input"
+                      placeholder="Série (např. Zaklínač)"
+                      value={series}
+                      onChange={(e) => setSeries(e.target.value)}
+                    />
+                    <input
+                      type="text"
+                      className="ios-input"
+                      style={{ maxWidth: 110 }}
+                      placeholder="Díl (1, 2.5)"
+                      value={seriesIndexText}
+                      onChange={(e) => setSeriesIndexText(e.target.value)}
+                    />
+                  </div>
+                  <div className="ios-row">
+                    <input
+                      type="text"
+                      className="ios-input"
+                      placeholder="Žánry (oddělené čárkou)"
+                      value={genresText}
+                      onChange={(e) => setGenresText(e.target.value)}
+                    />
+                  </div>
+                  <div className="ios-row">
+                    <input
+                      type="url"
+                      className="ios-input"
+                      placeholder="URL obálky (https://...)"
+                      value={coverUrl}
+                      onChange={(e) => setCoverUrl(e.target.value)}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="ios-section">
+                <div className="ios-section-header">Stav v knihovně</div>
+                <div className="ios-card">
+                  <div className="ios-row space-between">
+                    <span>Zařadit do „Chci číst“</span>
+                    <input
+                      type="checkbox"
+                      className="ios-switch"
+                      checked={wantToRead}
+                      disabled={startReadingNow}
+                      onChange={(e) => setWantToRead(e.target.checked)}
+                    />
+                  </div>
+                  <div className="ios-row space-between">
+                    <span>Rovnou začít číst dnes</span>
+                    <input
+                      type="checkbox"
+                      className="ios-switch"
+                      checked={startReadingNow}
+                      onChange={(e) => {
+                        setStartReadingNow(e.target.checked);
+                        if (e.target.checked) setWantToRead(false);
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="ios-section">
+                <div className="ios-section-header">Anotace a poznámka</div>
+                <div className="ios-card">
+                  <div className="ios-row">
+                    <textarea
+                      className="ios-textarea"
+                      rows={3}
+                      placeholder="Anotace knihy"
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                    />
+                  </div>
+                  <div className="ios-row">
+                    <textarea
+                      className="ios-textarea"
+                      rows={2}
+                      placeholder="Vlastní poznámka"
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                    />
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
