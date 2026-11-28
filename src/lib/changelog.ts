@@ -4,11 +4,18 @@ export interface Release {
   items: string[];
 }
 
-export const APP_VERSION = "1.0.1";
-export const BUILD_NUMBER = "9";
+export const APP_VERSION = "1.0.2";
+export const BUILD_NUMBER = "10";
 export const IS_BETA = APP_VERSION.startsWith("0.");
 
 export const RELEASES: Release[] = [
+  {
+    version: "1.0.2",
+    date: "2026-11-29",
+    items: [
+      "Ostré obálky knih na Retina displejích: BookCover automaticky načítá vyšší rozlišení pro Google Books (zoom=0 bez edge=curl) i Open Library (-L.jpg) s plynulým fallbackem na původní URL.",
+    ],
+  },
   {
     version: "1.0.1",
     date: "2026-11-29",

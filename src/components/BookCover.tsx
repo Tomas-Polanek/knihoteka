@@ -1,7 +1,38 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { BookOpen } from "lucide-react";
+
+/**
+ * Zvýší rozlišení externích náhledů obálek pro velké karty a detail:
+ * - Google Books: výchozí `zoom=1` má jen ~128 px → `zoom=0` bez `edge=curl` vrací ostrý náhled.
+ * - Open Library: `-S.jpg` / `-M.jpg` → `-L.jpg`.
+ */
+function upgradeCoverUrl(rawUrl: string, wantHighRes: boolean): string {
+  if (!wantHighRes) return rawUrl;
+  try {
+    const parsed = new URL(rawUrl);
+    if (
+      (parsed.hostname === "books.google.com" || parsed.hostname === "books.googleusercontent.com") &&
+      parsed.pathname.includes("/books/content")
+    ) {
+      parsed.protocol = "https:";
+      const z = parsed.searchParams.get("zoom");
+      if (!z || z === "1" || z === "5") {
+        parsed.searchParams.set("zoom", "0");
+      }
+      parsed.searchParams.delete("edge");
+      return parsed.toString();
+    }
+    if (parsed.hostname === "covers.openlibrary.org") {
+      parsed.pathname = parsed.pathname.replace(/-(S|M)\.jpg$/i, "-L.jpg");
+      return parsed.toString();
+    }
+  } catch {
+    // neplatné URL necháme beze změny
+  }
+  return rawUrl;
+}
 
 export function BookCover({
   coverUrl,
@@ -16,11 +47,19 @@ export function BookCover({
   size?: "mini" | "thumb" | "card" | "detail";
   className?: string;
 }) {
+  const wantHighRes = size === "card" || size === "detail";
+  const preferredUrl = useMemo(
+    () => (coverUrl ? upgradeCoverUrl(coverUrl, wantHighRes) : null),
+    [coverUrl, wantHighRes]
+  );
+
+  const [activeSrc, setActiveSrc] = useState<string | null>(preferredUrl);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    setActiveSrc(preferredUrl);
     setFailed(false);
-  }, [coverUrl]);
+  }, [preferredUrl]);
 
   const dims =
     size === "mini"
@@ -31,7 +70,15 @@ export function BookCover({
       ? { width: 132, height: 198, borderRadius: 14 }
       : { width: "100%", aspectRatio: "2 / 3", borderRadius: 14 };
 
-  if (coverUrl && !failed) {
+  function handleFallbackOrFail() {
+    if (coverUrl && activeSrc && activeSrc !== coverUrl) {
+      setActiveSrc(coverUrl);
+      return;
+    }
+    setFailed(true);
+  }
+
+  if (activeSrc && !failed) {
     return (
       <div
         className={className || undefined}
@@ -45,10 +92,17 @@ export function BookCover({
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={coverUrl}
+          src={activeSrc}
           alt={title}
           loading="lazy"
-          onError={() => setFailed(true)}
+          decoding="async"
+          onError={handleFallbackOrFail}
+          onLoad={(e) => {
+            const img = e.currentTarget;
+            if (img.naturalWidth < 20 || img.naturalHeight < 20) {
+              handleFallbackOrFail();
+            }
+          }}
           style={{
             width: "100%",
             height: "100%",

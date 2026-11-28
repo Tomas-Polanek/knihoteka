@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.2 (2026-11-29)
+- **Ostré náhledy obálek (`BookCover`)**: automatické načítání vyššího rozlišení obálek z Google Books (`zoom=0` bez `edge=curl` místo 128px `zoom=1`) a Open Library (`-L.jpg`) pro karty v knihovně i detail knihy, včetně fallbacku na původní URL při chybě nebo prázdném obrázku.
+
 ## 1.0.1 (2026-11-29)
 - **Oprava skeneru čárového kódu na iPhonu (`AddBookModal`, `BarcodeScannerModal`)**: odstraněn kolizní `autoFocus` z vyhledávacího pole (který na iOS zachytával první klepnutí na tlačítko skeneru), skener je vykreslen přes `createPortal` nad všemi vrstvami (`z-index: 120`) a tlačítka „Skenovat kód“ / „Zadat ISBN“ jsou zarovnána do jednoho řádku.
 - **Čistší dialog Přidat knihu**: odstraněn informační text o kombinaci externích vyhledávacích zdrojů.
