@@ -119,3 +119,7 @@ npm run dev                  # spustí na http://localhost:3000
 
 Historie změn je v [CHANGELOG.md](CHANGELOG.md) a přímo v aplikaci v **Nastavení → Co je nového**.
 Podrobný plán realizace a ověření knižních zdrojů najdeš v [PLAN.md](PLAN.md) a [docs/OVERENI_ZDROJU.md](docs/OVERENI_ZDROJU.md).
+
+## Licence
+
+Tento projekt je vydán pod licencí [MIT](LICENSE).
