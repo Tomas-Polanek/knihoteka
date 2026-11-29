@@ -4,11 +4,19 @@ export interface Release {
   items: string[];
 }
 
-export const APP_VERSION = "1.3.0";
-export const BUILD_NUMBER = "14";
+export const APP_VERSION = "1.4.0";
+export const BUILD_NUMBER = "15";
 export const IS_BETA = APP_VERSION.startsWith("0.");
 
 export const RELEASES: Release[] = [
+  {
+    version: "1.4.0",
+    date: "2026-11-29",
+    items: [
+      "Veřejná úvodní stránka (Landing Page) před přihlášením: interaktivní ukázka aplikace pro Desktop i iPhone, přehled hlavních funkcí a jasná informace o soukromém provozu bez veřejné registrace + MIT open-source.",
+      "Přihlášení přes čistý Liquid Glass modal přímo z úvodní stránky (včetně podpory přímého odkazu ?login=1).",
+    ],
+  },
   {
     version: "1.3.0",
     date: "2026-11-29",

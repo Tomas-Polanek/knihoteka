@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0 (2026-11-29)
+- **Veřejná landing page před přihlášením (`LandingPage`, `AuthView`, `public/demo/*.webp`)**: nepřihlášení návštěvníci vidí přehlednou Liquid Glass prezentaci Knihotéky s interaktivním přepínačem ukázek (Desktop / iPhone), 6 kartami klíčových funkcí a jasným upozorněním na soukromý provoz bez veřejné registrace (s odkazem na MIT open-source repozitář).
+- **Přihlašovací modal**: kliknutím na „Přihlásit se“ (nebo přes URL `?login=1`) se otevře přihlašovací okno nad landing page.
+
 ## 1.3.0 (2026-11-29)
 - **Vlastní poličky a štítky (`0004_book_tags.sql`, `AddBookModal`, `BookDetailView`, `LibraryView`)**: přidán sloupec `books.tags text[]` s GIN indexem, zadávání vlastních štítků u knihy, zobrazení `#štítků` v detailu a klikatelný filtr štítků v Knihovně.
 - **Rozšířené statistiky „Rok v knihách“ (`TimelineView`, `timelineStats.mjs`)**: měsíční sloupcový graf dočtených knih, nejčtenější autoři, top žánry, nejdelší a nejkratší kniha roku a průměrné tempo čtení (stran/den).
