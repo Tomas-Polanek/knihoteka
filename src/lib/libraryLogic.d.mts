@@ -42,7 +42,10 @@ export function filterAndSortLibraryBooks(
     filter: LibraryFilterType;
     search: string;
     sort: LibrarySortType;
+    tag?: string | null;
   }
 ): BookWithSummary[];
+
+export function extractAllTags(books: Book[]): Array<{ tag: string; count: number }>;
 
 export function getSeriesBooks<T extends Book>(allBooks: T[], book: T): T[];

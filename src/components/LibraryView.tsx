@@ -18,6 +18,7 @@ import { Book, czechPlural, formatLabel, Reading } from "@/lib/models";
 import {
   aggregateLibraryBooks,
   BookWithSummary,
+  extractAllTags,
   filterAndSortLibraryBooks,
   LibraryFilterType,
   LibrarySortType,
@@ -103,6 +104,7 @@ export function LibraryView({
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<LibraryFilterType>(mode === "want" ? "want" : "all");
+  const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [sort, setSort] = useState<LibrarySortType>("newest");
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [adding, setAdding] = useState(false);
@@ -265,6 +267,8 @@ export function LibraryView({
     [books, selectedBookId]
   );
 
+  const allTags = useMemo(() => extractAllTags(books), [books]);
+
   const shown = useMemo(
     () =>
       filterAndSortLibraryBooks(books, {
@@ -272,8 +276,9 @@ export function LibraryView({
         filter,
         search,
         sort,
+        tag: selectedTag,
       }),
-    [books, mode, filter, search, sort]
+    [books, mode, filter, search, sort, selectedTag]
   );
 
   if (selectedBook) {
@@ -374,7 +379,7 @@ export function LibraryView({
       </div>
 
       {mode === "library" && (
-        <div className="segmented-control library-filter-segments" style={{ marginBottom: 18 }}>
+        <div className="segmented-control library-filter-segments" style={{ marginBottom: allTags.length > 0 ? 10 : 18 }}>
           {FILTER_OPTIONS.map(([id, label]) => (
             <button
               key={id}
@@ -383,6 +388,62 @@ export function LibraryView({
               onClick={() => setFilter(id)}
             >
               {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {allTags.length > 0 && (
+        <div
+          style={{
+            display: "flex",
+            gap: 6,
+            overflowX: "auto",
+            paddingBottom: 4,
+            marginBottom: 14,
+          }}
+        >
+          <button
+            type="button"
+            className={`secondary-pill-btn ${selectedTag === null ? "active" : ""}`}
+            style={{
+              fontSize: 12,
+              padding: "5px 11px",
+              whiteSpace: "nowrap",
+              background:
+                selectedTag === null
+                  ? "color-mix(in srgb, var(--accent) 22%, transparent)"
+                  : undefined,
+              borderColor:
+                selectedTag === null
+                  ? "color-mix(in srgb, var(--accent) 50%, transparent)"
+                  : undefined,
+            }}
+            onClick={() => setSelectedTag(null)}
+          >
+            Všechny štítky
+          </button>
+          {allTags.map(({ tag, count }) => (
+            <button
+              key={tag}
+              type="button"
+              className="secondary-pill-btn"
+              style={{
+                fontSize: 12,
+                padding: "5px 11px",
+                whiteSpace: "nowrap",
+                background:
+                  selectedTag === tag
+                    ? "color-mix(in srgb, var(--accent) 22%, transparent)"
+                    : undefined,
+                borderColor:
+                  selectedTag === tag
+                    ? "color-mix(in srgb, var(--accent) 50%, transparent)"
+                    : undefined,
+              }}
+              onClick={() => setSelectedTag(selectedTag === tag ? null : tag)}
+            >
+              #{tag} ({count})
             </button>
           ))}
         </div>

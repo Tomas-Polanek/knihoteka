@@ -20,6 +20,7 @@ export interface Book {
   language: string | null;
   format: BookFormat;
   genres: string[];
+  tags?: string[];
   description: string | null;
   cover_url: string | null;
   series: string | null;

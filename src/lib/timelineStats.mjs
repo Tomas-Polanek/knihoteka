@@ -311,3 +311,95 @@ export function partitionMonthCalendarItems(items, year, month1Based) {
 
   return { byDay, monthOnly };
 }
+
+/**
+ * Rozšířené statistiky „Rok v knihách“: měsíční počty (1..12), top autoři, top žánry,
+ * nejdelší a nejkratší kniha a průměrná rychlost čtení (stran/den).
+ * @param {{ book?: any; reading: any }[]} items
+ * @param {number | null} year
+ */
+export function computeExtendedYearStats(items, year) {
+  const allYears = year === null || year === undefined;
+  const targetYear = allYears ? null : Number.isInteger(year) ? year : null;
+  const monthlyCounts = Array(12).fill(0);
+
+  if ((!allYears && targetYear === null) || !Array.isArray(items)) {
+    return {
+      monthlyCounts,
+      topAuthors: [],
+      topGenres: [],
+      longestBook: null,
+      shortestBook: null,
+      avgPagesPerDay: null,
+    };
+  }
+
+  const authorCounts = new Map();
+  const genreCounts = new Map();
+  let longestBook = null;
+  let shortestBook = null;
+  let totalSpeedPages = 0;
+  let totalSpeedDays = 0;
+
+  for (const item of items) {
+    if (!isValidFinishedItem(item)) continue;
+    const iso = item.reading.finished_on;
+    const itemYear = Number(iso.slice(0, 4));
+    if (targetYear !== null && itemYear !== targetYear) continue;
+
+    const precision = getPrecision(item.reading);
+    if (precision !== "year") {
+      const m = Number(iso.slice(5, 7));
+      if (m >= 1 && m <= 12) monthlyCounts[m - 1] += 1;
+    }
+
+    const book = item.book || {};
+    if (Array.isArray(book.authors)) {
+      for (const a of book.authors) {
+        const clean = String(a || "").trim();
+        if (clean) authorCounts.set(clean, (authorCounts.get(clean) ?? 0) + 1);
+      }
+    }
+    if (Array.isArray(book.genres)) {
+      for (const g of book.genres) {
+        const clean = String(g || "").trim();
+        if (clean) genreCounts.set(clean, (genreCounts.get(clean) ?? 0) + 1);
+      }
+    }
+
+    const pages = typeof book.pages === "number" && Number.isFinite(book.pages) ? Math.trunc(book.pages) : 0;
+    if (pages > 0) {
+      if (!longestBook || pages > longestBook.pages) {
+        longestBook = { id: book.id, title: book.title || "", pages };
+      }
+      if (!shortestBook || pages < shortestBook.pages) {
+        shortestBook = { id: book.id, title: book.title || "", pages };
+      }
+
+      if (precision === "day" && typeof item.reading.started_on === "string" && item.reading.started_on.length >= 10) {
+        const startMs = Date.parse(`${item.reading.started_on.slice(0, 10)}T00:00:00Z`);
+        const endMs = Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
+        if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs >= startMs) {
+          const days = Math.max(1, Math.round((endMs - startMs) / 86400000) + 1);
+          totalSpeedPages += pages;
+          totalSpeedDays += days;
+        }
+      }
+    }
+  }
+
+  const sortMap = (map, max) =>
+    Array.from(map.entries())
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "cs"))
+      .slice(0, max)
+      .map(([name, count]) => ({ name, count }));
+
+  return {
+    monthlyCounts,
+    topAuthors: sortMap(authorCounts, 3),
+    topGenres: sortMap(genreCounts, 5),
+    longestBook,
+    shortestBook: shortestBook && longestBook && shortestBook.id === longestBook.id ? null : shortestBook,
+    avgPagesPerDay: totalSpeedDays > 0 ? Math.round((totalSpeedPages / totalSpeedDays) * 10) / 10 : null,
+  };
+}

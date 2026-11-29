@@ -87,6 +87,7 @@ export function AddBookModal({
     editingBook?.series_index != null ? String(editingBook.series_index) : ""
   );
   const [genresText, setGenresText] = useState((editingBook?.genres ?? []).join(", "));
+  const [tagsText, setTagsText] = useState((editingBook?.tags ?? []).join(", "));
   const [coverUrl, setCoverUrl] = useState(editingBook?.cover_url ?? "");
   const [description, setDescription] = useState(editingBook?.description ?? "");
   const [note, setNote] = useState(editingBook?.note ?? "");
@@ -329,6 +330,14 @@ export function AddBookModal({
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
+    const tags = Array.from(
+      new Set(
+        tagsText
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      )
+    );
 
     setSaving(true);
     setSaveError(null);
@@ -361,6 +370,7 @@ export function AddBookModal({
         language: language.trim() || "cze",
         format,
         genres,
+        ...(tags.length > 0 || isEditing ? { tags } : {}),
         description: description.trim() || null,
         cover_url: finalCoverUrl,
         series: series.trim() || null,
@@ -838,6 +848,15 @@ export function AddBookModal({
                       placeholder="Žánry (oddělené čárkou)"
                       value={genresText}
                       onChange={(e) => setGenresText(e.target.value)}
+                    />
+                  </div>
+                  <div className="ios-row">
+                    <input
+                      type="text"
+                      className="ios-input"
+                      placeholder="Vlastní poličky / štítky (např. Oblíbené, Na dovolenou)"
+                      value={tagsText}
+                      onChange={(e) => setTagsText(e.target.value)}
                     />
                   </div>
                   <div className="ios-row">

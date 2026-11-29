@@ -4,11 +4,20 @@ export interface Release {
   items: string[];
 }
 
-export const APP_VERSION = "1.2.1";
-export const BUILD_NUMBER = "13";
+export const APP_VERSION = "1.3.0";
+export const BUILD_NUMBER = "14";
 export const IS_BETA = APP_VERSION.startsWith("0.");
 
 export const RELEASES: Release[] = [
+  {
+    version: "1.3.0",
+    date: "2026-11-29",
+    items: [
+      "Vlastní poličky a štítky u knih (books.tags): přidávání štítků v detailu/formuláři a rychlé filtrování poliček v Knihovně.",
+      "Rozšířené statistiky „Rok v knihách“ v Kalendáři: měsíční sloupcový graf, nejčtenější autoři, top žánry, nejdelší/nejkratší kniha a průměrné tempo čtení (stran/den).",
+      "Export celé knihovny v Nastavení: jednokliková záloha do JSON nebo tabulky pro Excel (CSV s UTF-8 BOM).",
+    ],
+  },
   {
     version: "1.2.1",
     date: "2026-11-29",

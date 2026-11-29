@@ -36,9 +36,22 @@ export interface MonthCalendarPartition {
   monthOnly: TimelineItem[];
 }
 
+export interface ExtendedYearStats {
+  monthlyCounts: number[];
+  topAuthors: Array<{ name: string; count: number }>;
+  topGenres: Array<{ name: string; count: number }>;
+  longestBook: { id: number; title: string; pages: number } | null;
+  shortestBook: { id: number; title: string; pages: number } | null;
+  avgPagesPerDay: number | null;
+}
+
 export function buildTimelineItems(books: Book[], readings: Reading[]): TimelineItem[];
 export function getAvailableYears(items: TimelineItem[]): number[];
 export function computeYearStats(items: TimelineItem[], year?: number | null): YearStats;
+export function computeExtendedYearStats(
+  items: TimelineItem[],
+  year?: number | null
+): ExtendedYearStats;
 export function groupTimelineByYearAndMonth(items: TimelineItem[]): TimelineYearGroup[];
 export function partitionMonthCalendarItems(
   items: TimelineItem[],

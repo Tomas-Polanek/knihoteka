@@ -98,6 +98,7 @@ export function matchesBookSearch(book, query) {
       book.series ?? "",
       book.isbn13 ?? "",
       ...(Array.isArray(book.genres) ? book.genres : []),
+      ...(Array.isArray(book.tags) ? book.tags : []),
       book.translator ?? "",
     ].join(" ")
   );
@@ -141,7 +142,7 @@ function descStrNullable(a, b) {
  * }} options
  */
 export function filterAndSortLibraryBooks(books, options) {
-  const { mode, filter, search, sort } = options;
+  const { mode, filter, search, sort, tag = null } = options;
 
   return books
     .filter((b) => {
@@ -150,6 +151,10 @@ export function filterAndSortLibraryBooks(books, options) {
       if (filter === "finished") return (b.summary?.finished_count ?? 0) > 0;
       if (filter === "abandoned") return Boolean(b.summary?.is_abandoned);
       return true;
+    })
+    .filter((b) => {
+      if (!tag) return true;
+      return Array.isArray(b.tags) && b.tags.includes(tag);
     })
     .filter((b) => matchesBookSearch(b, search))
     .sort((a, b) => {
@@ -218,4 +223,21 @@ export function getSeriesBooks(allBooks, book) {
 
       return (a.title ?? "").localeCompare(b.title ?? "", "cs");
     });
+}
+
+/** Vrátí všechny unikátní štítky/poličky napříč knihami seřazené podle četnosti a abecedy. */
+export function extractAllTags(books) {
+  if (!Array.isArray(books)) return [];
+  const counts = new Map();
+  for (const b of books) {
+    if (!Array.isArray(b?.tags)) continue;
+    for (const raw of b.tags) {
+      const t = String(raw || "").trim();
+      if (!t) continue;
+      counts.set(t, (counts.get(t) ?? 0) + 1);
+    }
+  }
+  return Array.from(counts.entries())
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "cs"))
+    .map(([tag, count]) => ({ tag, count }));
 }

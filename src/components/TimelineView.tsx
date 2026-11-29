@@ -14,6 +14,7 @@ import {
 } from "@/lib/models";
 import {
   buildTimelineItems,
+  computeExtendedYearStats,
   computeYearStats,
   getAvailableYears,
   groupTimelineByYearAndMonth,
@@ -260,6 +261,17 @@ export function TimelineView({
     [timelineItems, selectedYear]
   );
 
+  const extendedStats = useMemo(
+    () =>
+      computeExtendedYearStats(
+        timelineItems,
+        selectedYear === "all" ? null : selectedYear
+      ),
+    [timelineItems, selectedYear]
+  );
+
+  const [showYearInReview, setShowYearInReview] = useState(false);
+
   const allYearGroups = useMemo(
     () => groupTimelineByYearAndMonth(timelineItems),
     [timelineItems]
@@ -448,6 +460,126 @@ export function TimelineView({
             </div>
           </div>
         </div>
+
+        {yearStats.finishedCount > 0 && (
+          <div style={{ marginTop: 10 }}>
+            <button
+              type="button"
+              className="secondary-pill-btn"
+              style={{ width: "100%", justifyContent: "center", fontSize: 13 }}
+              onClick={() => setShowYearInReview((v) => !v)}
+            >
+              {showYearInReview
+                ? "Skrýt podrobný přehled „Rok v knihách“"
+                : `Zobrazit „Rok v knihách“ (${selectedYear === "all" ? "všechny roky" : selectedYear})`}
+            </button>
+
+            {showYearInReview && (
+              <div className="ios-card" style={{ marginTop: 10, padding: 14 }}>
+                {/* Měsíční sloupcový graf */}
+                <div className="stat-label" style={{ marginBottom: 8 }}>
+                  Dočtené knihy podle měsíců
+                </div>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(12, minmax(0, 1fr))",
+                    gap: 4,
+                    alignItems: "end",
+                    height: 68,
+                    marginBottom: 14,
+                  }}
+                >
+                  {extendedStats.monthlyCounts.map((cnt, idx) => {
+                    const max = Math.max(1, ...extendedStats.monthlyCounts);
+                    const pct = cnt > 0 ? Math.max(14, Math.round((cnt / max) * 100)) : 0;
+                    const shortMonths = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+                    return (
+                      <div
+                        key={idx}
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          alignItems: "center",
+                          height: "100%",
+                          justifyContent: "flex-end",
+                          gap: 3,
+                        }}
+                      >
+                        {cnt > 0 && (
+                          <span style={{ fontSize: 10, fontWeight: 700, color: "var(--text)" }}>
+                            {cnt}
+                          </span>
+                        )}
+                        <div
+                          style={{
+                            width: "100%",
+                            maxWidth: 18,
+                            height: cnt > 0 ? `${pct}%` : "3px",
+                            borderRadius: 5,
+                            background:
+                              cnt > 0
+                                ? "var(--accent)"
+                                : "color-mix(in srgb, var(--text-secondary) 22%, transparent)",
+                          }}
+                        />
+                        <span style={{ fontSize: 9, color: "var(--text-secondary)" }}>
+                          {shortMonths[idx]}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Další metriky */}
+                <div style={{ display: "grid", gap: 8, fontSize: 13 }}>
+                  {extendedStats.topAuthors.length > 0 && (
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
+                      <span className="secondary-text">Nejčtenější autoři</span>
+                      <span style={{ textAlign: "right", fontWeight: 600 }}>
+                        {extendedStats.topAuthors
+                          .map((a) => `${a.name} (${a.count}×)`)
+                          .join(", ")}
+                      </span>
+                    </div>
+                  )}
+                  {extendedStats.topGenres.length > 0 && (
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
+                      <span className="secondary-text">Top žánry</span>
+                      <span style={{ textAlign: "right", fontWeight: 600 }}>
+                        {extendedStats.topGenres.map((g) => g.name).join(", ")}
+                      </span>
+                    </div>
+                  )}
+                  {extendedStats.longestBook && (
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
+                      <span className="secondary-text">Nejdelší kniha</span>
+                      <span style={{ textAlign: "right", fontWeight: 600 }}>
+                        {extendedStats.longestBook.title} ({extendedStats.longestBook.pages} s.)
+                      </span>
+                    </div>
+                  )}
+                  {extendedStats.shortestBook && (
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
+                      <span className="secondary-text">Nejkratší kniha</span>
+                      <span style={{ textAlign: "right", fontWeight: 600 }}>
+                        {extendedStats.shortestBook.title} ({extendedStats.shortestBook.pages} s.)
+                      </span>
+                    </div>
+                  )}
+                  {extendedStats.avgPagesPerDay != null && (
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
+                      <span className="secondary-text">Průměrné tempo</span>
+                      <span style={{ textAlign: "right", fontWeight: 600 }}>
+                        {extendedStats.avgPagesPerDay.toFixed(1).replace(".", ",")} stran / den
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {!loaded && !error && (

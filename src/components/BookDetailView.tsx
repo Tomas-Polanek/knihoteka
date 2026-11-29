@@ -707,7 +707,9 @@ export function BookDetailView({
               )}
               <div className="secondary-text detail-facts">{facts}</div>
 
-              {(bookDetail.series || (bookDetail.genres && bookDetail.genres.length > 0)) && (
+              {(bookDetail.series ||
+                (bookDetail.genres && bookDetail.genres.length > 0) ||
+                (bookDetail.tags && bookDetail.tags.length > 0)) && (
                 <div className="chips-row">
                   {bookDetail.series && (
                     <span className="chip-cert">
@@ -718,6 +720,19 @@ export function BookDetailView({
                   {bookDetail.genres?.map((g) => (
                     <span key={g} className="chip-genre">
                       {g}
+                    </span>
+                  ))}
+                  {bookDetail.tags?.map((t) => (
+                    <span
+                      key={`tag-${t}`}
+                      className="chip-genre"
+                      style={{
+                        background: "color-mix(in srgb, var(--accent) 18%, transparent)",
+                        borderColor: "color-mix(in srgb, var(--accent) 40%, transparent)",
+                        color: "var(--accent)",
+                      }}
+                    >
+                      #{t}
                     </span>
                   ))}
                 </div>

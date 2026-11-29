@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0 (2026-11-29)
+- **Vlastní poličky a štítky (`0004_book_tags.sql`, `AddBookModal`, `BookDetailView`, `LibraryView`)**: přidán sloupec `books.tags text[]` s GIN indexem, zadávání vlastních štítků u knihy, zobrazení `#štítků` v detailu a klikatelný filtr štítků v Knihovně.
+- **Rozšířené statistiky „Rok v knihách“ (`TimelineView`, `timelineStats.mjs`)**: měsíční sloupcový graf dočtených knih, nejčtenější autoři, top žánry, nejdelší a nejkratší kniha roku a průměrné tempo čtení (stran/den).
+- **Export knihovny (`SettingsView`, `exportLibrary.mjs`)**: jednoklikové stažení kompletní zálohy knih a historie čtení jako **JSON** nebo **CSV pro Excel (UTF-8 BOM)**, pokryto unit testy (`exportLibrary.test.mjs`, `v130Features.test.mjs`).
+
 ## 1.2.1 (2026-11-29)
 - **README a demo ukázky (`README.md`, `docs/screenshots/*.webp`)**: přepsán `README.md` do češtiny ve stylu Filmotéky s odkazem na `knihoteka.vercel.app` a 9 demo screenshoty (počítač i iPhone: Knihovna, Detail knihy, Přidání knihy, Kalendář a roční statistiky, Chci číst).
 

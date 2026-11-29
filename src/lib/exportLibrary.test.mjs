@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildCsvExport, buildJsonBackup } from './exportLibrary.mjs';
+
+test('buildJsonBackup vytvoří validní strukturovanou zálohu knih i čtení', () => {
+  const json = buildJsonBackup({
+    username: 'bohumil',
+    exportedAt: '2026-11-29T00:00:00Z',
+    books: [{ id: 1, title: 'Listopád', authors: ['Alena Mornštajnová'], tags: ['Oblíbené'] }],
+    readings: [{ id: 10, book_id: 1, status: 'finished', finished_on: '2026-11-22', rating: 10 }],
+  });
+  const parsed = JSON.parse(json);
+  assert.equal(parsed.app, 'knihoteka');
+  assert.equal(parsed.username, 'bohumil');
+  assert.equal(parsed.counts.books, 1);
+  assert.equal(parsed.counts.readings, 1);
+  assert.deepEqual(parsed.books[0].tags, ['Oblíbené']);
+});
+
+test('buildCsvExport přidá UTF-8 BOM, správně escapuje uvozovky/čárky a spočítá agregace', () => {
+  const csv = buildCsvExport({
+    books: [
+      {
+        id: 1,
+        title: 'Prvok, Šampón, Tečka a Karel',
+        authors: ['Patrik Hartl'],
+        isbn13: '9788076112902',
+        publish_year: 2012,
+        pages: 222,
+        format: 'ebook',
+        genres: ['Humor'],
+        tags: ['Na dovolenou', 'Oblíbené'],
+        want_to_read: false,
+        note: 'Skvělá "oddechovka",\ndoporučuji.',
+      },
+    ],
+    readings: [
+      { id: 1, book_id: 1, status: 'finished', finished_on: '2026-10-05', rating: 9, place: 'Kindle' },
+      { id: 2, book_id: 1, status: 'finished', finished_on: '2026-11-10', rating: 10, place: 'Kindle' },
+    ],
+  });
+
+  assert.equal(csv.startsWith('\uFEFF'), true);
+  assert.match(csv, /"Prvok, Šampón, Tečka a Karel"/);
+  assert.match(csv, /Na dovolenou; Oblíbené/);
+  assert.match(csv, /Dočteno,Ne,2,2026-11-10,"9,5",Kindle/);
+  assert.match(csv, /"Skvělá ""oddechovka"",\ndoporučuji\."/);
+});

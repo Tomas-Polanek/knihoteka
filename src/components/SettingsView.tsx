@@ -7,13 +7,15 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Download,
   ExternalLink,
   Github,
   Plus,
   Sparkles,
   Trash2,
 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { supabase, getMyUserId } from "@/lib/supabase";
+import { buildCsvExport, buildJsonBackup } from "@/lib/exportLibrary.mjs";
 import {
   authErrorMessage,
   DEFAULT_PLACES,
@@ -64,6 +66,50 @@ export function SettingsView({
   const [sub, setSub] = useState<SubScreen>({ type: "root" });
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState<"json" | "csv" | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  async function handleExport(kind: "json" | "csv") {
+    if (exporting) return;
+    setExporting(kind);
+    setExportError(null);
+    try {
+      const uid = profile?.user_id ?? (await getMyUserId());
+      const [booksRes, readingsRes] = await Promise.all([
+        supabase.from("books").select("*").eq("user_id", uid).order("created_at", { ascending: false }),
+        supabase.from("readings").select("*").eq("user_id", uid).order("created_at", { ascending: false }),
+      ]);
+      if (booksRes.error) throw booksRes.error;
+      if (readingsRes.error) throw readingsRes.error;
+
+      const datePart = new Date().toISOString().slice(0, 10);
+      const content =
+        kind === "json"
+          ? buildJsonBackup({
+              books: booksRes.data ?? [],
+              readings: readingsRes.data ?? [],
+              username: profile?.username ?? null,
+            })
+          : buildCsvExport({
+              books: booksRes.data ?? [],
+              readings: readingsRes.data ?? [],
+            });
+      const mime = kind === "json" ? "application/json;charset=utf-8" : "text/csv;charset=utf-8";
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `knihoteka-zaloha-${datePart}.${kind}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      setExportError(e instanceof Error ? e.message : "Export se nepodařil.");
+    } finally {
+      setExporting(null);
+    }
+  }
 
   async function signOut() {
     setConfirmSignOut(false);
@@ -239,7 +285,7 @@ export function SettingsView({
       </div>
 
       <div className="ios-section">
-        <div className="ios-section-header">Import dat</div>
+        <div className="ios-section-header">Import a export dat</div>
         <div className="ios-card">
           <button
             type="button"
@@ -249,7 +295,30 @@ export function SettingsView({
             <span>Import z Kindle / Goodreads</span>
             <ChevronRight size={18} className="chevron-icon" />
           </button>
+          <button
+            type="button"
+            className="ios-row ios-button-row space-between"
+            disabled={exporting !== null}
+            onClick={() => void handleExport("json")}
+          >
+            <span className="row-with-icon">
+              <Download size={17} className="accent-text" />
+              <span>{exporting === "json" ? "Připravuji JSON…" : "Stáhnout zálohu (JSON)"}</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="ios-row ios-button-row space-between"
+            disabled={exporting !== null}
+            onClick={() => void handleExport("csv")}
+          >
+            <span className="row-with-icon">
+              <Download size={17} className="accent-text" />
+              <span>{exporting === "csv" ? "Připravuji CSV…" : "Stáhnout tabulku pro Excel (CSV)"}</span>
+            </span>
+          </button>
         </div>
+        {exportError && <div className="ios-section-footer error-text">{exportError}</div>}
       </div>
 
       {profile?.role === "admin" && (
