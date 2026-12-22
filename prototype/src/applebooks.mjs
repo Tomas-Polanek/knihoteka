@@ -1,6 +1,6 @@
 // Klient Apple Books / iTunes Search API (zdarma, bez klíče, ostré 600×900 obálky pro ČR).
 import { toIsbn13 } from './isbn.mjs';
-import { createRateLimiter, DEFAULT_UA } from './openlibrary.mjs';
+import { cacheSet, createRateLimiter, DEFAULT_UA } from './openlibrary.mjs';
 
 export const APPLE_BOOKS_BASE = 'https://itunes.apple.com';
 
@@ -122,7 +122,7 @@ export function createAppleBooksClient({
         502,
       );
     }
-    cache.set(path, { value, expires: now() + cacheTtlMs });
+    cacheSet(cache, path, { value, expires: now() + cacheTtlMs });
     return value;
   }
 

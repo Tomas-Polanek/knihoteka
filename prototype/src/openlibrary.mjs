@@ -22,6 +22,13 @@ export function createRateLimiter(perSecond, { now = () => Date.now(), sleep = (
   };
 }
 
+/** Uloží záznam do cache a nad limit zahodí nejstarší. */
+export function cacheSet(cache, key, entry, maxEntries = 200) {
+  cache.delete(key); // obnovený záznam patří na konec fronty
+  cache.set(key, entry);
+  if (cache.size > maxEntries) cache.delete(cache.keys().next().value);
+}
+
 export function createOpenLibraryClient({
   fetchImpl = globalThis.fetch,
   userAgent = DEFAULT_UA,
@@ -48,12 +55,12 @@ export function createOpenLibraryClient({
       signal: AbortSignal.timeout(timeoutMs), // OL občas odpovídá i desítky sekund
     });
     if (res.status === 404) {
-      cache.set(path, { value: null, expires: now() + cacheTtlMs });
+      cacheSet(cache, path, { value: null, expires: now() + cacheTtlMs });
       return null;
     }
     if (!res.ok) throw new OpenLibraryError(`Open Library vrátila HTTP ${res.status} pro ${path}`, res.status);
     const value = await res.json();
-    cache.set(path, { value, expires: now() + cacheTtlMs });
+    cacheSet(cache, path, { value, expires: now() + cacheTtlMs });
     return value;
   }
 

@@ -2,7 +2,7 @@
 // Doplňkový zdroj především pro obálky (imageLinks) a anotace; vyžaduje API klíč.
 // Klíč se NIKDY nesmí objevit v cache klíčích ani v textu chybových hlášek.
 import { toIsbn13 } from './isbn.mjs';
-import { createRateLimiter, DEFAULT_UA } from './openlibrary.mjs';
+import { cacheSet, createRateLimiter, DEFAULT_UA } from './openlibrary.mjs';
 
 export const GOOGLE_BOOKS_BASE = 'https://www.googleapis.com/books/v1';
 
@@ -62,7 +62,7 @@ export function createGoogleBooksClient({
         signal: AbortSignal.timeout(timeoutMs),
       });
       if (res.status === 404) {
-        cache.set(pathWithoutKey, { value: null, expires: now() + cacheTtlMs });
+        cacheSet(cache, pathWithoutKey, { value: null, expires: now() + cacheTtlMs });
         return null;
       }
       if (!res.ok) {
@@ -76,7 +76,7 @@ export function createGoogleBooksClient({
         502,
       );
     }
-    cache.set(pathWithoutKey, { value, expires: now() + cacheTtlMs });
+    cacheSet(cache, pathWithoutKey, { value, expires: now() + cacheTtlMs });
     return value;
   }
 

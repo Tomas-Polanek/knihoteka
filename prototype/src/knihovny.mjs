@@ -2,7 +2,7 @@
 // Primární zdroj pro česká bibliografická metadata (ISBN, žánry/témata, anotace, počet stran, ČNB).
 // API nevyžaduje klíč ani registraci, ale nevrací obálky (ověřeno ve Swaggeru i živých záznamech).
 import { toIsbn13 } from './isbn.mjs';
-import { createRateLimiter, DEFAULT_UA } from './openlibrary.mjs';
+import { cacheSet, createRateLimiter, DEFAULT_UA } from './openlibrary.mjs';
 
 export const KNIHOVNY_BASE = 'https://www.knihovny.cz';
 export const KNIHOVNY_FIELDS = [
@@ -61,14 +61,14 @@ export function createKnihovnyClient({
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (res.status === 404) {
-      cache.set(path, { value: null, expires: now() + cacheTtlMs });
+      cacheSet(cache, path, { value: null, expires: now() + cacheTtlMs });
       return null;
     }
     if (!res.ok) {
       throw new KnihovnyError(`Knihovny.cz vrátilo HTTP ${res.status} pro ${path}`, res.status);
     }
     const value = await res.json();
-    cache.set(path, { value, expires: now() + cacheTtlMs });
+    cacheSet(cache, path, { value, expires: now() + cacheTtlMs });
     return value;
   }
 

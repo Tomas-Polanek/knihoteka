@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ADMIN_BODY_LIMIT, readLimitedBody } from "@/lib/limitedBody";
 import { isSupabaseConfigured, SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase";
 
 export async function POST(req: NextRequest) {
@@ -14,7 +15,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Nejsi přihlášen." }, { status: 401 });
   }
 
-  const body = await req.text();
+  const body = await readLimitedBody(req, ADMIN_BODY_LIMIT);
+  if (body === null) {
+    return NextResponse.json({ error: "Požadavek je příliš velký." }, { status: 413 });
+  }
   try {
     const res = await fetch(`${SUPABASE_URL}/functions/v1/admin`, {
       method: "POST",

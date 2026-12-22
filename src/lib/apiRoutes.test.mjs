@@ -64,3 +64,62 @@ test('keepalive: bez správného CRON_SECRET na databázi nesáhne', async () =>
   assert.equal((await keepalive.GET(get('/api/keepalive'))).status, 401);
   assert.equal(calls.length, 0);
 });
+
+const postAdmin = (body, extra = {}) =>
+  admin.POST(
+    new NextRequest('http://localhost/api/admin', {
+      method: 'POST',
+      headers: { authorization: 'Bearer token' },
+      body,
+      ...extra,
+    })
+  );
+
+test('admin: tělo do 4 kB projde beze změny, větší skončí 413 a nikam se nepošle', async () => {
+  let sent;
+  const calls = mockFetch((_url, init) => {
+    sent = init.body;
+    return Response.json({ users: [] });
+  });
+  const small = JSON.stringify({ action: 'create', username: 'řehoř' });
+  assert.equal((await postAdmin(small)).status, 200);
+  assert.equal(sent, small);
+  assert.equal((await postAdmin('x'.repeat(4096))).status, 200);
+  assert.equal(calls.length, 2);
+
+  // 'ž' má 2 bajty: rozhoduje velikost v bajtech, ne počet znaků
+  const res = await postAdmin('ž'.repeat(2049));
+  assert.equal(res.status, 413);
+  assert.match((await res.json()).error, /velký/);
+  assert.equal(calls.length, 2);
+});
+
+test('admin: nekonečné tělo bez Content-Length se přestane číst', async () => {
+  mockFetch(() => Response.json({}));
+  let chunks = 0;
+  const body = new ReadableStream({
+    pull(controller) {
+      if (++chunks > 1000) controller.close();
+      else controller.enqueue(new Uint8Array(1024));
+    },
+  });
+  assert.equal((await postAdmin(body, { duplex: 'half' })).status, 413);
+  assert.ok(chunks < 20, `přečteno ${chunks} kB`);
+});
+
+test('books: dotaz nad 200 znaků je 400 s českou chybou a neosloví žádný zdroj', async () => {
+  const calls = mockFetch((url) =>
+    url.includes('/auth/v1/user')
+      ? Response.json({ id: '00000000-0000-4000-8000-000000000001' })
+      : Response.json({})
+  );
+  const search = (q) =>
+    books.GET(get(`/api/books?q=${encodeURIComponent(q)}`, { authorization: 'Bearer token' }));
+
+  const res = await search('a'.repeat(201));
+  assert.equal(res.status, 400);
+  assert.match((await res.json()).error, /nejvýš 200 znaků/);
+  assert.ok(calls.every((url) => url.includes('/auth/v1/user')));
+
+  assert.equal((await search('ř'.repeat(200))).status, 200);
+});

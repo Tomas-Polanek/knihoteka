@@ -22,7 +22,8 @@ export async function searchBooksApi(
     throw new Error("Nejsi přihlášen.");
   }
 
-  const params = new URLSearchParams({ q: query.trim(), limit: String(limit) });
+  // Import a výběr obálky skládají dotaz z názvu a autora; dlouhý podtitul nesmí narazit na limit serveru.
+  const params = new URLSearchParams({ q: query.trim().slice(0, 200), limit: String(limit) });
   const res = await fetch(`/api/books?${params.toString()}`, {
     headers: {
       Authorization: `Bearer ${session.access_token}`,

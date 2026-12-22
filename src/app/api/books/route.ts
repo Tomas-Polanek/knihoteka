@@ -61,6 +61,13 @@ export async function GET(req: NextRequest) {
     );
   }
 
+  if (q.length > 200) {
+    return NextResponse.json(
+      { error: "Hledaný text může mít nejvýš 200 znaků." },
+      { status: 400 }
+    );
+  }
+
   const rawLimit = Number(req.nextUrl.searchParams.get("limit") ?? "8");
   const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(15, Math.floor(rawLimit))) : 8;
 
