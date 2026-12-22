@@ -97,16 +97,12 @@ function getCandidateIsbns(rec) {
 
 function mergeSearchCandidates({ knihovny = [], apple = [], google = [], openLibrary = [] }) {
   const buckets = [];
-  const standalone = [];
 
   const add = (sourceKey, list) => {
     for (const item of list) {
       const isbns = getCandidateIsbns(item);
+      // Záznam bez ISBN (starší kniha) se podle ISBN nespojí, obálku z Apple Books ale dostat může.
       const primaryIsbn = isbns[0] || null;
-      if (!primaryIsbn) {
-        standalone.push({ sourceKey, item });
-        continue;
-      }
       let bucket = buckets.find(
         (b) => !b[sourceKey] && isbns.some((isbn) => b.isbnsSet.has(isbn)),
       );
@@ -162,11 +158,64 @@ function mergeSearchCandidates({ knihovny = [], apple = [], google = [], openLib
     merged.push(mergeBookMetadata({ apple: item }, null));
   }
 
-  for (const { sourceKey, item } of standalone) {
-    merged.push(mergeBookMetadata({ [sourceKey]: item }, null));
-  }
-
   return merged;
+}
+
+const DERIVED_WORK =
+  /\b(summary|summaries|analysis|workbook|review|study guide|companion|souhrn|shrnuti|resume|resumen|zusammenfassung)\b/;
+const isCzech = (book) => book.languages.some((l) => /^(cs|cze|ces|czech)$/i.test(l));
+
+/**
+ * Seřadí výsledky podle shody s dotazem a vynechá ty, které s ním nesouvisí.
+ * Český překlad se jmenuje jinak než originál, proto zůstává, když má stejného autora jako nejlepší shoda.
+ */
+export function rankCandidates(query, candidates) {
+  const q = normalizeMatchText(query);
+  const words = [...new Set(q.split(' ').filter(Boolean))];
+  if (words.length === 0) return candidates;
+
+  const scored = candidates.map((book) => {
+    const title = normalizeMatchText(book.title);
+    const mainTitle = normalizeMatchText(String(book.title).split(/[:/]/)[0]);
+    const have = `${title} ${normalizeMatchText(book.authors.join(' '))}`.split(' ');
+    const coverage =
+      words.filter((w) => have.some((h) => h === w || (w.length > 2 && h.startsWith(w)))).length / words.length;
+    let score = coverage;
+    if (coverage > 0) {
+      if (mainTitle && mainTitle.split(' ').every((w) => words.includes(w))) score += 0.5;
+      else if (title.startsWith(`${q} `)) score += 0.3;
+    }
+    if (title === q) score += 0.1;
+    if (DERIVED_WORK.test(title) && !DERIVED_WORK.test(q)) score -= 0.6;
+    if (isCzech(book)) score += 0.3;
+    if (book.coverUrl) score += 0.05;
+    score += 0.02 * book.usedSources.length;
+    return { book, coverage, score };
+  });
+  scored.sort((a, b) => b.score - a.score);
+
+  const best = scored.find((s) => s.coverage === Math.max(...scored.map((x) => x.coverage)));
+  if (!best?.coverage) return candidates;
+  const kept = scored.filter(
+    ({ book, coverage }) =>
+      coverage >= best.coverage / 2 ||
+      (isCzech(book) &&
+        book.authors.length > 0 &&
+        best.book.authors.length > 0 &&
+        authorsOverlap(book.authors, best.book.authors)),
+  );
+
+  // Stejná kniha bez ISBN (e-kniha z Apple Books) vedle už uvedeného vydání nic nepřidá.
+  const seen = [];
+  return kept
+    .map((s) => s.book)
+    .filter((book) => {
+      const title = normalizeMatchText(book.title);
+      const repeated =
+        !book.isbn13 && seen.some((s) => s.title === title && authorsOverlap(s.authors, book.authors));
+      seen.push({ title, authors: book.authors });
+      return !repeated;
+    });
 }
 
 /**
@@ -245,7 +294,7 @@ export async function lookupBookMetadata(
   return {
     mode: 'search',
     query: raw,
-    results: mergeSearchCandidates(sources),
+    results: rankCandidates(raw, mergeSearchCandidates(sources)),
     sources,
     errors,
   };

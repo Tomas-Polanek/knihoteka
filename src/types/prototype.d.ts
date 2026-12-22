@@ -27,6 +27,7 @@ export interface LookupIsbnResponse {
   mode: "isbn";
   isbn13: string;
   book: AggregatedBookCandidate | null;
+  sources: Record<string, unknown>;
   errors: Record<string, string>;
 }
 
@@ -34,6 +35,7 @@ export interface LookupSearchResponse {
   mode: "search";
   query: string;
   results: AggregatedBookCandidate[];
+  sources: Record<string, unknown>;
   errors: Record<string, string>;
 }
 

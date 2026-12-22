@@ -1,17 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { isSupabaseConfigured, SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase";
-import { createKnihovnyClient } from "../../../../prototype/src/knihovny.mjs";
 import { createAppleBooksClient } from "../../../../prototype/src/applebooks.mjs";
 import { createGoogleBooksClient } from "../../../../prototype/src/google.mjs";
 import { createOpenLibraryClient } from "../../../../prototype/src/openlibrary.mjs";
 import { lookupBookMetadata } from "../../../../prototype/src/aggregate.mjs";
 
-const knihovnyClient = createKnihovnyClient({
-  userAgent: "Knihoteka/1.1 (https://github.com/Tomas-Polanek/knihoteka)",
-  timeoutMs: 15000,
-});
-
+// Knihovny.cz tu chybí záměrně: serverům Vercelu odpovídají HTTP 418, ptá se jich prohlížeč (bookSearch.ts).
 const appleBooksClient = createAppleBooksClient({
   userAgent: "Knihoteka/1.1 (https://github.com/Tomas-Polanek/knihoteka)",
   country: "cz",
@@ -73,7 +68,6 @@ export async function GET(req: NextRequest) {
 
   try {
     const result = await lookupBookMetadata(q, {
-      knihovny: knihovnyClient,
       apple: appleBooksClient,
       google: getGoogleClient(),
       openLibrary: openLibraryClient,
@@ -85,6 +79,7 @@ export async function GET(req: NextRequest) {
         mode: "isbn",
         isbn13: result.isbn13,
         results: result.book ? [result.book] : [],
+        sources: result.sources,
         errors: result.errors,
       });
     }
@@ -93,6 +88,7 @@ export async function GET(req: NextRequest) {
       mode: "search",
       query: result.query,
       results: result.results,
+      sources: result.sources,
       errors: result.errors,
     });
   } catch (e) {

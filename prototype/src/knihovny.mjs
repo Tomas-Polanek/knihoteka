@@ -57,7 +57,8 @@ export function createKnihovnyClient({
     await limit();
     stats.network++;
     const res = await fetchImpl(KNIHOVNY_BASE + path, {
-      headers: { 'User-Agent': userAgent, Accept: 'application/json' },
+      // V prohlížeči (userAgent: null) by vlastní User-Agent vyžádal preflight, který API nepovoluje.
+      headers: { Accept: 'application/json', ...(userAgent && { 'User-Agent': userAgent }) },
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (res.status === 404) {
@@ -108,11 +109,14 @@ export function createKnihovnyClient({
       return (data && data.records) || [];
     };
 
-    let records = await runQuery(preferCzech);
+    const records = await runQuery(preferCzech);
     if (preferCzech && fallbackWithoutLang && records.length === 0) {
-      records = await runQuery(false);
+      return (await runQuery(false)).map(normalizeKnihovnyRecord);
     }
-    return records.map(normalizeKnihovnyRecord);
+    // Jazyk API většinou nevrací, po filtru na češtinu ho ale známe.
+    return records.map(normalizeKnihovnyRecord).map((book) =>
+      preferCzech && book.languages.length === 0 ? { ...book, languages: ['Czech'] } : book,
+    );
   }
 
   /** Načte detail konkrétního záznamu podle jeho ID v Knihovny.cz. */
