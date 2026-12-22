@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { readStoredUserId } from "./storedSession.mjs";
 
 export const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "";
 export const SUPABASE_KEY =
@@ -6,13 +7,19 @@ export const SUPABASE_KEY =
 
 export const isSupabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_KEY);
 
+const CLIENT_URL = SUPABASE_URL || "https://unconfigured.invalid";
+// Stejný klíč, jaký by supabase-js zvolil sám, takže stávající přihlášení platí dál.
+const AUTH_STORAGE_KEY = `sb-${new URL(CLIENT_URL).hostname.split(".")[0]}-auth-token`;
+const SESSION_TIMEOUT_MS = 8000;
+
 // Žádný natvrdo fallback na jiný projekt (poučení z Filmotéky).
 // Pokud env ještě není nastavený (např. při lokálním buildu), vytvoříme neaktivní klient.
 export const supabase = createClient(
-  SUPABASE_URL || "https://unconfigured.invalid",
+  CLIENT_URL,
   SUPABASE_KEY || "unconfigured-publishable-key",
   {
     auth: {
+      storageKey: AUTH_STORAGE_KEY,
       persistSession: true,
       autoRefreshToken: true,
     },
@@ -30,4 +37,32 @@ export async function getMyUserId(): Promise<string> {
     throw new Error("Nejsi přihlášen.");
   }
   return session.user.id;
+}
+
+/** Uživatel, jehož přihlášení je uložené v zařízení, i když ho teď nejde obnovit. */
+export function getStoredUserId(): string | null {
+  return typeof window === "undefined"
+    ? null
+    : readStoredUserId(window.localStorage, AUTH_STORAGE_KEY);
+}
+
+/**
+ * Ověří platné přihlášení před čtením dat. Bez něj by dotaz odešel jako anonymní
+ * a prázdná odpověď by přepsala uloženou knihovnu.
+ */
+export async function requireSession(): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), SESSION_TIMEOUT_MS);
+  });
+  const session = await Promise.race([
+    supabase.auth.getSession().then(({ data }) => data.session),
+    timeout,
+  ]);
+  clearTimeout(timer);
+  if (session) return;
+  // Text „offline“ rozpozná isNetworkLikeError a ukáže uložená data.
+  throw new Error(
+    getStoredUserId() ? "Jste offline, přihlášení teď nejde ověřit." : "Nejsi přihlášen."
+  );
 }

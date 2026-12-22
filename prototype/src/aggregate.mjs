@@ -52,7 +52,12 @@ export function mergeBookMetadata(
   if (o) usedSources.push('openlibrary');
 
   return {
-    isbn13: requestedIsbn13 || k?.isbn13 || g?.isbn13 || o?.isbn13 || a?.isbn13 || null,
+    isbn13:
+      requestedIsbn13 ||
+      firstIsbn(k?.isbn13) ||
+      firstIsbn(g?.isbn13) ||
+      firstIsbn(o?.isbn13) ||
+      firstIsbn(a?.isbn13),
     cnb: k?.cnb ?? null,
     title: k?.title || g?.title || a?.title || o?.title || '',
     authors: firstNonEmptyArray(k?.authors, g?.authors, a?.authors, o?.authors),
@@ -75,6 +80,11 @@ export function mergeBookMetadata(
       openlibrary: o?.url ?? null,
     },
   };
+}
+
+// Hledání v Open Library vrací `isbn13` jako pole (i prázdné), ostatní zdroje jako řetězec.
+function firstIsbn(value) {
+  return (Array.isArray(value) ? value[0] : value) || null;
 }
 
 function getCandidateIsbns(rec) {

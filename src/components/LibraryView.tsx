@@ -13,7 +13,8 @@ import {
   WifiOff,
   X,
 } from "lucide-react";
-import { getMyUserId, supabase } from "@/lib/supabase";
+import { loadLibraryRows } from "@/lib/libraryData";
+import { getMyUserId } from "@/lib/supabase";
 import { Book, czechPlural, formatLabel, Reading } from "@/lib/models";
 import {
   aggregateLibraryBooks,
@@ -206,25 +207,9 @@ export function LibraryView({
       }
 
       const uid = userId ?? (await getMyUserId());
-      const [booksRes, readingsRes] = await Promise.all([
-        supabase
-          .from("books")
-          .select("*")
-          .eq("user_id", uid)
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("readings")
-          .select(
-            "id, user_id, book_id, status, started_on, finished_on, date_precision, progress_pages, progress_pct, place, rating, note, created_at"
-          )
-          .eq("user_id", uid),
-      ]);
+      const { books: rawBooks, readings: rawReadings } = await loadLibraryRows(uid);
       if (!mountedRef.current || reqId !== reqIdRef.current) return;
-      if (booksRes.error) throw booksRes.error;
-      if (readingsRes.error) throw readingsRes.error;
 
-      const rawBooks = (booksRes.data as Book[]) ?? [];
-      const rawReadings = (readingsRes.data as Reading[]) ?? [];
       writeOfflineCache(storage, OFFLINE_LIBRARY_CACHE_KEY, uid, rawBooks);
       writeOfflineCache(storage, OFFLINE_READINGS_CACHE_KEY, uid, rawReadings);
 

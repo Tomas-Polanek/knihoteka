@@ -17,6 +17,7 @@ import {
   buildDateForPrecision,
   mapReadingDbError,
   normalizeReadingPayload,
+  shouldClearWantToRead,
   syncProgressFromPages,
   syncProgressFromPct,
 } from "@/lib/readingLogic.mjs";
@@ -24,6 +25,7 @@ import { BookCover } from "./BookCover";
 import { DatePicker } from "./DatePicker";
 import { Select } from "./Select";
 
+const NO_PLACE = "";
 const LAST_PLACE_KEY = "knihoteka_lastPlace";
 
 export interface ReadingModalProps {
@@ -99,7 +101,8 @@ export function ReadingModal({
         : "";
 
     if (!rawPlace) {
-      setPlace(placeOptions[0] ?? OTHER_PLACE);
+      // Uložené čtení bez místa musí zůstat bez místa.
+      setPlace(editing !== null ? NO_PLACE : placeOptions[0] ?? OTHER_PLACE);
       setCustomPlace("");
     } else if (placeOptions.includes(rawPlace)) {
       setPlace(rawPlace);
@@ -224,7 +227,7 @@ export function ReadingModal({
         }
       }
 
-      if ((status === "reading" || status === "finished") && book.want_to_read) {
+      if (book.want_to_read && shouldClearWantToRead(status, editing?.status ?? null)) {
         const { error: bookErr } = await supabase
           .from("books")
           .update({ want_to_read: false })
@@ -469,7 +472,10 @@ export function ReadingModal({
                 <span>Místo / zdroj</span>
                 <Select
                   value={place}
-                  options={placeOptions.map((opt) => ({ value: opt, label: opt }))}
+                  options={[
+                    { value: NO_PLACE, label: "Bez místa" },
+                    ...placeOptions.map((opt) => ({ value: opt, label: opt })),
+                  ]}
                   onChange={setPlace}
                 />
               </div>

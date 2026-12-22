@@ -571,3 +571,14 @@ export function mapReadingDbError(error) {
   }
   return "Nepodařilo se uložit čtení.";
 }
+
+/**
+ * Kniha odchází z „Chci číst“ jen při novém čtení nebo změně stavu.
+ * Oprava poznámky u starého čtení ji tam nechá.
+ * @param {string} status
+ * @param {string | null} previousStatus stav upravovaného čtení, u nového `null`
+ * @returns {boolean}
+ */
+export function shouldClearWantToRead(status, previousStatus) {
+  return (status === "reading" || status === "finished") && status !== previousStatus;
+}

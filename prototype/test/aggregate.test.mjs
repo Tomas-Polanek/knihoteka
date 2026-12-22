@@ -259,3 +259,15 @@ test('mergeBookMetadata použije openLibrary.subjects jako fallback a mergeSearc
   assert.ok(second);
   assert.deepEqual(second.usedSources, ['knihovny']);
 });
+
+test('mergeBookMetadata vrátí isbn13 vždy jako řetězec nebo null, i když ho Open Library dá jako pole', () => {
+  const merge = (isbn13) => mergeBookMetadata({ openLibrary: { title: 'Krakatit', isbn13 } }).isbn13;
+  assert.equal(merge([]), null);
+  assert.equal(merge(undefined), null);
+  assert.equal(merge(['9788024606835', '9788074919404']), '9788024606835');
+  assert.equal(merge('9788024606835'), '9788024606835');
+  assert.equal(
+    mergeBookMetadata({ openLibrary: { title: 'Krakatit', isbn13: [] }, apple: { isbn13: '9788024606835' } }).isbn13,
+    '9788024606835',
+  );
+});

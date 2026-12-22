@@ -8,6 +8,7 @@ import {
   isValidIsoDate,
   mapReadingDbError,
   normalizeReadingPayload,
+  shouldClearWantToRead,
   sortReadingsForDetail,
   syncProgressFromPages,
   syncProgressFromPct,
@@ -389,4 +390,14 @@ test("mapReadingDbError převádí reálné PostgreSQL kódy a názvy constraint
     mapReadingDbError({ code: "23514", message: "violates check status <> 'finished'" }),
     /datum dočtení/i
   );
+});
+
+test("shouldClearWantToRead: úprava starého čtení nechá knihu v Chci číst", () => {
+  assert.equal(shouldClearWantToRead("finished", "finished"), false);
+  assert.equal(shouldClearWantToRead("reading", "reading"), false);
+  assert.equal(shouldClearWantToRead("reading", null), true);
+  assert.equal(shouldClearWantToRead("finished", null), true);
+  assert.equal(shouldClearWantToRead("finished", "reading"), true);
+  assert.equal(shouldClearWantToRead("abandoned", null), false);
+  assert.equal(shouldClearWantToRead("abandoned", "reading"), false);
 });

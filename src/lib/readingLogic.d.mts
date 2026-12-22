@@ -70,6 +70,10 @@ export function normalizeReadingPayload(
   input: ReadingInput,
   options?: NormalizeReadingOptions
 ): NormalizeReadingResult;
+export function shouldClearWantToRead(
+  status: ReadingStatus,
+  previousStatus: ReadingStatus | null
+): boolean;
 export function sortReadingsForDetail<T extends Reading>(readings: T[]): T[];
 export function computeBookReadingStats(readings: Reading[]): BookReadingStats;
 export function mapReadingDbError(error: unknown): string;

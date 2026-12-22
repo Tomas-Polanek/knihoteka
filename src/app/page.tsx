@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Bookmark, BookOpen, Calendar, Settings, Sparkles, UserCheck } from "lucide-react";
-import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { getStoredUserId, isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { DEFAULT_PLACES, Profile, roleLabel } from "@/lib/account";
 import { ACCENTS, AccentOption, formatDayCzech, ThemeOption } from "@/lib/models";
 import { APP_VERSION, IS_BETA, RELEASES } from "@/lib/changelog";
@@ -90,22 +90,26 @@ export default function HomePage() {
   useEffect(() => {
     if (!isSupabaseConfigured) return;
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSignedIn(session != null);
-      setUserId(session?.user?.id ?? null);
-    });
+    // Uložené přihlášení ukáže knihovnu hned, bez čekání na obnovení tokenu.
+    const storedUserId = getStoredUserId();
+    if (storedUserId) {
+      setSignedIn(true);
+      setUserId(storedUserId);
+    }
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_OUT" || !session) {
+      // Bez signálu přijde `session = null`, i když uživatel zůstává přihlášený.
+      const uid = session?.user?.id ?? (event === "SIGNED_OUT" ? null : getStoredUserId());
+      if (!uid) {
         clearClientCaches();
         setProfile(null);
         setProfileError(null);
         setTab("library");
       }
-      setSignedIn(session != null);
-      setUserId(session?.user?.id ?? null);
+      setSignedIn(uid != null);
+      setUserId(uid);
     });
 
     return () => {
@@ -135,6 +139,9 @@ export default function HomePage() {
 
   useEffect(() => {
     void loadProfile();
+    const onOnline = () => void loadProfile();
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
   }, [loadProfile]);
 
   useEffect(() => {
