@@ -35,6 +35,7 @@ import { APP_VERSION, BUILD_NUMBER, IS_BETA, RELEASES } from "@/lib/changelog";
 import { Select } from "./Select";
 import { ImportScreen } from "./ImportScreen";
 import { RestoreScreen } from "./RestoreScreen";
+import { FeedbackListScreen } from "./FeedbackView";
 
 type SubScreen =
   | { type: "root" }
@@ -45,6 +46,7 @@ type SubScreen =
   | { type: "users" }
   | { type: "userDetail"; user: AdminUser; isLastAdmin: boolean }
   | { type: "userPassword"; user: AdminUser }
+  | { type: "feedback" }
   | { type: "changelog" };
 
 export function SettingsView({
@@ -56,6 +58,7 @@ export function SettingsView({
   onChangeTheme,
   accent,
   onChangeAccent,
+  onOpenFeedback,
 }: {
   profile: Profile | null;
   profileError: string | null;
@@ -65,6 +68,7 @@ export function SettingsView({
   onChangeTheme: (t: ThemeOption) => void;
   accent: AccentOption;
   onChangeAccent: (a: AccentOption) => void;
+  onOpenFeedback: () => void;
 }) {
   const [sub, setSub] = useState<SubScreen>({ type: "root" });
   const [confirmSignOut, setConfirmSignOut] = useState(false);
@@ -186,6 +190,15 @@ export function SettingsView({
         onSave={async (password) => {
           await AdminAPI.setPassword(sub.user.user_id, password);
         }}
+      />
+    );
+  }
+
+  if (sub.type === "feedback") {
+    return (
+      <FeedbackListScreen
+        isAdmin={profile?.role === "admin"}
+        onBack={() => setSub({ type: "root" })}
       />
     );
   }
@@ -349,6 +362,28 @@ export function SettingsView({
           </div>
         </div>
       )}
+
+      <div className="ios-section">
+        <div className="ios-section-header">Zpětná vazba</div>
+        <div className="ios-card">
+          <button
+            type="button"
+            className="ios-row ios-button-row space-between"
+            onClick={onOpenFeedback}
+          >
+            <span>Napsat, co zlepšit</span>
+            <ChevronRight size={18} className="chevron-icon" />
+          </button>
+          <button
+            type="button"
+            className="ios-row ios-button-row space-between"
+            onClick={() => setSub({ type: "feedback" })}
+          >
+            <span>{profile?.role === "admin" ? "Vzkazy uživatelů" : "Moje vzkazy"}</span>
+            <ChevronRight size={18} className="chevron-icon" />
+          </button>
+        </div>
+      </div>
 
       <div className="ios-section">
         <div className="ios-section-header">O aplikaci</div>

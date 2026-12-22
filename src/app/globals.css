@@ -3517,3 +3517,39 @@ body:has(.modal-backdrop) .desktop-sidebar {
     display: none;
   }
 }
+
+/* Zpětná vazba */
+.sidebar-feedback {
+  margin-bottom: 10px;
+}
+
+.feedback-stars {
+  display: inline-flex;
+}
+
+.feedback-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 44px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: var(--text-secondary);
+}
+
+.feedback-star.on {
+  color: #ffb800;
+}
+
+.feedback-star.on svg {
+  fill: currentColor;
+}
+
+.feedback-text {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}

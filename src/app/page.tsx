@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Bookmark, BookOpen, Calendar, Settings, Sparkles, UserCheck } from "lucide-react";
+import { Bookmark, BookOpen, Calendar, MessageSquare, Settings, Sparkles, UserCheck } from "lucide-react";
 import { getStoredUserId, isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { DEFAULT_PLACES, Profile, roleLabel } from "@/lib/account";
 import { accentTextOnLight } from "@/lib/accentText.mjs";
@@ -13,6 +13,8 @@ import { SettingsView } from "@/components/SettingsView";
 import { LibraryView } from "@/components/LibraryView";
 import { TimelineView } from "@/components/TimelineView";
 import { Modal } from "@/components/Modal";
+import { FeedbackModal } from "@/components/FeedbackView";
+import type { FeedbackPage } from "@/lib/feedback";
 import type { TabId } from "@/lib/navHistory.mjs";
 
 const SESSION_CACHE_KEYS = [
@@ -61,6 +63,7 @@ export default function HomePage() {
   const [theme, setTheme] = useState<ThemeOption>("system");
   const [accent, setAccent] = useState<AccentOption>("blue");
   const [showWhatsNew, setShowWhatsNew] = useState(false);
+  const [feedbackPage, setFeedbackPage] = useState<FeedbackPage | null>(null);
 
   useEffect(() => {
     const storedTheme = localStorage.getItem("theme") as ThemeOption | null;
@@ -231,6 +234,15 @@ export default function HomePage() {
           ))}
         </nav>
 
+        <button
+          type="button"
+          className="sidebar-nav-item sidebar-feedback"
+          onClick={() => setFeedbackPage(tab)}
+        >
+          <MessageSquare size={20} />
+          <span>Zpětná vazba</span>
+        </button>
+
         {profile && (
           <button
             type="button"
@@ -286,6 +298,7 @@ export default function HomePage() {
               onChangeTheme={setTheme}
               accent={accent}
               onChangeAccent={setAccent}
+              onOpenFeedback={() => setFeedbackPage("general")}
             />
           )}
         </main>
@@ -305,6 +318,10 @@ export default function HomePage() {
           </button>
         ))}
       </nav>
+
+      {feedbackPage && (
+        <FeedbackModal initialPage={feedbackPage} onClose={() => setFeedbackPage(null)} />
+      )}
 
       {showWhatsNew && currentRelease && (
         <Modal

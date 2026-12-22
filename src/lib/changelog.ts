@@ -4,11 +4,21 @@ export interface Release {
   items: string[];
 }
 
-export const APP_VERSION = "1.4.0";
-export const BUILD_NUMBER = "15";
+export const APP_VERSION = "1.5.0";
+export const BUILD_NUMBER = "16";
 export const IS_BETA = APP_VERSION.startsWith("0.");
 
 export const RELEASES: Release[] = [
+  {
+    version: "1.5.0",
+    date: "2026-12-23",
+    items: [
+      "Hledání knih zase používá i katalog českých knihoven Knihovny.cz. Nejlepší shody jsou nahoře a nesouvisející knihy se neukazují.",
+      "Zpětná vazba: v Nastavení napíšeš, co zlepšit nebo opravit.",
+      "Obnova ze zálohy v Nastavení doplní chybějící knihy a čtení, nic nepřepíše.",
+      "Kniha se čtením se ukládá najednou, výpadek už nenechá jen půlku.",
+    ],
+  },
   {
     version: "1.4.0",
     date: "2026-11-29",

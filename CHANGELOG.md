@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0 (2026-12-23)
+- **Hledání knih (`catalogSearch.mjs`, `aggregate.mjs`, `/api/books`)**: Knihovny.cz odmítaly servery Vercelu (HTTP 418), proto se jich ptá přímo prohlížeč a výsledky se slučují v něm. Výsledky jsou seřazené podle shody s dotazem, nesouvisející a zdvojené se vynechají, český překlad od stejného autora zůstane.
+- **Zpětná vazba (`0007_book_feedback.sql`, `FeedbackView`)**: formulář v Nastavení a v postranním panelu, správce vidí všechny vzkazy, uživatel své.
+- **Obnova ze zálohy (`RestoreScreen`, `restoreBackup.mjs`)**: doplní chybějící knihy a čtení z JSON zálohy, nic nepřepisuje.
+- **Uložení knihy i čtení najednou (`0006_save_books.sql`)**: buď se uloží obojí, nebo nic.
+
 ## 1.4.0 (2026-11-29)
 - **Veřejná landing page před přihlášením (`LandingPage`, `AuthView`, `public/demo/*.webp`)**: nepřihlášení návštěvníci vidí přehlednou Liquid Glass prezentaci Knihotéky s interaktivním přepínačem ukázek (Desktop / iPhone), 6 kartami klíčových funkcí a jasným upozorněním na soukromý provoz bez veřejné registrace (s odkazem na MIT open-source repozitář).
 - **Přihlašovací modal**: kliknutím na „Přihlásit se“ (nebo přes URL `?login=1`) se otevře přihlašovací okno nad landing page.

@@ -59,7 +59,7 @@ Knižní obdoba [Filmotéky](https://github.com/Tomas-Polanek/filmoteka): zaznam
 |---|---|
 | Aplikace | Next.js 15 (App Router), React 19, TypeScript, PWA + Service Worker |
 | Data a přihlášení | Supabase (PostgreSQL s RLS, Auth, Storage bucket `covers`, Edge Function `admin`) |
-| Knižní zdroje | Knihovny.cz REST API, Apple Books API, Google Books API (volitelný klíč), Open Library přes `/api/books` |
+| Knižní zdroje | Knihovny.cz REST API, Apple Books API, Google Books API (volitelný klíč), Open Library přes `/api/books`; Knihovny.cz se ptá přímo prohlížeč, servery Vercelu odmítají |
 | Skener ISBN | `@zxing/browser` + `@zxing/library` |
 | Hosting | Vercel (automatický deploy z `main` + keep-alive cron), případně Raspberry Pi + Tailscale Funnel |
 
@@ -81,6 +81,7 @@ Struktura:
    - `0004_book_tags.sql` (štítky knih)
    - `0005_health.sql` (funkce `health()` pro keep-alive cron obou aplikací)
    - `0006_save_books.sql` (funkce `save_books()`: kniha i čtení v jedné transakci; bez ní nejde přidat knihu ani čtení)
+   - `0007_book_feedback.sql` (zpětná vazba uživatelů, oddělená od Filmotéky)
 2. Pokud sdílíš projekt s Filmotékou, účty i Edge Function `admin` už fungují automaticky.
 
 ---
