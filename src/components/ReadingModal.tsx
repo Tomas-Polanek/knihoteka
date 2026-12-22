@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { DEFAULT_PLACES, OTHER_PLACE } from "@/lib/account";
@@ -15,14 +15,17 @@ import {
 } from "@/lib/models";
 import {
   buildDateForPrecision,
+  computeProgressPct,
   mapReadingDbError,
   normalizeReadingPayload,
+  resolveHasStartedOn,
   shouldClearWantToRead,
   syncProgressFromPages,
   syncProgressFromPct,
 } from "@/lib/readingLogic.mjs";
 import { BookCover } from "./BookCover";
 import { DatePicker } from "./DatePicker";
+import { Modal, useFormChanged } from "./Modal";
 import { Select } from "./Select";
 
 const NO_PLACE = "";
@@ -62,13 +65,13 @@ export function ReadingModal({
   const [progressPagesText, setProgressPagesText] = useState<string>(
     editing?.progress_pages != null ? String(editing.progress_pages) : ""
   );
-  const [progressPctText, setProgressPctText] = useState<string>(
-    editing?.progress_pct != null ? String(editing.progress_pct) : ""
-  );
+  const [progressPctText, setProgressPctText] = useState<string>(() => {
+    const pct = editing ? computeProgressPct(editing, book.pages) : null;
+    return pct != null ? String(pct) : "";
+  });
 
-  const [hasStartedOn, setHasStartedOn] = useState<boolean>(
-    editing ? editing.started_on != null : true
-  );
+  const [startChoice, setStartChoice] = useState<boolean | null>(null);
+  const hasStartedOn = resolveHasStartedOn({ choice: startChoice, editing, status });
   const [startedOn, setStartedOn] = useState<string>(editing?.started_on ?? today);
 
   const initialFinished = editing?.finished_on ?? today;
@@ -89,29 +92,16 @@ export function ReadingModal({
     return [...filtered, OTHER_PLACE];
   }, [places]);
 
-  const [place, setPlace] = useState<string>("");
-  const [customPlace, setCustomPlace] = useState<string>("");
-
-  useEffect(() => {
-    const rawPlace =
-      editing !== null
-        ? editing.place ?? ""
-        : typeof window !== "undefined"
-        ? localStorage.getItem(LAST_PLACE_KEY) ?? ""
-        : "";
-
-    if (!rawPlace) {
-      // Uložené čtení bez místa musí zůstat bez místa.
-      setPlace(editing !== null ? NO_PLACE : placeOptions[0] ?? OTHER_PLACE);
-      setCustomPlace("");
-    } else if (placeOptions.includes(rawPlace)) {
-      setPlace(rawPlace);
-      setCustomPlace("");
-    } else {
-      setPlace(OTHER_PLACE);
-      setCustomPlace(rawPlace);
-    }
-  }, [editing, placeOptions]);
+  const [initialPlace] = useState(() => {
+    const raw = editing ? editing.place ?? "" : localStorage.getItem(LAST_PLACE_KEY) ?? "";
+    // Uložené čtení bez místa musí zůstat bez místa.
+    if (!raw) return { place: editing ? NO_PLACE : placeOptions[0], custom: "" };
+    return placeOptions.includes(raw)
+      ? { place: raw, custom: "" }
+      : { place: OTHER_PLACE, custom: raw };
+  });
+  const [place, setPlace] = useState<string>(initialPlace.place);
+  const [customPlace, setCustomPlace] = useState<string>(initialPlace.custom);
 
   const [rate, setRate] = useState<boolean>(editing?.rating != null);
   const [rating, setRating] = useState<number>(editing?.rating ?? 7);
@@ -159,6 +149,29 @@ export function ReadingModal({
     }
     return opts;
   }, [minMonth, maxMonth]);
+
+  const changed = useFormChanged([
+    status,
+    progressPagesText,
+    progressPctText,
+    startChoice,
+    startedOn,
+    precision,
+    storedFinishedStr,
+    place,
+    customPlace,
+    rate,
+    rating,
+    note,
+  ]);
+
+  function toggleStartedOn(on: boolean) {
+    setStartChoice(on);
+    // Dnešní začátek by u dřívějšího dočtení nešel uložit.
+    if (on && status === "finished" && startedOn > storedFinishedStr) {
+      setStartedOn(storedFinishedStr);
+    }
+  }
 
   function handlePagesChange(val: string) {
     setProgressPagesText(val);
@@ -245,318 +258,310 @@ export function ReadingModal({
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-navbar">
-          <button type="button" className="nav-btn" onClick={onClose}>
-            Zrušit
-          </button>
-          <div className="nav-title">{editing ? "Upravit čtení" : "Nové čtení"}</div>
-          <button
-            type="button"
-            className="nav-btn bold"
-            disabled={saving}
-            onClick={() => void save()}
-          >
-            {saving ? "Ukládám…" : editing ? "Uložit změny" : "Uložit"}
-          </button>
+    <Modal
+      title={editing ? "Upravit čtení" : "Nové čtení"}
+      busy={saving}
+      changed={changed}
+      error={saveError}
+      onClose={onClose}
+      action={
+        <button
+          type="button"
+          className="nav-btn bold"
+          disabled={saving}
+          onClick={() => void save()}
+        >
+          {saving ? "Ukládám…" : editing ? "Uložit změny" : "Uložit"}
+        </button>
+      }
+    >
+      <div className="ios-section">
+        <div className="ios-card">
+          <div className="ios-row media-row">
+            <BookCover
+              coverUrl={book.cover_url}
+              title={book.title}
+              author={book.authors?.[0]}
+              size="thumb"
+            />
+            <div className="media-info">
+              <div className="media-title">{book.title}</div>
+              <div className="media-sub">
+                {[
+                  book.authors?.join(", "),
+                  book.pages ? `${book.pages} stran` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "Kniha"}
+              </div>
+            </div>
+          </div>
         </div>
+      </div>
 
-        <div className="modal-body">
-          <div className="ios-section">
-            <div className="ios-card">
-              <div className="ios-row media-row">
-                <BookCover
-                  coverUrl={book.cover_url}
-                  title={book.title}
-                  author={book.authors?.[0]}
-                  size="thumb"
-                />
-                <div className="media-info">
-                  <div className="media-title">{book.title}</div>
-                  <div className="media-sub">
-                    {[
-                      book.authors?.join(", "),
-                      book.pages ? `${book.pages} stran` : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ") || "Kniha"}
-                  </div>
-                </div>
-              </div>
+      <div className="ios-section">
+        <div className="ios-section-header">Stav čtení</div>
+        <div className="ios-card">
+          <div className="ios-row">
+            <div className="segmented-control">
+              {(
+                [
+                  { id: "reading", label: "Rozečteno" },
+                  { id: "finished", label: "Dočteno" },
+                  { id: "abandoned", label: "Odloženo" },
+                ] as { id: ReadingStatus; label: string }[]
+              ).map((opt) => {
+                const disabled = opt.id === "reading" && hasOtherActiveReading;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    disabled={disabled}
+                    aria-pressed={status === opt.id}
+                    className={`segment-btn ${status === opt.id ? "active" : ""}`}
+                    onClick={() => setStatus(opt.id)}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
-
-          <div className="ios-section">
-            <div className="ios-section-header">Stav čtení</div>
-            <div className="ios-card">
-              <div className="ios-row">
-                <div className="segmented-control">
-                  {(
-                    [
-                      { id: "reading", label: "Rozečteno" },
-                      { id: "finished", label: "Dočteno" },
-                      { id: "abandoned", label: "Odloženo" },
-                    ] as { id: ReadingStatus; label: string }[]
-                  ).map((opt) => {
-                    const disabled = opt.id === "reading" && hasOtherActiveReading;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        disabled={disabled}
-                        className={`segment-btn ${status === opt.id ? "active" : ""}`}
-                        onClick={() => setStatus(opt.id)}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              {hasOtherActiveReading && (
-                <div className="ios-row">
-                  <span className="secondary-text" style={{ fontSize: 13 }}>
-                    Tato kniha už má jedno aktivní čtení — nové můžeš uložit jako Dočteno nebo Odloženo.
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {(status === "reading" || status === "abandoned") && (
-            <div className="ios-section">
-              <div className="ios-section-header">Průběh čtení</div>
-              <div className="ios-card">
-                <div className="ios-row" style={{ gap: 12 }}>
-                  <div style={{ flex: 1 }}>
-                    <label
-                      className="secondary-text"
-                      style={{ display: "block", fontSize: 12, marginBottom: 4 }}
-                    >
-                      Strana{book.pages ? ` (z ${book.pages})` : ""}
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      max={book.pages ?? undefined}
-                      className="ios-input"
-                      placeholder={book.pages ? `0–${book.pages}` : "Strana"}
-                      value={progressPagesText}
-                      onChange={(e) => handlePagesChange(e.target.value)}
-                    />
-                  </div>
-                  <div style={{ flex: 1 }}>
-                    <label
-                      className="secondary-text"
-                      style={{ display: "block", fontSize: 12, marginBottom: 4 }}
-                    >
-                      Procenta (%)
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      className="ios-input"
-                      placeholder="0–100"
-                      value={progressPctText}
-                      onChange={(e) => handlePctChange(e.target.value)}
-                    />
-                  </div>
-                </div>
-              </div>
+          {hasOtherActiveReading && (
+            <div className="ios-row">
+              <span className="secondary-text" style={{ fontSize: 13 }}>
+                Tato kniha už má jedno aktivní čtení — nové můžeš uložit jako Dočteno nebo Odloženo.
+              </span>
             </div>
           )}
+        </div>
+      </div>
 
-          <div className="ios-section">
-            <div className="ios-section-header">Kdy</div>
-            <div className="ios-card">
-              <div className="ios-row space-between">
-                <span>Datum začátku</span>
+      {(status === "reading" || status === "abandoned") && (
+        <div className="ios-section">
+          <div className="ios-section-header">Průběh čtení</div>
+          <div className="ios-card">
+            <div className="ios-row" style={{ gap: 12 }}>
+              <div style={{ flex: 1 }}>
+                <label htmlFor="reading-pages" className="field-label">
+                  Strana{book.pages ? ` (z ${book.pages})` : ""}
+                </label>
                 <input
-                  type="checkbox"
-                  className="ios-switch"
-                  checked={hasStartedOn}
-                  onChange={(e) => setHasStartedOn(e.target.checked)}
+                  id="reading-pages"
+                  type="number"
+                  min={0}
+                  max={book.pages ?? undefined}
+                  className="ios-input"
+                  placeholder={book.pages ? `0–${book.pages}` : "Strana"}
+                  value={progressPagesText}
+                  onChange={(e) => handlePagesChange(e.target.value)}
                 />
               </div>
-              {hasStartedOn && (
-                <DatePicker
-                  label="Začátek čtení"
-                  value={startedOn}
-                  max={today}
-                  onChange={(nextStart) => {
-                    setStartedOn(nextStart);
-                    if (finishedDateStr < nextStart) {
-                      setFinishedDateStr(nextStart);
-                    }
-                  }}
+              <div style={{ flex: 1 }}>
+                <label htmlFor="reading-pct" className="field-label">
+                  Procenta (%)
+                </label>
+                <input
+                  id="reading-pct"
+                  type="number"
+                  min={0}
+                  max={100}
+                  className="ios-input"
+                  placeholder="0–100"
+                  value={progressPctText}
+                  onChange={(e) => handlePctChange(e.target.value)}
                 />
-              )}
+              </div>
             </div>
           </div>
+        </div>
+      )}
 
-          {status === "finished" && (
-            <div className="ios-section">
-              <div className="ios-section-header">Datum dočtení</div>
-              <div className="ios-card">
-                <div className="ios-row">
-                  <div className="segmented-control">
-                    {(
-                      [
-                        { id: "day", label: "Den" },
-                        { id: "month", label: "Měsíc" },
-                        { id: "year", label: "Rok" },
-                      ] as { id: DatePrecision; label: string }[]
-                    ).map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        className={`segment-btn ${precision === p.id ? "active" : ""}`}
-                        onClick={() => setPrecision(p.id)}
-                      >
-                        {p.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+      <div className="ios-section">
+        <div className="ios-section-header">Kdy</div>
+        <div className="ios-card">
+          <label className="ios-row space-between">
+            <span>Datum začátku</span>
+            <input
+              type="checkbox"
+              className="ios-switch"
+              checked={hasStartedOn}
+              onChange={(e) => toggleStartedOn(e.target.checked)}
+            />
+          </label>
+          {hasStartedOn && (
+            <DatePicker
+              label="Začátek čtení"
+              value={startedOn}
+              max={today}
+              onChange={(nextStart) => {
+                setStartedOn(nextStart);
+                if (finishedDateStr < nextStart) {
+                  setFinishedDateStr(nextStart);
+                }
+              }}
+            />
+          )}
+        </div>
+      </div>
 
-                {precision === "day" && (
-                  <DatePicker
-                    label="Dočteno"
-                    value={finishedDateStr}
-                    min={hasStartedOn ? startedOn : undefined}
-                    max={today}
-                    onChange={setFinishedDateStr}
-                  />
-                )}
-
-                {(precision === "month" || precision === "year") && (
-                  <div className="ios-row space-between">
-                    <span>Rok</span>
-                    <Select
-                      value={effectiveYear}
-                      options={years.map((y) => ({ value: y, label: String(y) }))}
-                      onChange={setSelectedYear}
-                    />
-                  </div>
-                )}
-
-                {precision === "month" && (
-                  <div className="ios-row space-between">
-                    <span>Měsíc</span>
-                    <Select
-                      value={effectiveMonth}
-                      options={monthOptions}
-                      onChange={setSelectedMonth}
-                    />
-                  </div>
-                )}
-
-                {precision !== "day" && (
-                  <div className="ios-row space-between">
-                    <span>Uloží se jako</span>
-                    <span className="secondary-text">
-                      {formatReadingDateCzech(storedFinishedStr, precision)}
-                    </span>
-                  </div>
-                )}
+      {status === "finished" && (
+        <div className="ios-section">
+          <div className="ios-section-header">Datum dočtení</div>
+          <div className="ios-card">
+            <div className="ios-row">
+              <div className="segmented-control">
+                {(
+                  [
+                    { id: "day", label: "Den" },
+                    { id: "month", label: "Měsíc" },
+                    { id: "year", label: "Rok" },
+                  ] as { id: DatePrecision; label: string }[]
+                ).map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={precision === p.id}
+                    className={`segment-btn ${precision === p.id ? "active" : ""}`}
+                    onClick={() => setPrecision(p.id)}
+                  >
+                    {p.label}
+                  </button>
+                ))}
               </div>
             </div>
-          )}
 
-          <div className="ios-section">
-            <div className="ios-section-header">Kde</div>
-            <div className="ios-card">
+            {precision === "day" && (
+              <DatePicker
+                label="Dočteno"
+                value={finishedDateStr}
+                min={hasStartedOn ? startedOn : undefined}
+                max={today}
+                onChange={setFinishedDateStr}
+              />
+            )}
+
+            {(precision === "month" || precision === "year") && (
               <div className="ios-row space-between">
-                <span>Místo / zdroj</span>
+                <span>Rok</span>
                 <Select
-                  value={place}
-                  options={[
-                    { value: NO_PLACE, label: "Bez místa" },
-                    ...placeOptions.map((opt) => ({ value: opt, label: opt })),
-                  ]}
-                  onChange={setPlace}
+                  ariaLabel="Rok dočtení"
+                  value={effectiveYear}
+                  options={years.map((y) => ({ value: y, label: String(y) }))}
+                  onChange={setSelectedYear}
                 />
               </div>
-              {place === OTHER_PLACE && (
-                <div className="ios-row">
-                  <input
-                    type="text"
-                    className="ios-input"
-                    placeholder="Kde jinde"
-                    value={customPlace}
-                    onChange={(e) => setCustomPlace(e.target.value)}
-                  />
-                </div>
-              )}
-            </div>
-          </div>
+            )}
 
-          <div className="ios-section">
-            <div className="ios-section-header">Hodnocení</div>
-            <div className="ios-card">
+            {precision === "month" && (
               <div className="ios-row space-between">
-                <span>Hodnotit</span>
-                <input
-                  type="checkbox"
-                  className="ios-switch"
-                  checked={rate}
-                  onChange={(e) => setRate(e.target.checked)}
+                <span>Měsíc</span>
+                <Select
+                  ariaLabel="Měsíc dočtení"
+                  value={effectiveMonth}
+                  options={monthOptions}
+                  onChange={setSelectedMonth}
                 />
               </div>
-              {rate && (
-                <div className="ios-row space-between">
-                  <span>★ {rating}/10</span>
-                  <div className="stepper">
-                    <button
-                      type="button"
-                      className="stepper-btn"
-                      disabled={rating <= 1}
-                      onClick={() => setRating((r) => Math.max(1, r - 1))}
-                      aria-label="Snížit hodnocení"
-                    >
-                      <Minus size={16} />
-                    </button>
-                    <button
-                      type="button"
-                      className="stepper-btn"
-                      disabled={rating >= 10}
-                      onClick={() => setRating((r) => Math.min(10, r + 1))}
-                      aria-label="Zvýšit hodnocení"
-                    >
-                      <Plus size={16} />
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
+            )}
 
-          <div className="ios-section">
-            <div className="ios-section-header">Poznámka</div>
-            <div className="ios-card">
-              <div className="ios-row">
-                <textarea
-                  className="ios-textarea"
-                  placeholder="Poznámka ke čtení"
-                  rows={3}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                />
+            {precision !== "day" && (
+              <div className="ios-row space-between">
+                <span>Uloží se jako</span>
+                <span className="secondary-text">
+                  {formatReadingDateCzech(storedFinishedStr, precision)}
+                </span>
               </div>
-            </div>
+            )}
           </div>
+        </div>
+      )}
 
-          {saveError && (
-            <div className="ios-section">
-              <div className="ios-card">
-                <div className="ios-row error-text">{saveError}</div>
+      <div className="ios-section">
+        <div className="ios-section-header">Kde</div>
+        <div className="ios-card">
+          <div className="ios-row space-between">
+            <span>Místo / zdroj</span>
+            <Select
+              ariaLabel="Místo nebo zdroj"
+              value={place}
+              options={[
+                { value: NO_PLACE, label: "Bez místa" },
+                ...placeOptions.map((opt) => ({ value: opt, label: opt })),
+              ]}
+              onChange={setPlace}
+            />
+          </div>
+          {place === OTHER_PLACE && (
+            <div className="ios-row">
+              <input
+                type="text"
+                className="ios-input"
+                aria-label="Jiné místo"
+                placeholder="Kde jinde"
+                value={customPlace}
+                onChange={(e) => setCustomPlace(e.target.value)}
+              />
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="ios-section">
+        <div className="ios-section-header">Hodnocení</div>
+        <div className="ios-card">
+          <label className="ios-row space-between">
+            <span>Hodnotit</span>
+            <input
+              type="checkbox"
+              className="ios-switch"
+              checked={rate}
+              onChange={(e) => setRate(e.target.checked)}
+            />
+          </label>
+          {rate && (
+            <div className="ios-row space-between">
+              <span>★ {rating}/10</span>
+              <div className="stepper">
+                <button
+                  type="button"
+                  className="stepper-btn"
+                  disabled={rating <= 1}
+                  onClick={() => setRating((r) => Math.max(1, r - 1))}
+                  aria-label="Snížit hodnocení"
+                >
+                  <Minus size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="stepper-btn"
+                  disabled={rating >= 10}
+                  onClick={() => setRating((r) => Math.min(10, r + 1))}
+                  aria-label="Zvýšit hodnocení"
+                >
+                  <Plus size={16} />
+                </button>
               </div>
             </div>
           )}
         </div>
       </div>
-    </div>
+
+      <div className="ios-section">
+        <div className="ios-section-header">Poznámka</div>
+        <div className="ios-card">
+          <div className="ios-row">
+            <textarea
+              className="ios-textarea"
+              aria-label="Poznámka ke čtení"
+              placeholder="Poznámka ke čtení"
+              rows={3}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </div>
+        </div>
+      </div>
+    </Modal>
   );
 }

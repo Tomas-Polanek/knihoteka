@@ -59,21 +59,36 @@ export function Select<T extends string | number>({
       if (listRef.current?.contains(t) || triggerRef.current?.contains(t)) return;
       setOpen(false);
     };
+    const items = [
+      ...(listRef.current?.querySelectorAll<HTMLElement>(".select-option") ?? []),
+    ];
+    const selected = items.findIndex((el) => el.classList.contains("selected"));
+    items[Math.max(0, selected)]?.focus({ preventScroll: true });
+    // Zachytává se dřív než v dialogu, Escape má zavřít jen seznam.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape" || e.key === "Tab") {
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(false);
+        triggerRef.current?.focus();
+      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const at = items.indexOf(document.activeElement as HTMLElement);
+        items[(at + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+      }
     };
     const onResize = () => setOpen(false);
     document.addEventListener("pointerdown", close);
     document.addEventListener("scroll", close, true);
-    document.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true);
     window.addEventListener("resize", onResize);
     return () => {
       document.removeEventListener("pointerdown", close);
       document.removeEventListener("scroll", close, true);
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey, true);
       window.removeEventListener("resize", onResize);
     };
-  }, [open]);
+  }, [open, pos]);
 
   return (
     <>
@@ -83,7 +98,7 @@ export function Select<T extends string | number>({
         className={`select-trigger ${className}`}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={ariaLabel}
+        aria-label={ariaLabel && `${ariaLabel}: ${current?.label ?? ""}`}
         onClick={() => setOpen((o) => !o)}
       >
         <span>{current?.label ?? ""}</span>
@@ -113,6 +128,7 @@ export function Select<T extends string | number>({
                 onClick={() => {
                   onChange(o.value);
                   setOpen(false);
+                  triggerRef.current?.focus({ preventScroll: true });
                 }}
               >
                 <span>{o.label}</span>
@@ -120,7 +136,8 @@ export function Select<T extends string | number>({
               </button>
             ))}
           </div>,
-          document.body
+          // V dialogu patří seznam do něj, jinak by ho odřízlo hlídání fokusu.
+          triggerRef.current?.closest("[data-modal-root]") ?? document.body
         )}
     </>
   );

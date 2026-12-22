@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { AlertCircle, BookPlus, Camera, Keyboard, Search } from "lucide-react";
 import type { IScannerControls } from "@zxing/browser";
 import {
@@ -11,6 +10,7 @@ import {
   parseManualIsbnInput,
   resolveManualFallbackPrefill,
 } from "@/lib/isbnScanner.mjs";
+import { Modal } from "./Modal";
 
 export interface BarcodeScannerModalProps {
   onDetected: (isbn13: string) => void;
@@ -100,17 +100,6 @@ export function BarcodeScannerModal({
     setViewMode("camera");
     setRetryToken((n) => n + 1);
   }, []);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        handleClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleClose]);
 
   useEffect(() => {
     const onVisibilityChange = () => {
@@ -261,135 +250,118 @@ export function BarcodeScannerModal({
     onManualFallback(prefill || undefined);
   }
 
-  const modalContent = (
-    <div className="modal-backdrop scanner-backdrop" onClick={handleClose}>
-      <div
-        className="modal-sheet scanner-sheet"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label={viewMode === "camera" ? "Skenování čárového kódu ISBN" : "Ruční zadání ISBN"}
-      >
-        <div className="modal-navbar">
-          <button type="button" className="nav-btn" onClick={handleClose}>
-            Zavřít
-          </button>
-          <div className="nav-title">
-            {viewMode === "camera" ? "Sken čárového kódu" : "Zadat ISBN ručně"}
+  return (
+    <Modal
+      title={viewMode === "camera" ? "Sken čárového kódu" : "Zadat ISBN ručně"}
+      closeLabel="Zavřít"
+      style={{ maxWidth: 520 }}
+      onClose={handleClose}
+    >
+      {viewMode === "camera" ? (
+        <>
+          <div className="scanner-viewport">
+            <video
+              key={`${viewMode}-${retryToken}`}
+              ref={videoRef}
+              playsInline
+              muted
+              autoPlay
+              className="scanner-video"
+            />
+            {!cameraError && !cameraPaused && (
+              <div className="scanner-overlay">
+                <div className="scanner-reticle">
+                  <div className="scanner-laser" />
+                </div>
+              </div>
+            )}
+            <div className="scanner-status-pill">
+              {cameraStarting
+                ? "Spouštím zadní kameru…"
+                : cameraPaused
+                ? "Kamera byla pozastavena na pozadí."
+                : statusNote}
+            </div>
           </div>
-          <span className="nav-btn-placeholder" />
-        </div>
 
-        <div className="modal-body">
-          {viewMode === "camera" ? (
-            <>
-              <div className="scanner-viewport">
-                <video
-                  key={`${viewMode}-${retryToken}`}
-                  ref={videoRef}
-                  playsInline
-                  muted
-                  autoPlay
-                  className="scanner-video"
-                />
-                {!cameraError && !cameraPaused && (
-                  <div className="scanner-overlay">
-                    <div className="scanner-reticle">
-                      <div className="scanner-laser" />
-                    </div>
-                  </div>
-                )}
-                <div className="scanner-status-pill">
-                  {cameraStarting
-                    ? "Spouštím zadní kameru…"
-                    : cameraPaused
-                    ? "Kamera byla pozastavena na pozadí."
-                    : statusNote}
+          {cameraError && (
+            <div className="ios-section" style={{ marginTop: 14, marginBottom: 0 }}>
+              <div className="ios-card">
+                <div className="ios-row error-text" style={{ gap: 10, alignItems: "flex-start" }}>
+                  <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+                  <span style={{ fontSize: 14 }}>{cameraError}</span>
                 </div>
               </div>
-
-              {cameraError && (
-                <div className="ios-section" style={{ marginTop: 14, marginBottom: 0 }}>
-                  <div className="ios-card">
-                    <div className="ios-row error-text" style={{ gap: 10, alignItems: "flex-start" }}>
-                      <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-                      <span style={{ fontSize: 14 }}>{cameraError}</span>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div className="scanner-actions">
-                {(cameraError || cameraPaused) && (
-                  <button type="button" className="btn-secondary" onClick={switchToCamera}>
-                    <Camera size={17} />
-                    <span>Zkusit kameru znovu</span>
-                  </button>
-                )}
-                <button type="button" className="btn-primary" onClick={switchToManual}>
-                  <Keyboard size={17} />
-                  <span>Zadat ISBN ručně</span>
-                </button>
-              </div>
-            </>
-          ) : (
-            <form onSubmit={handleManualSearch}>
-              <div className="ios-section" style={{ marginBottom: 10 }}>
-                <div className="ios-section-header">Kód ISBN-10 nebo ISBN-13</div>
-                <div className="ios-card">
-                  <div className="ios-row">
-                    <input
-                      type="text"
-                      className="ios-input"
-                      inputMode="text"
-                      autoComplete="off"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      placeholder="Např. 9788027508112 nebo 80-7203-..."
-                      value={manualIsbn}
-                      onChange={(e) => {
-                        setManualIsbn(e.target.value);
-                        if (manualError) setManualError(null);
-                      }}
-                      autoFocus
-                    />
-                  </div>
-                </div>
-                <div className="ios-section-footer">
-                  Čárový kód EAN-13 na zadní straně knihy začíná číslem 978 nebo 979. Můžeš zadat i
-                  starší 10místné ISBN (včetně X).
-                </div>
-              </div>
-
-              {manualError && (
-                <div className="ios-section" style={{ marginBottom: 10 }}>
-                  <div className="ios-card">
-                    <div className="ios-row error-text">{manualError}</div>
-                  </div>
-                </div>
-              )}
-
-              <div className="scanner-actions">
-                <button type="submit" className="btn-primary">
-                  <Search size={17} />
-                  <span>Vyhledat podle ISBN</span>
-                </button>
-                <button type="button" className="btn-secondary" onClick={handleManualFormFallback}>
-                  <BookPlus size={17} />
-                  <span>Vyplnit knihu ručně</span>
-                </button>
-                <button type="button" className="btn-secondary" onClick={switchToCamera}>
-                  <Camera size={17} />
-                  <span>Skenovat kamerou</span>
-                </button>
-              </div>
-            </form>
+            </div>
           )}
-        </div>
-      </div>
-    </div>
-  );
 
-  if (typeof document === "undefined") return modalContent;
-  return createPortal(modalContent, document.body);
+          <div className="scanner-actions">
+            {(cameraError || cameraPaused) && (
+              <button type="button" className="btn-secondary" onClick={switchToCamera}>
+                <Camera size={17} />
+                <span>Zkusit kameru znovu</span>
+              </button>
+            )}
+            <button type="button" className="btn-primary" onClick={switchToManual}>
+              <Keyboard size={17} />
+              <span>Zadat ISBN ručně</span>
+            </button>
+          </div>
+        </>
+      ) : (
+        <form onSubmit={handleManualSearch}>
+          <div className="ios-section" style={{ marginBottom: 10 }}>
+            <div className="ios-section-header">Kód ISBN-10 nebo ISBN-13</div>
+            <div className="ios-card">
+              <div className="ios-row">
+                <input
+                  type="text"
+                  className="ios-input"
+                aria-label="ISBN-10 nebo ISBN-13"
+                  inputMode="text"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  placeholder="Např. 9788027508112 nebo 80-7203-..."
+                  value={manualIsbn}
+                  onChange={(e) => {
+                    setManualIsbn(e.target.value);
+                    if (manualError) setManualError(null);
+                  }}
+                  autoFocus
+                />
+              </div>
+            </div>
+            <div className="ios-section-footer">
+              Čárový kód EAN-13 na zadní straně knihy začíná číslem 978 nebo 979. Můžeš zadat i
+              starší 10místné ISBN (včetně X).
+            </div>
+          </div>
+
+          {manualError && (
+            <div className="ios-section" style={{ marginBottom: 10 }}>
+              <div className="ios-card">
+                <div className="ios-row error-text">{manualError}</div>
+              </div>
+            </div>
+          )}
+
+          <div className="scanner-actions">
+            <button type="submit" className="btn-primary">
+              <Search size={17} />
+              <span>Vyhledat podle ISBN</span>
+            </button>
+            <button type="button" className="btn-secondary" onClick={handleManualFormFallback}>
+              <BookPlus size={17} />
+              <span>Vyplnit knihu ručně</span>
+            </button>
+            <button type="button" className="btn-secondary" onClick={switchToCamera}>
+              <Camera size={17} />
+              <span>Skenovat kamerou</span>
+            </button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
 }

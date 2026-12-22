@@ -7,6 +7,7 @@ import {
   Camera,
   Edit3,
   Keyboard,
+  RotateCw,
   ScanBarcode,
   Search,
   X,
@@ -14,6 +15,9 @@ import {
 import { getMyUserId, supabase } from "@/lib/supabase";
 import { Book, BookFormat, BookSource, todayIsoString } from "@/lib/models";
 import { BookSearchCandidate, searchBooksApi } from "@/lib/bookSearch";
+import { languageOptions, normalizeLanguage, pickLanguage } from "@/lib/bookLanguage.mjs";
+import { errorText } from "@/lib/errorText.mjs";
+import { searchOutcome, sourceLabel } from "@/lib/searchOutcome.mjs";
 import { parseManualIsbnInput, resolveManualFallbackPrefill } from "@/lib/isbnScanner.mjs";
 import { validateCoverFile } from "@/lib/coverImageLogic.mjs";
 import {
@@ -24,16 +28,26 @@ import {
 } from "@/lib/coverUpload";
 import { BarcodeScannerModal } from "./BarcodeScannerModal";
 import { BookCover } from "./BookCover";
+import { Modal, useFormChanged } from "./Modal";
 import { Select } from "./Select";
 
 type ModalMode = "search" | "form";
 
-function sourceBadgeLabel(src: string): string {
-  if (src === "knihovny") return "Knihovny.cz";
-  if (src === "apple") return "Apple Books";
-  if (src === "google") return "Google";
-  if (src === "openlibrary") return "Open Library";
-  return src;
+function Field({
+  label,
+  className = "",
+  children,
+}: {
+  label: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className={`form-field ${className}`}>
+      <span className="field-label">{label}</span>
+      {children}
+    </label>
+  );
 }
 
 export function AddBookModal({
@@ -58,7 +72,7 @@ export function AddBookModal({
   const [searchError, setSearchError] = useState<string | null>(null);
   const [searchNotice, setSearchNotice] = useState<string | null>(null);
   const [results, setResults] = useState<BookSearchCandidate[]>([]);
-  const [searchedOnce, setSearchedOnce] = useState(false);
+  const [outcome, setOutcome] = useState<ReturnType<typeof searchOutcome> | null>(null);
 
   // Formulář knihy
   const [source, setSource] = useState<BookSource>(editingBook?.source ?? "manual");
@@ -67,7 +81,11 @@ export function AddBookModal({
     editingBook?.ol_edition_key ?? null
   );
   const [cnb, setCnb] = useState<string | null>(editingBook?.cnb ?? null);
-  const [language, setLanguage] = useState<string>(editingBook?.language ?? "cze");
+  // Neznámý jazyk uložené knihy (null) musí zůstat neznámý, češtinu má jen nová kniha.
+  const [language, setLanguage] = useState<string | null>(
+    editingBook ? normalizeLanguage(editingBook.language) ?? editingBook.language : "cze"
+  );
+  const [sourceText, setSourceText] = useState(sourceLabel(editingBook?.source ?? "manual"));
   const [inconsistent, setInconsistent] = useState(false);
 
   const [title, setTitle] = useState(editingBook?.title ?? "");
@@ -104,6 +122,29 @@ export function AddBookModal({
   >(null);
   const [coverBusy, setCoverBusy] = useState(false);
   const [coverError, setCoverError] = useState<string | null>(null);
+
+  const changed = useFormChanged([
+    title,
+    authorsText,
+    // Při hledání se ISBN vyplňuje samo ze skenu, to ještě není úprava.
+    mode === "form" ? isbnText : "",
+    publishYearText,
+    pagesText,
+    publisher,
+    translator,
+    format,
+    series,
+    seriesIndexText,
+    genresText,
+    tagsText,
+    coverUrl,
+    description,
+    note,
+    language,
+    wantToRead,
+    startReadingNow,
+    pendingCover?.previewUrl,
+  ]);
 
   const searchSeqRef = useRef(0);
   const coverSeqRef = useRef(0);
@@ -178,20 +219,24 @@ export function AddBookModal({
     setSearching(true);
     setSearchError(null);
     setSearchNotice(null);
+    setOutcome(null);
     try {
       const res = await searchBooksApi(q, 8);
       if (seq !== searchSeqRef.current) return;
       setResults(res.results);
-      setSearchedOnce(true);
-      const errKeys = Object.keys(res.errors || {});
-      if (errKeys.length > 0 && res.results.length > 0) {
+      const nextOutcome = searchOutcome(res);
+      setOutcome(nextOutcome);
+      if (nextOutcome.kind === "found" && nextOutcome.failedSources) {
         setSearchNotice(
-          `Část zdrojů neodpověděla (${errKeys.join(", ")}), zobrazeny dostupné výsledky.`
+          `Část zdrojů neodpověděla (${nextOutcome.failedSources}), zobrazeny dostupné výsledky.`
         );
+      } else if (nextOutcome.kind === "failed") {
+        setSearchError("Katalogy knih teď neodpovídají. Zkus hledání za chvíli zopakovat.");
       }
     } catch (err) {
       if (seq !== searchSeqRef.current) return;
-      setSearchError(err instanceof Error ? err.message : "Vyhledávání se nepovedlo.");
+      setResults([]);
+      setSearchError(errorText(err, "Vyhledávání se nepovedlo."));
     } finally {
       if (seq === searchSeqRef.current) {
         setSearching(false);
@@ -205,9 +250,6 @@ export function AddBookModal({
   }
 
   function openScanner(initialMode: "camera" | "manual") {
-    if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur();
-    }
     setScannerInitialMode(initialMode);
     setScannerOpen(true);
   }
@@ -223,6 +265,7 @@ export function AddBookModal({
   function handleManualFallback(prefill?: string) {
     setScannerOpen(false);
     setSource("manual");
+    setSourceText(sourceLabel("manual"));
     const resolved = resolveManualFallbackPrefill(prefill);
     if (resolved) {
       setIsbnText(resolved);
@@ -246,6 +289,8 @@ export function AddBookModal({
 
     const queryIsbn = parseManualIsbnInput(query);
     setSource(primarySource);
+    setSourceText(c.usedSources.map(sourceLabel).join(", "));
+    setLanguage(pickLanguage(c.languages));
     setOlWorkKey(c.workKey);
     setOlEditionKey(c.editionKey);
     setCnb(c.cnb);
@@ -267,6 +312,7 @@ export function AddBookModal({
 
   function startManualFromQuery() {
     setSource("manual");
+    setSourceText(sourceLabel("manual"));
     const parsedIsbn = parseManualIsbnInput(query);
     if (parsedIsbn.valid && parsedIsbn.isbn13) {
       setIsbnText(parsedIsbn.isbn13);
@@ -367,7 +413,7 @@ export function AddBookModal({
         publisher: publisher.trim() || null,
         publish_year: publishYear,
         pages,
-        language: language.trim() || "cze",
+        language,
         format,
         genres,
         ...(tags.length > 0 || isEditing ? { tags } : {}),
@@ -430,38 +476,41 @@ export function AddBookModal({
           () => {}
         );
       }
-      setSaveError(e instanceof Error ? e.message : "Nepodařilo se uložit knihu.");
+      setSaveError(errorText(e, "Nepodařilo se uložit knihu."));
     } finally {
       setSaving(false);
     }
   }
 
+  const searchFallbackButtons = (
+    <>
+      <button
+        type="button"
+        className="btn-primary"
+        disabled={searching}
+        onClick={() => void executeSearch(query)}
+      >
+        <RotateCw size={17} />
+        <span>{searching ? "Hledám…" : "Zkusit znovu"}</span>
+      </button>
+      <button type="button" className="btn-secondary" onClick={startManualFromQuery}>
+        <BookPlus size={17} />
+        <span>Zadat ručně</span>
+      </button>
+    </>
+  );
+
   return (
     <>
-      <div
-        className="modal-backdrop"
-        onClick={() => {
-          if (!saving) onClose();
-        }}
-      >
-        <div
-          className="modal-sheet"
-          style={{ maxWidth: 640 }}
-          onClick={(e) => e.stopPropagation()}
-        >
-        <div className="modal-navbar">
-          <button
-            type="button"
-            className="nav-btn"
-            disabled={saving}
-            onClick={() => {
-              if (!saving) onClose();
-            }}
-          >
-            Zrušit
-          </button>
-          <div className="nav-title">{isEditing ? "Upravit knihu" : "Přidat knihu"}</div>
-          {mode === "form" ? (
+      <Modal
+        title={isEditing ? "Upravit knihu" : "Přidat knihu"}
+        style={{ maxWidth: 640 }}
+        busy={saving}
+        changed={changed}
+        error={mode === "form" ? saveError : null}
+        onClose={onClose}
+        action={
+          mode === "form" && (
             <button
               type="button"
               className="nav-btn bold"
@@ -470,400 +519,416 @@ export function AddBookModal({
             >
               {saving ? "Ukládám…" : isEditing ? "Uložit změny" : "Uložit"}
             </button>
-          ) : (
-            <span className="nav-btn-placeholder" />
-          )}
-        </div>
+          )
+        }
+      >
+        {/* Přepínač Vyhledat / Ruční zadání */}
+        {!isEditing && (
+          <div className="segmented-control" style={{ marginBottom: 16 }}>
+            <button
+              type="button"
+              aria-pressed={mode === "search"}
+              className={`segment-btn ${mode === "search" ? "active" : ""}`}
+              onClick={() => setMode("search")}
+            >
+              <Search size={15} style={{ marginRight: 6, verticalAlign: "-2px" }} />
+              Vyhledat knihu
+            </button>
+            <button
+              type="button"
+              aria-pressed={mode === "form"}
+              className={`segment-btn ${mode === "form" ? "active" : ""}`}
+              onClick={openFormTab}
+            >
+              <Edit3 size={15} style={{ marginRight: 6, verticalAlign: "-2px" }} />
+              Ruční zadání
+            </button>
+          </div>
+        )}
 
-        <div className="modal-body">
-          {/* Přepínač Vyhledat / Ruční zadání */}
-          {!isEditing && (
-            <div className="segmented-control" style={{ marginBottom: 16 }}>
+        {mode === "search" && (
+          <>
+            <form onSubmit={runSearch} style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+              <div className="search-bar" style={{ flex: 1, marginBottom: 0 }}>
+                <Search size={17} className="search-icon" />
+                <input
+                  type="text"
+                  aria-label="Název, autor nebo ISBN"
+                  placeholder="Název, autor nebo ISBN…"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </div>
+              <button
+                type="submit"
+                className="btn-primary"
+                style={{ width: "auto", padding: "0 18px" }}
+                disabled={query.trim().length < 2 || searching}
+              >
+                {searching ? "Hledám…" : "Hledat"}
+              </button>
+            </form>
+
+            <div className="scanner-trigger-row">
               <button
                 type="button"
-                className={`segment-btn ${mode === "search" ? "active" : ""}`}
-                onClick={() => setMode("search")}
+                className="btn-secondary"
+                onClick={() => openScanner("camera")}
               >
-                <Search size={15} style={{ marginRight: 6, verticalAlign: "-2px" }} />
-                Vyhledat knihu
+                <ScanBarcode size={17} className="shrink-0" />
+                <span>Skenovat kód</span>
               </button>
               <button
                 type="button"
-                className={`segment-btn ${mode === "form" ? "active" : ""}`}
-                onClick={openFormTab}
+                className="btn-secondary"
+                onClick={() => openScanner("manual")}
               >
-                <Edit3 size={15} style={{ marginRight: 6, verticalAlign: "-2px" }} />
-                Ruční zadání
+                <Keyboard size={17} className="shrink-0" />
+                <span>Zadat ISBN</span>
               </button>
             </div>
-          )}
 
-          {mode === "search" && (
-            <>
-              <form onSubmit={runSearch} style={{ display: "flex", gap: 8, marginBottom: 10 }}>
-                <div className="search-bar" style={{ flex: 1, marginBottom: 0 }}>
-                  <Search size={17} className="search-icon" />
-                  <input
-                    type="text"
-                    placeholder="Název, autor nebo ISBN…"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
+            {searchError && (
+              <div className="ios-section">
+                <div className="ios-card">
+                  <div className="ios-row column-stretch">
+                    <span role="alert" className="error-text">
+                      {searchError}
+                    </span>
+                    {searchFallbackButtons}
+                  </div>
                 </div>
-                <button
-                  type="submit"
-                  className="btn-primary"
-                  style={{ width: "auto", padding: "0 18px" }}
-                  disabled={query.trim().length < 2 || searching}
-                >
-                  {searching ? "Hledám…" : "Hledat"}
-                </button>
-              </form>
-
-              <div className="scanner-trigger-row">
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => openScanner("camera")}
-                >
-                  <ScanBarcode size={17} className="shrink-0" />
-                  <span>Skenovat kód</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => openScanner("manual")}
-                >
-                  <Keyboard size={17} className="shrink-0" />
-                  <span>Zadat ISBN</span>
-                </button>
               </div>
+            )}
 
-              {searchError && (
-                <div className="ios-section">
-                  <div className="ios-card">
-                    <div className="ios-row" style={{ flexDirection: "column", gap: 10, alignItems: "stretch" }}>
-                      <span className="error-text">{searchError}</span>
-                      <button
-                        type="button"
-                        className="btn-secondary"
-                        onClick={startManualFromQuery}
-                      >
-                        <BookPlus size={17} />
-                        <span>Zadat ručně</span>
-                      </button>
-                    </div>
-                  </div>
+            {searchNotice && (
+              <div className="ios-section-footer" style={{ marginBottom: 10 }}>
+                {searchNotice}
+              </div>
+            )}
+
+            {results.length > 0 && (
+              <div className="ios-section">
+                <div className="ios-section-header">
+                  Nalezené knihy ({results.length}) — kliknutím předvyplníš formulář
                 </div>
-              )}
-
-              {searchNotice && (
-                <div className="ios-section-footer" style={{ marginBottom: 10 }}>
-                  {searchNotice}
-                </div>
-              )}
-
-              {results.length > 0 && (
-                <div className="ios-section">
-                  <div className="ios-section-header">
-                    Nalezené knihy ({results.length}) — kliknutím předvyplníš formulář
-                  </div>
-                  <div className="ios-card">
-                    {results.map((c, idx) => (
-                      <button
-                        key={`${c.isbn13 || c.title}-${idx}`}
-                        type="button"
-                        className="ios-row ios-button-row"
-                        style={{ gap: 12, alignItems: "flex-start", textAlign: "left" }}
-                        onClick={() => applyCandidate(c)}
-                      >
-                        <BookCover
-                          coverUrl={c.coverUrl}
-                          title={c.title}
-                          author={c.authors?.[0]}
-                          size="thumb"
-                        />
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontWeight: 600, fontSize: 15 }}>{c.title}</div>
-                          <div className="secondary-text" style={{ fontSize: 13 }}>
-                            {[
-                              c.authors?.join(", "),
-                              c.publishYear,
-                              c.pages ? `${c.pages} s.` : null,
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          </div>
-                          {c.subjects?.length > 0 && (
-                            <div
-                              className="secondary-text"
-                              style={{ fontSize: 12, marginTop: 2, opacity: 0.85 }}
-                            >
-                              {c.subjects.slice(0, 3).join(", ")}
-                            </div>
-                          )}
-                          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
-                            {c.usedSources.map((s) => (
-                              <span key={s} className="role-badge" style={{ fontSize: 11 }}>
-                                {sourceBadgeLabel(s)}
-                              </span>
-                            ))}
-                            {c.isbn13 && (
-                              <span className="secondary-text" style={{ fontSize: 11 }}>
-                                ISBN {c.isbn13}
-                              </span>
-                            )}
-                          </div>
+                <div className="ios-card">
+                  {results.map((c, idx) => (
+                    <button
+                      key={`${c.isbn13 || c.title}-${idx}`}
+                      type="button"
+                      className="ios-row ios-button-row"
+                      style={{ gap: 12, alignItems: "flex-start", textAlign: "left" }}
+                      onClick={() => applyCandidate(c)}
+                    >
+                      <BookCover
+                        coverUrl={c.coverUrl}
+                        title={c.title}
+                        author={c.authors?.[0]}
+                        size="thumb"
+                      />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontWeight: 600, fontSize: 15 }}>{c.title}</div>
+                        <div className="secondary-text" style={{ fontSize: 13 }}>
+                          {[
+                            c.authors?.join(", "),
+                            c.publishYear,
+                            c.pages ? `${c.pages} s.` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
                         </div>
-                      </button>
-                    ))}
-                  </div>
+                        {c.subjects?.length > 0 && (
+                          <div
+                            className="secondary-text"
+                            style={{ fontSize: 12, marginTop: 2, opacity: 0.85 }}
+                          >
+                            {c.subjects.slice(0, 3).join(", ")}
+                          </div>
+                        )}
+                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
+                          {c.usedSources.map((s) => (
+                            <span key={s} className="role-badge" style={{ fontSize: 11 }}>
+                              {sourceLabel(s)}
+                            </span>
+                          ))}
+                          {c.isbn13 && (
+                            <span className="secondary-text" style={{ fontSize: 11 }}>
+                              ISBN {c.isbn13}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
                 </div>
-              )}
+              </div>
+            )}
 
-              {searchedOnce && results.length === 0 && !searching && !searchError && (
-                <div className="ios-section">
-                  <div className="ios-card">
-                    <div className="ios-row" style={{ flexDirection: "column", gap: 10 }}>
-                      <span className="secondary-text">
-                        Kniha nebyla nalezena v katalozích. Můžeš ji zadat ručně:
-                      </span>
-                      <button
-                        type="button"
-                        className="btn-primary"
-                        onClick={startManualFromQuery}
-                      >
+            {(outcome?.kind === "notFound" || outcome?.kind === "partial") && !searching && (
+              <div className="ios-section">
+                <div className="ios-card">
+                  <div className="ios-row column-stretch">
+                    <span className="secondary-text">
+                      {outcome.kind === "notFound"
+                        ? "Kniha nebyla nalezena v katalozích. Můžeš ji zadat ručně."
+                        : `Kniha se nenašla, ale část katalogů neodpověděla (${outcome.failedSources}). Zkus hledání zopakovat, nebo ji zadej ručně.`}
+                    </span>
+                    {outcome.kind === "partial" ? (
+                      searchFallbackButtons
+                    ) : (
+                      <button type="button" className="btn-primary" onClick={startManualFromQuery}>
                         <BookPlus size={17} />
                         <span>Zadat ručně</span>
                       </button>
-                    </div>
+                    )}
                   </div>
                 </div>
-              )}
-            </>
-          )}
+              </div>
+            )}
+          </>
+        )}
 
-          {mode === "form" && (
-            <>
-              {inconsistent && (
-                <div className="ios-section">
-                  <div className="ios-card">
-                    <div className="ios-row" style={{ gap: 8, color: "var(--warning)" }}>
-                      <AlertTriangle size={16} />
-                      <span style={{ fontSize: 13 }}>
-                        Open Library hlásí nekonzistentní záznam pro toto ISBN — zkontroluj prosím
-                        údaje před uložením.
-                      </span>
-                    </div>
+        {mode === "form" && (
+          <>
+            {inconsistent && (
+              <div className="ios-section">
+                <div className="ios-card">
+                  <div className="ios-row" style={{ gap: 8, color: "var(--warning)" }}>
+                    <AlertTriangle size={16} />
+                    <span style={{ fontSize: 13 }}>
+                      Open Library hlásí nekonzistentní záznam pro toto ISBN — zkontroluj prosím
+                      údaje před uložením.
+                    </span>
                   </div>
                 </div>
-              )}
+              </div>
+            )}
 
-              {saveError && (
-                <div className="ios-section">
-                  <div className="ios-card">
-                    <div className="ios-row error-text">{saveError}</div>
-                  </div>
+            <div className="cover-upload-header">
+              <BookCover
+                coverUrl={pendingCover?.previewUrl || coverUrl.trim() || null}
+                title={title.trim() || "Nová kniha"}
+                author={authorsText.split(",")[0]?.trim()}
+                size="thumb"
+              />
+              <div className="cover-upload-info">
+                <div style={{ fontWeight: 600, fontSize: 15 }}>
+                  {title.trim() || "Nová kniha"}
                 </div>
-              )}
-
-              <div className="cover-upload-header">
-                <BookCover
-                  coverUrl={pendingCover?.previewUrl || coverUrl.trim() || null}
-                  title={title.trim() || "Nová kniha"}
-                  author={authorsText.split(",")[0]?.trim()}
-                  size="thumb"
+                <div className="secondary-text" style={{ fontSize: 13 }}>
+                  Zdroj: {sourceText}
+                </div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  hidden
+                  onChange={(e) => void handleCoverFileChange(e)}
                 />
-                <div className="cover-upload-info">
-                  <div style={{ fontWeight: 600, fontSize: 15 }}>
-                    {title.trim() || "Nová kniha"}
-                  </div>
-                  <div className="secondary-text" style={{ fontSize: 13 }}>
-                    Zdroj: {sourceBadgeLabel(source)}
-                  </div>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    hidden
-                    onChange={(e) => void handleCoverFileChange(e)}
-                  />
-                  <div className="cover-upload-actions">
+                <div className="cover-upload-actions">
+                  <button
+                    type="button"
+                    className="cover-upload-btn"
+                    disabled={coverBusy || saving}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Camera size={15} />
+                    <span>
+                      {coverBusy ? "Zpracovávám…" : "Nahrát / vyfotit obálku"}
+                    </span>
+                  </button>
+                  {pendingCover ? (
                     <button
                       type="button"
-                      className="cover-upload-btn"
-                      disabled={coverBusy || saving}
-                      onClick={() => fileInputRef.current?.click()}
+                      className="cover-upload-clear-btn"
+                      disabled={saving}
+                      onClick={clearPendingCover}
                     >
-                      <Camera size={15} />
-                      <span>
-                        {coverBusy ? "Zpracovávám…" : "Nahrát / vyfotit obálku"}
-                      </span>
+                      <X size={14} />
+                      <span>Zrušit vybranou fotku</span>
                     </button>
-                    {pendingCover ? (
+                  ) : (
+                    coverUrl.trim() && (
                       <button
                         type="button"
                         className="cover-upload-clear-btn"
                         disabled={saving}
-                        onClick={clearPendingCover}
+                        onClick={() => {
+                          setCoverUrl("");
+                          setCoverError(null);
+                        }}
                       >
                         <X size={14} />
-                        <span>Zrušit vybranou fotku</span>
+                        <span>Odebrat obálku</span>
                       </button>
-                    ) : (
-                      coverUrl.trim() && (
-                        <button
-                          type="button"
-                          className="cover-upload-clear-btn"
-                          disabled={saving}
-                          onClick={() => {
-                            setCoverUrl("");
-                            setCoverError(null);
-                          }}
-                        >
-                          <X size={14} />
-                          <span>Odebrat obálku</span>
-                        </button>
-                      )
-                    )}
-                  </div>
-                  {pendingCover && (
-                    <div className="cover-upload-meta">
-                      Připraveno k uložení: {pendingCover.width}×{pendingCover.height} px ·{" "}
-                      {Math.max(1, Math.round(pendingCover.compressedSize / 1024))} kB{" "}
-                      {pendingCover.contentType === "image/webp" ? "WebP" : "JPEG"}
-                    </div>
-                  )}
-                  {coverError && (
-                    <div className="error-text" style={{ fontSize: 13, marginTop: 6 }}>
-                      {coverError}
-                    </div>
+                    )
                   )}
                 </div>
+                {pendingCover && (
+                  <div className="cover-upload-meta">
+                    Připraveno k uložení: {pendingCover.width}×{pendingCover.height} px ·{" "}
+                    {Math.max(1, Math.round(pendingCover.compressedSize / 1024))} kB{" "}
+                    {pendingCover.contentType === "image/webp" ? "WebP" : "JPEG"}
+                  </div>
+                )}
+                {coverError && (
+                  <div className="error-text" style={{ fontSize: 13, marginTop: 6 }}>
+                    {coverError}
+                  </div>
+                )}
               </div>
+            </div>
 
-              <div className="ios-section">
-                <div className="ios-section-header">Základní údaje</div>
-                <div className="ios-card">
-                  <div className="ios-row">
+            <div className="ios-section">
+              <div className="ios-section-header">Základní údaje</div>
+              <div className="ios-card">
+                <div className="ios-row">
+                  <Field label="Název knihy (povinné)">
                     <input
                       type="text"
                       className="ios-input"
-                      placeholder="Název knihy *"
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
                     />
-                  </div>
-                  <div className="ios-row">
+                  </Field>
+                </div>
+                <div className="ios-row">
+                  <Field label="Autoři">
                     <input
                       type="text"
                       className="ios-input"
-                      placeholder="Autoři (oddělení čárkou)"
+                      placeholder="Oddělení čárkou"
                       value={authorsText}
                       onChange={(e) => setAuthorsText(e.target.value)}
                     />
-                  </div>
-                  <div className="ios-row space-between">
-                    <span>Formát</span>
-                    <Select<BookFormat>
-                      value={format}
-                      options={[
-                        { value: "print", label: "Tištěná" },
-                        { value: "ebook", label: "E-kniha" },
-                        { value: "audio", label: "Audiokniha" },
-                      ]}
-                      onChange={setFormat}
-                    />
-                  </div>
-                  <div className="ios-row">
+                  </Field>
+                </div>
+                <div className="ios-row space-between">
+                  <span>Formát</span>
+                  <Select<BookFormat>
+                    ariaLabel="Formát"
+                    value={format}
+                    options={[
+                      { value: "print", label: "Tištěná" },
+                      { value: "ebook", label: "E-kniha" },
+                      { value: "audio", label: "Audiokniha" },
+                    ]}
+                    onChange={setFormat}
+                  />
+                </div>
+                <div className="ios-row">
+                  <Field label="ISBN">
                     <input
                       type="text"
                       className="ios-input"
-                      placeholder="ISBN-10 nebo ISBN-13 (např. 9788027508112)"
+                      placeholder="Např. 9788027508112"
                       value={isbnText}
                       onChange={(e) => setIsbnText(e.target.value)}
                     />
-                  </div>
+                  </Field>
                 </div>
               </div>
+            </div>
 
-              <div className="ios-section">
-                <div className="ios-section-header">Vydání a zařazení</div>
-                <div className="ios-card">
-                  <div className="ios-row" style={{ gap: 10 }}>
+            <div className="ios-section">
+              <div className="ios-section-header">Vydání a zařazení</div>
+              <div className="ios-card">
+                <div className="ios-row space-between">
+                  <span>Jazyk</span>
+                  <Select
+                    ariaLabel="Jazyk"
+                    value={language ?? ""}
+                    options={languageOptions(language)}
+                    onChange={(value) => setLanguage(value || null)}
+                  />
+                </div>
+                <div className="ios-row" style={{ gap: 10 }}>
+                  <Field label="Rok vydání">
                     <input
                       type="number"
                       className="ios-input"
-                      placeholder="Rok vydání"
                       value={publishYearText}
                       onChange={(e) => setPublishYearText(e.target.value)}
                     />
+                  </Field>
+                  <Field label="Počet stran">
                     <input
                       type="number"
                       className="ios-input"
-                      placeholder="Počet stran"
                       value={pagesText}
                       onChange={(e) => setPagesText(e.target.value)}
                     />
-                  </div>
-                  <div className="ios-row">
+                  </Field>
+                </div>
+                <div className="ios-row">
+                  <Field label="Nakladatel">
                     <input
                       type="text"
                       className="ios-input"
-                      placeholder="Nakladatel"
                       value={publisher}
                       onChange={(e) => setPublisher(e.target.value)}
                     />
-                  </div>
-                  <div className="ios-row">
+                  </Field>
+                </div>
+                <div className="ios-row">
+                  <Field label="Překladatel">
                     <input
                       type="text"
                       className="ios-input"
-                      placeholder="Překladatel"
                       value={translator}
                       onChange={(e) => setTranslator(e.target.value)}
                     />
-                  </div>
-                  <div className="ios-row" style={{ gap: 10 }}>
+                  </Field>
+                </div>
+                <div className="ios-row" style={{ gap: 10 }}>
+                  <Field label="Série">
                     <input
                       type="text"
                       className="ios-input"
-                      placeholder="Série (např. Zaklínač)"
+                      placeholder="Např. Zaklínač"
                       value={series}
                       onChange={(e) => setSeries(e.target.value)}
                     />
+                  </Field>
+                  <Field label="Díl" className="form-field-short">
                     <input
                       type="text"
                       className="ios-input"
-                      style={{ maxWidth: 110 }}
-                      placeholder="Díl (1, 2.5)"
+                      placeholder="1 nebo 2,5"
                       value={seriesIndexText}
                       onChange={(e) => setSeriesIndexText(e.target.value)}
                     />
-                  </div>
-                  <div className="ios-row">
+                  </Field>
+                </div>
+                <div className="ios-row">
+                  <Field label="Žánry">
                     <input
                       type="text"
                       className="ios-input"
-                      placeholder="Žánry (oddělené čárkou)"
+                      placeholder="Oddělené čárkou"
                       value={genresText}
                       onChange={(e) => setGenresText(e.target.value)}
                     />
-                  </div>
-                  <div className="ios-row">
+                  </Field>
+                </div>
+                <div className="ios-row">
+                  <Field label="Štítky (vlastní poličky)">
                     <input
                       type="text"
                       className="ios-input"
-                      placeholder="Vlastní poličky / štítky (např. Oblíbené, Na dovolenou)"
+                      placeholder="Např. Oblíbené, Na dovolenou"
                       value={tagsText}
                       onChange={(e) => setTagsText(e.target.value)}
                     />
-                  </div>
-                  <div className="ios-row">
+                  </Field>
+                </div>
+                <div className="ios-row">
+                  <Field label="Adresa obálky na webu">
                     <input
                       type="url"
                       className="ios-input"
-                      placeholder="URL obálky (https://...)"
+                      placeholder="https://…"
                       value={coverUrl}
                       onChange={(e) => {
                         setCoverUrl(e.target.value);
@@ -871,68 +936,69 @@ export function AddBookModal({
                         else setCoverError(null);
                       }}
                     />
-                  </div>
+                  </Field>
                 </div>
               </div>
+            </div>
 
-              <div className="ios-section">
-                <div className="ios-section-header">Stav v knihovně</div>
-                <div className="ios-card">
-                  <div className="ios-row space-between">
-                    <span>Zařadit do „Chci číst“</span>
+            <div className="ios-section">
+              <div className="ios-section-header">Stav v knihovně</div>
+              <div className="ios-card">
+                <label className="ios-row space-between">
+                  <span>Zařadit do „Chci číst“</span>
+                  <input
+                    type="checkbox"
+                    className="ios-switch"
+                    checked={wantToRead}
+                    disabled={startReadingNow}
+                    onChange={(e) => setWantToRead(e.target.checked)}
+                  />
+                </label>
+                {!isEditing && (
+                  <label className="ios-row space-between">
+                    <span>Rovnou začít číst dnes</span>
                     <input
                       type="checkbox"
                       className="ios-switch"
-                      checked={wantToRead}
-                      disabled={startReadingNow}
-                      onChange={(e) => setWantToRead(e.target.checked)}
+                      checked={startReadingNow}
+                      onChange={(e) => {
+                        setStartReadingNow(e.target.checked);
+                        if (e.target.checked) setWantToRead(false);
+                      }}
                     />
-                  </div>
-                  {!isEditing && (
-                    <div className="ios-row space-between">
-                      <span>Rovnou začít číst dnes</span>
-                      <input
-                        type="checkbox"
-                        className="ios-switch"
-                        checked={startReadingNow}
-                        onChange={(e) => {
-                          setStartReadingNow(e.target.checked);
-                          if (e.target.checked) setWantToRead(false);
-                        }}
-                      />
-                    </div>
-                  )}
-                </div>
+                  </label>
+                )}
               </div>
+            </div>
 
-              <div className="ios-section">
-                <div className="ios-section-header">Anotace a poznámka</div>
-                <div className="ios-card">
-                  <div className="ios-row">
+            <div className="ios-section">
+              <div className="ios-section-header">Anotace a poznámka</div>
+              <div className="ios-card">
+                <div className="ios-row">
+                  <Field label="Anotace">
                     <textarea
                       className="ios-textarea"
                       rows={3}
-                      placeholder="Anotace knihy"
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                     />
-                  </div>
-                  <div className="ios-row">
+                  </Field>
+                </div>
+                <div className="ios-row">
+                  <Field label="Vlastní poznámka">
                     <textarea
                       className="ios-textarea"
                       rows={2}
-                      placeholder="Vlastní poznámka"
                       value={note}
                       onChange={(e) => setNote(e.target.value)}
                     />
-                  </div>
+                  </Field>
                 </div>
               </div>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
+            </div>
+          </>
+        )}
+      </Modal>
 
       {scannerOpen && (
         <BarcodeScannerModal
