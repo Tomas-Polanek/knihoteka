@@ -23,19 +23,18 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/profiles?select=user_id&limit=1`, {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/health`, {
+      method: "POST",
       headers: {
         apikey: SUPABASE_KEY,
         Authorization: `Bearer ${SUPABASE_KEY}`,
       },
       signal: AbortSignal.timeout(10000),
     });
-    return NextResponse.json({
-      ok: res.ok,
-      status: res.status,
-      timestamp: new Date().toISOString(),
-    });
+    if (!res.ok || (await res.json()) !== true) throw new Error(`health(): HTTP ${res.status}`);
+    return NextResponse.json({ ok: true, timestamp: new Date().toISOString() });
   } catch (e) {
-    return NextResponse.json({ ok: false, error: String(e) }, { status: 500 });
+    console.error("keepalive:", e);
+    return NextResponse.json({ ok: false, error: "Databáze neodpověděla." }, { status: 502 });
   }
 }

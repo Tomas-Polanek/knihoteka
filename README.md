@@ -78,13 +78,15 @@ Struktura:
    - `0001_init.sql` (tabulky `books`, `readings`, pohled `library` a RLS)
    - `0002_profiles_and_metadata.sql` (idempotentní profily + oddělený sloupec `profiles.book_places` a rozšířená metadata knih — bezpečně funguje i nad existujícím Supabase projektem Filmotéky)
    - `0003_storage_covers.sql` (Storage bucket `covers` s RLS podle `user_id`)
+   - `0004_book_tags.sql` (štítky knih)
+   - `0005_health.sql` (funkce `health()` pro keep-alive cron obou aplikací)
 2. Pokud sdílíš projekt s Filmotékou, účty i Edge Function `admin` už fungují automaticky.
 
 ---
 
 ## 2. Lokální spuštění a testy
 
-Vyžaduje Node.js 20+.
+Vyžaduje Node.js 20+, testy Node.js 22.18+.
 
 ```bash
 cp .env.example .env.local   # vyplň NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, CRON_SECRET, volitelně GOOGLE_BOOKS_API_KEY
@@ -103,7 +105,7 @@ npm run dev                  # spustí na http://localhost:3000
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
    - `CRON_SECRET` (náhodný tajný řetězec pro `/api/keepalive`)
    - `GOOGLE_BOOKS_API_KEY` *(volitelný serverový klíč pro doplňkové obálky a anotace)*
-3. **Deploy.** `vercel.json` automaticky nastaví keep-alive cron každé 4 dny.
+3. **Deploy.** `vercel.json` automaticky nastaví keep-alive cron jednou denně.
 
 ---
 
