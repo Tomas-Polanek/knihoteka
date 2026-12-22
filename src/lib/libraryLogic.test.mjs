@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   aggregateLibraryBooks,
   filterAndSortLibraryBooks,
+  booksOnList,
+  extractAllTags,
   getSeriesBooks,
   matchesBookSearch,
 } from "./libraryLogic.mjs";
@@ -340,4 +342,23 @@ test("getSeriesBooks vrátí díly série seřazené podle series_index, roku a 
     getSeriesBooks(stringIndexed, stringIndexed[0]).map((b) => b.id),
     [11, 10, 12]
   );
+});
+
+test("aggregateLibraryBooks počítá procenta ze stran, i když je uložené procento staré", () => {
+  const book = { id: 1, title: "Kniha", pages: 400 };
+  const active = { id: 1, book_id: 1, status: "reading", progress_pages: 100, progress_pct: 50 };
+  assert.equal(aggregateLibraryBooks([book], [active])[0].summary.current_pct, 25);
+  assert.equal(
+    aggregateLibraryBooks([{ ...book, pages: null }], [active])[0].summary.current_pct,
+    50
+  );
+});
+
+test("štítky v Chci číst jsou jen z knih na tom seznamu", () => {
+  const books = [
+    { id: 1, want_to_read: true, tags: ["Na dovolenou"] },
+    { id: 2, want_to_read: false, tags: ["Oblíbené", "Na dovolenou"] },
+  ];
+  assert.deepEqual(extractAllTags(booksOnList(books, "want")), [{ tag: "Na dovolenou", count: 1 }]);
+  assert.equal(extractAllTags(booksOnList(books, "library")).length, 2);
 });

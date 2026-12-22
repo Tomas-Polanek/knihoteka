@@ -3,11 +3,13 @@ import assert from "node:assert/strict";
 import {
   buildDateForPrecision,
   computeBookReadingStats,
+  computeProgressPct,
   formatMonthFromIso,
   formatReadingDateCzech,
   isValidIsoDate,
   mapReadingDbError,
   normalizeReadingPayload,
+  resolveHasStartedOn,
   shouldClearWantToRead,
   sortReadingsForDetail,
   syncProgressFromPages,
@@ -400,4 +402,27 @@ test("shouldClearWantToRead: úprava starého čtení nechá knihu v Chci číst
   assert.equal(shouldClearWantToRead("finished", "reading"), true);
   assert.equal(shouldClearWantToRead("abandoned", null), false);
   assert.equal(shouldClearWantToRead("abandoned", "reading"), false);
+});
+
+test("computeProgressPct počítá ze stran a uložené procento bere jen bez nich", () => {
+  assert.equal(computeProgressPct({ progress_pages: 100, progress_pct: 50 }, 400), 25);
+  assert.equal(computeProgressPct({ progress_pages: 300, progress_pct: 75 }, 200), 100);
+  assert.equal(computeProgressPct({ progress_pages: 100, progress_pct: 50 }, null), 50);
+  assert.equal(computeProgressPct({ progress_pages: null, progress_pct: 30 }, 400), 30);
+  assert.equal(computeProgressPct({ progress_pages: null, progress_pct: null }, 400), null);
+});
+
+test("datum začátku je u nového dočteného čtení vypnuté a jinak se řídí stavem", () => {
+  const fresh = { choice: null, editing: null };
+  assert.equal(resolveHasStartedOn({ ...fresh, status: "finished" }), false);
+  assert.equal(resolveHasStartedOn({ ...fresh, status: "reading" }), true);
+  assert.equal(resolveHasStartedOn({ ...fresh, status: "abandoned" }), true);
+  assert.equal(resolveHasStartedOn({ choice: true, editing: null, status: "finished" }), true);
+  assert.equal(resolveHasStartedOn({ choice: false, editing: null, status: "reading" }), false);
+  const stored = { started_on: "2026-01-02" };
+  assert.equal(resolveHasStartedOn({ choice: null, editing: stored, status: "finished" }), true);
+  assert.equal(
+    resolveHasStartedOn({ choice: null, editing: { started_on: null }, status: "reading" }),
+    false
+  );
 });

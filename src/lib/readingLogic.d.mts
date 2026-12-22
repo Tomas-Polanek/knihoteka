@@ -66,6 +66,15 @@ export function syncProgressFromPct(
   rawPct: number | string | null | undefined,
   totalPages: number | null | undefined
 ): { progress_pages: number | null | undefined; progress_pct: number | null };
+export function computeProgressPct(
+  reading: Pick<Reading, "progress_pages" | "progress_pct">,
+  totalPages: number | null | undefined
+): number | null;
+export function resolveHasStartedOn(options: {
+  choice: boolean | null;
+  editing: Pick<Reading, "started_on"> | null;
+  status: ReadingStatus;
+}): boolean;
 export function normalizeReadingPayload(
   input: ReadingInput,
   options?: NormalizeReadingOptions

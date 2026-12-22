@@ -1,4 +1,4 @@
-import { sortReadingsForDetail } from "./readingLogic.mjs";
+import { computeProgressPct, sortReadingsForDetail } from "./readingLogic.mjs";
 
 /**
  * Agreguje seznam knih a jejich záznamů čtení do podoby připravené pro knihovnu.
@@ -38,21 +38,7 @@ export function aggregateLibraryBooks(books, readings) {
         : null;
 
     const currentPage = activeReading?.progress_pages ?? null;
-    let currentPct = null;
-    if (activeReading) {
-      if (typeof activeReading.progress_pct === "number" && Number.isFinite(activeReading.progress_pct)) {
-        currentPct = activeReading.progress_pct;
-      } else if (
-        typeof activeReading.progress_pages === "number" &&
-        typeof book.pages === "number" &&
-        book.pages > 0
-      ) {
-        currentPct = Math.min(
-          100,
-          Math.max(0, Math.round((activeReading.progress_pages / book.pages) * 100))
-        );
-      }
-    }
+    const currentPct = activeReading ? computeProgressPct(activeReading, book.pages) : null;
 
     return {
       ...book,
@@ -240,4 +226,14 @@ export function extractAllTags(books) {
   return Array.from(counts.entries())
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "cs"))
     .map(([tag, count]) => ({ tag, count }));
+}
+
+/**
+ * Knihy, ze kterých seznam vychází: v Chci číst jen ty označené, v Knihovně všechny.
+ * Prázdný výsledek znamená prázdný seznam, ne jen filtr bez shody.
+ * @param {any[]} books
+ * @param {"library" | "want"} mode
+ */
+export function booksOnList(books, mode) {
+  return mode === "want" ? books.filter((b) => b.want_to_read) : books;
 }

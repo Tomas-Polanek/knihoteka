@@ -46,6 +46,8 @@ export function filterAndSortLibraryBooks(
   }
 ): BookWithSummary[];
 
+export function booksOnList<T extends Book>(books: T[], mode: "library" | "want"): T[];
+
 export function extractAllTags(books: Book[]): Array<{ tag: string; count: number }>;
 
 export function getSeriesBooks<T extends Book>(allBooks: T[], book: T): T[];

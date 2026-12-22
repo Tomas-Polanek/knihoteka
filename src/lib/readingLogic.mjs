@@ -1,3 +1,5 @@
+import { errorText } from "./errorText.mjs";
+
 export const CZECH_MONTHS_STANDALONE = [
   "leden",
   "únor",
@@ -223,6 +225,30 @@ export function syncProgressFromPct(rawPct, totalPages) {
   const clampedPct = Math.min(100, Math.max(0, pct));
   const pages = Math.min(totalPages, Math.max(0, Math.round((clampedPct / 100) * totalPages)));
   return { progress_pages: pages, progress_pct: pct };
+}
+
+/**
+ * Procento přečtení. Známe-li stranu i rozsah knihy, počítá se z nich, protože uložené
+ * procento po změně počtu stran neplatí.
+ * @param {{ progress_pages?: number | null; progress_pct?: number | null }} reading
+ * @param {number | null | undefined} totalPages
+ * @returns {number | null}
+ */
+export function computeProgressPct(reading, totalPages) {
+  const fromPages = syncProgressFromPages(reading.progress_pages, totalPages).progress_pct;
+  return fromPages ?? reading.progress_pct ?? null;
+}
+
+/**
+ * Zapnuté datum začátku ve formuláři čtení. Nové dočtené čtení ho nemá, jinak by dnešní
+ * začátek nedovolil dřívější dočtení. Volba uživatele i uložené čtení mají přednost.
+ * @param {{ choice: boolean | null; editing: { started_on: string | null } | null; status: string }} options
+ * @returns {boolean}
+ */
+export function resolveHasStartedOn({ choice, editing, status }) {
+  if (choice !== null) return choice;
+  if (editing) return editing.started_on != null;
+  return status !== "finished";
 }
 
 /**
@@ -566,10 +592,7 @@ export function mapReadingDbError(error) {
   if (code === "23503") {
     return "Kniha nebyla nalezena nebo k ní nemáš přístup.";
   }
-  if (typeof err.message === "string" && err.message.trim() !== "") {
-    return err.message;
-  }
-  return "Nepodařilo se uložit čtení.";
+  return errorText(error, "Nepodařilo se uložit čtení.");
 }
 
 /**

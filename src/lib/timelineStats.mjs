@@ -403,3 +403,41 @@ export function computeExtendedYearStats(items, year) {
     avgPagesPerDay: totalSpeedDays > 0 ? Math.round((totalSpeedPages / totalSpeedDays) * 10) / 10 : null,
   };
 }
+
+/**
+ * Předložka „z“ nebo „ze“ podle toho, jak se číslo čte („ze čtyř“, „z pěti“, „ze sta“).
+ * @param {number} n
+ * @returns {"z" | "ze"}
+ */
+export function prepositionZ(n) {
+  let lead = Math.trunc(Math.abs(n));
+  while (lead >= 1000) lead = Math.trunc(lead / 1000);
+  if (lead >= 100) lead = Math.trunc(lead / 100) === 1 ? 100 : Math.trunc(lead / 100);
+  else if (lead >= 20) lead = Math.trunc(lead / 10);
+  return [2, 3, 4, 6, 7, 12, 13, 14, 16, 17, 100].includes(lead) ? "ze" : "z";
+}
+
+/**
+ * Popisky pod čísly ročních statistik.
+ * @param {ReturnType<typeof computeYearStats>} stats
+ * @param {string} periodLabel text pro případ, že se žádná kniha neopakuje
+ */
+export function yearStatsLabels(stats, periodLabel) {
+  const { finishedCount, uniqueBooksCount, booksWithPagesCount, ratedCount } = stats;
+  const different =
+    uniqueBooksCount === 1
+      ? "různá kniha"
+      : uniqueBooksCount >= 2 && uniqueBooksCount <= 4
+      ? "různé knihy"
+      : "různých knih";
+  return {
+    finished: uniqueBooksCount !== finishedCount ? `${uniqueBooksCount} ${different}` : periodLabel,
+    pages:
+      finishedCount === 0
+        ? "—"
+        : booksWithPagesCount < finishedCount
+        ? `u ${booksWithPagesCount} ${prepositionZ(finishedCount)} ${finishedCount} ${finishedCount === 1 ? "knihy" : "knih"}`
+        : "ze všech knih",
+    rating: ratedCount > 0 ? `${ratedCount} hodnocení` : "bez hodnocení",
+  };
+}

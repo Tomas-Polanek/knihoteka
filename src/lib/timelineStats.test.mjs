@@ -6,6 +6,8 @@ import {
   getAvailableYears,
   groupTimelineByYearAndMonth,
   partitionMonthCalendarItems,
+  prepositionZ,
+  yearStatsLabels,
 } from "./timelineStats.mjs";
 
 function makeBook(id, overrides = {}) {
@@ -243,5 +245,36 @@ test("partitionMonthCalendarItems odděluje byDay (day), monthOnly (month) a vyn
   assert.deepEqual(partitionMonthCalendarItems(items, 2026, 13), {
     byDay: {},
     monthOnly: [],
+  });
+});
+
+test("prepositionZ se řídí tím, jak se číslo čte", () => {
+  for (const n of [2, 3, 4, 6, 7, 12, 14, 16, 17, 20, 34, 67, 100, 150, 200, 2026]) {
+    assert.equal(prepositionZ(n), "ze", String(n));
+  }
+  for (const n of [1, 5, 8, 9, 10, 11, 15, 18, 19, 50, 58, 85, 99, 500, 1000]) {
+    assert.equal(prepositionZ(n), "z", String(n));
+  }
+});
+
+test("yearStatsLabels skloňuje popisky statistik", () => {
+  const labels = (finishedCount, uniqueBooksCount, booksWithPagesCount, ratedCount) =>
+    yearStatsLabels(
+      { finishedCount, uniqueBooksCount, booksWithPagesCount, ratedCount },
+      "v roce 2026"
+    );
+  assert.deepEqual(labels(4, 1, 3, 2), {
+    finished: "1 různá kniha",
+    pages: "u 3 ze 4 knih",
+    rating: "2 hodnocení",
+  });
+  assert.equal(labels(5, 3, 5, 0).finished, "3 různé knihy");
+  assert.equal(labels(9, 7, 2, 0).finished, "7 různých knih");
+  assert.equal(labels(9, 7, 2, 0).pages, "u 2 z 9 knih");
+  assert.equal(labels(1, 1, 0, 0).pages, "u 0 z 1 knihy");
+  assert.deepEqual(labels(0, 0, 0, 0), {
+    finished: "v roce 2026",
+    pages: "—",
+    rating: "bez hodnocení",
   });
 });

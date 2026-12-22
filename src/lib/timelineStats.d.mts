@@ -52,6 +52,11 @@ export function computeExtendedYearStats(
   items: TimelineItem[],
   year?: number | null
 ): ExtendedYearStats;
+export function prepositionZ(n: number): "z" | "ze";
+export function yearStatsLabels(
+  stats: YearStats,
+  periodLabel: string
+): { finished: string; pages: string; rating: string };
 export function groupTimelineByYearAndMonth(items: TimelineItem[]): TimelineYearGroup[];
 export function partitionMonthCalendarItems(
   items: TimelineItem[],
