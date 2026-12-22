@@ -1,5 +1,5 @@
 export const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{2,31}$/;
-export const MIN_PASSWORD_LENGTH = 6;
+export const MIN_PASSWORD_LENGTH = 10;
 // Sdílený Supabase projekt s Filmotékou → stejné účty (<username>@users.filmoteka.app)
 export const EMAIL_DOMAIN = "users.filmoteka.app";
 
