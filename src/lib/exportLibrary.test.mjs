@@ -46,3 +46,20 @@ test('buildCsvExport přidá UTF-8 BOM, správně escapuje uvozovky/čárky a sp
   assert.match(csv, /Dočteno,Ne,2,2026-11-10,"9,5",Kindle/);
   assert.match(csv, /"Skvělá ""oddechovka"",\ndoporučuji\."/);
 });
+
+test('buildCsvExport zneškodní vzorce v textech, čísla nechá čísly a JSON nemění', () => {
+  const books = ['=1+1', '+420', '-Pomlčka', '@SUM(A1)', '\ttab', '\rcr', '=HYPERLINK("http://x";"y")'].map(
+    (title, i) => ({ id: i, title, authors: ['=A'], series_index: -1.5, note: 'a = b' })
+  );
+  const lines = buildCsvExport({ books }).slice(1).split('\r\n');
+  assert.ok(lines[1].startsWith("'=1+1,'=A,"));
+  assert.ok(lines[2].startsWith("'+420,"));
+  assert.ok(lines[3].startsWith("'-Pomlčka,"));
+  assert.ok(lines[4].startsWith("'@SUM(A1),"));
+  assert.ok(lines[5].startsWith("'\ttab,"));
+  assert.ok(lines[6].startsWith(`"'\rcr",`));
+  assert.ok(lines[7].startsWith(`"'=HYPERLINK(""http://x"";""y"")",`));
+  assert.match(lines[1], /,-1\.5,/);
+  assert.ok(lines[1].endsWith(',a = b'));
+  assert.deepEqual(JSON.parse(buildJsonBackup({ books })).books, books);
+});

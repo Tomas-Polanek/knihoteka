@@ -1,7 +1,9 @@
 // Export uživatelské knihovny a historie čtení do JSON zálohy a CSV (UTF-8 BOM pro Excel).
 
 function escapeCsvCell(value) {
-  const str = value == null ? "" : String(value);
+  let str = value == null ? "" : String(value);
+  // Excel by text začínající těmito znaky spustil jako vzorec; čísla (i záporná) zůstávají čísly.
+  if (typeof value === "string" && /^[=+\-@\t\r]/.test(str)) str = `'${str}`;
   if (/[",\r\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
