@@ -35,6 +35,12 @@
   --destructive: #ff3b30;
   --success: #28cd56;
   --warning: #ff9500;
+  /* Čisté barvy jsou na světlém podkladu jako text nečitelné, akcent počítá accentText.mjs */
+  --accent-on-light: #0062cc;
+  --accent-text: var(--accent-on-light);
+  --success-text: #126a40;
+  --success-solid: #15803d;
+  --rating-text: #8a5a00;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -71,6 +77,10 @@
     --poster-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
     --scrollbar-thumb: rgba(255, 255, 255, 0.2);
     --scrollbar-thumb-hover: color-mix(in srgb, var(--accent) 75%, rgba(255, 255, 255, 0.45));
+    --accent-text: var(--accent);
+    --success-text: var(--success);
+    --success-solid: rgba(34, 197, 94, 0.94);
+    --rating-text: #f5b301;
   }
 }
 
@@ -107,6 +117,10 @@
   --poster-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
   --scrollbar-thumb: rgba(255, 255, 255, 0.2);
   --scrollbar-thumb-hover: color-mix(in srgb, var(--accent) 75%, rgba(255, 255, 255, 0.45));
+  --accent-text: var(--accent);
+  --success-text: var(--success);
+  --success-solid: rgba(34, 197, 94, 0.94);
+  --rating-text: #f5b301;
 }
 
 * {
@@ -342,7 +356,7 @@ textarea {
 }
 
 .sidebar-nav-item.active svg {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .sidebar-user-card {
@@ -530,7 +544,7 @@ textarea {
 
 .auth-message.info {
   background: color-mix(in srgb, var(--accent) 16%, transparent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .auth-buttons {
@@ -594,7 +608,7 @@ textarea {
 }
 
 .auth-forgot-link:hover {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* Header & Liquid Glass Controls */
@@ -718,7 +732,7 @@ textarea {
   border: 1px solid var(--glass-border);
   background: var(--glass-bg);
   box-shadow: var(--glass-highlight);
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
   font-size: 14px;
   padding: 7px 14px;
@@ -779,6 +793,12 @@ textarea {
   flex-shrink: 0;
 }
 
+.search-bar:focus-within,
+.sort-select-wrap:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
 .search-bar input {
   border: none;
   background: transparent;
@@ -814,6 +834,7 @@ textarea {
   border-radius: 9px;
   font-size: 14px;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 0.15s;
 }
@@ -993,7 +1014,7 @@ textarea {
   border: 1px solid var(--glass-border);
   background: var(--glass-bg);
   box-shadow: var(--glass-highlight);
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -1107,6 +1128,24 @@ a.ios-button-row {
   user-select: all;
 }
 
+.column-stretch {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.tag-filter-btn {
+  font-size: 12px;
+  padding: 5px 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tag-filter-btn[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
 .space-between {
   justify-content: space-between;
 }
@@ -1130,10 +1169,32 @@ a.ios-button-row {
   resize: vertical;
 }
 
+.form-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.form-field-short {
+  max-width: 110px;
+}
+
+.field-label {
+  display: block;
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.ios-input:focus-visible,
+.ios-textarea:focus-visible {
+  border-radius: 6px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
 .ios-select {
   border: none;
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 15px;
   font-weight: 600;
   outline: none;
@@ -1147,6 +1208,12 @@ a.ios-button-row {
   align-items: center;
   gap: 4px;
   padding: 0;
+}
+
+.select-trigger:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 3px;
+  border-radius: 6px;
 }
 
 .select-chevron {
@@ -1194,7 +1261,7 @@ a.ios-button-row {
 }
 
 .select-option.selected {
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
@@ -1294,7 +1361,7 @@ a.ios-button-row {
 
 .media-rating {
   font-size: 14px;
-  color: #f5b301;
+  color: var(--rating-text);
   font-weight: 600;
   margin-top: 2px;
 }
@@ -1323,7 +1390,7 @@ a.ios-button-row {
 }
 
 .accent-text {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .secondary-text {
@@ -1339,7 +1406,7 @@ a.ios-button-row {
 }
 
 .success-text {
-  color: var(--success);
+  color: var(--success-text);
 }
 
 .warning-text {
@@ -1584,8 +1651,14 @@ a.ios-button-row {
 
 .viewing-top-line {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
+}
+
+.viewing-date,
+.viewing-rating {
+  white-space: nowrap;
 }
 
 .viewing-date {
@@ -1594,7 +1667,7 @@ a.ios-button-row {
 
 .viewing-rating {
   font-weight: 600;
-  color: #f5b301;
+  color: var(--rating-text);
 }
 
 .flex-spacer {
@@ -1661,7 +1734,7 @@ a.ios-button-row {
 
 .person-chip-sub {
   font-size: 12px;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .selected-person-banner {
@@ -1716,7 +1789,7 @@ a.ios-button-row {
 
 .carousel-arrow-btn:hover {
   background: var(--glass-bg-subtle);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .jellyfin-cast-track {
@@ -1812,11 +1885,11 @@ a.ios-button-row {
 
 .pill-action-btn.success {
   background: rgba(52, 199, 89, 0.16);
-  color: var(--success);
+  color: var(--success-text);
 }
 
 .pill-action-btn.success.solid {
-  background: rgba(34, 197, 94, 0.94);
+  background: var(--success-solid);
   color: #fff;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
 }
@@ -1943,7 +2016,7 @@ a.ios-button-row {
 
 .calendar-day-num.today {
   font-weight: 800;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .calendar-poster-wrap {
@@ -2004,7 +2077,7 @@ a.ios-button-row {
   padding: 2px 9px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .changelog-item-row {
@@ -2049,14 +2122,18 @@ a.ios-button-row {
 }
 
 .tab-item.active {
-  color: var(--accent);
+  color: var(--accent-text);
   background: color-mix(in srgb, var(--accent) 15%, transparent);
   font-weight: 600;
 }
 
-/* Modals render inside .app-shell (its own stacking context), so the tab bar would cover them */
+/* Dialogs in Settings render inside .app-shell (its own stacking context), so the bars would cover them */
 body:has(.modal-backdrop) .tab-bar {
   display: none;
+}
+
+body:has(.modal-backdrop) .desktop-sidebar {
+  z-index: 0;
 }
 
 /* Modal & Alert */
@@ -2105,15 +2182,30 @@ body:has(.modal-backdrop) .tab-bar {
 .nav-btn {
   border: none;
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 16px;
   cursor: pointer;
   padding: 4px;
 }
 
 .nav-title {
+  margin: 0;
   font-weight: 700;
   font-size: 17px;
+}
+
+.modal-error {
+  padding: 11px 18px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+  background: color-mix(in srgb, var(--destructive) 18%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--destructive) 40%, transparent);
+}
+
+.modal-sheet:focus,
+.ios-alert:focus {
+  outline: none;
 }
 
 .modal-body {
@@ -2153,7 +2245,7 @@ body:has(.modal-backdrop) .tab-bar {
   flex: 1;
   border: none;
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-text);
   padding: 13px;
   font-size: 16px;
   cursor: pointer;
@@ -2196,7 +2288,7 @@ body:has(.modal-backdrop) .tab-bar {
 
 /* Edit action next to each viewing */
 .icon-subtle-btn.edit-btn {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* Date picker in the app's style (replaces the unthemeable native date popup) */
@@ -2204,7 +2296,7 @@ body:has(.modal-backdrop) .tab-bar {
   border: 1px solid var(--glass-border);
   background: var(--glass-bg-subtle);
   box-shadow: var(--glass-highlight);
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 15px;
   font-weight: 600;
   padding: 6px 12px;
@@ -2263,7 +2355,7 @@ body:has(.modal-backdrop) .tab-bar {
 }
 
 .date-picker-day.today {
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 700;
 }
 
@@ -2278,15 +2370,7 @@ body:has(.modal-backdrop) .tab-bar {
   cursor: default;
 }
 
-/* Barcode Scanner Modal (přes portal nad všemi modaly i tab-barem) */
-.modal-backdrop.scanner-backdrop {
-  z-index: 120;
-}
-
-.modal-sheet.scanner-sheet {
-  max-width: 520px;
-}
-
+/* Barcode Scanner Modal */
 .scanner-viewport {
   position: relative;
   width: 100%;
@@ -2579,12 +2663,12 @@ body:has(.modal-backdrop) .tab-bar {
 
 .reading-status-pill.reading {
   background: color-mix(in srgb, var(--accent) 20%, transparent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .reading-status-pill.finished {
   background: rgba(52, 199, 89, 0.16);
-  color: var(--success);
+  color: var(--success-text);
 }
 
 .reading-status-pill.abandoned {
@@ -2627,7 +2711,7 @@ body:has(.modal-backdrop) .tab-bar {
   border: 1px solid var(--glass-border);
   background: var(--glass-bg-subtle);
   box-shadow: var(--glass-highlight);
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 13px;
   font-weight: 600;
   padding: 6px 12px;
@@ -2804,9 +2888,15 @@ body:has(.modal-backdrop) .tab-bar {
   }
 
   .calendar-cell {
-    height: 52px;
+    height: 70px;
     padding: 4px 2px;
     border-radius: 9px;
+  }
+
+  /* Cover sets its size inline; the phone needs a smaller one */
+  .calendar-poster {
+    width: 28px !important;
+    height: 42px !important;
   }
 
   .calendar-month-header {
@@ -2931,7 +3021,7 @@ body:has(.modal-backdrop) .tab-bar {
   border-radius: 999px;
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-text);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
   margin-bottom: 18px;
@@ -2946,7 +3036,7 @@ body:has(.modal-backdrop) .tab-bar {
 }
 
 .landing-title-accent {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .landing-subtitle {
@@ -3172,7 +3262,7 @@ body:has(.modal-backdrop) .tab-bar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--accent);
+  color: var(--accent-text);
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
@@ -3209,7 +3299,7 @@ body:has(.modal-backdrop) .tab-bar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--accent);
+  color: var(--accent-text);
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
@@ -3252,7 +3342,7 @@ body:has(.modal-backdrop) .tab-bar {
 }
 
 .landing-footer a {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: none;
   font-weight: 500;
 }
@@ -3294,8 +3384,21 @@ body:has(.modal-backdrop) .tab-bar {
 }
 
 @media (max-width: 640px) {
-  .landing-hide-sm {
+  .landing-hide-sm,
+  .landing-version-pill {
     display: none;
+  }
+
+  .landing-header-inner {
+    padding: 12px 14px;
+  }
+
+  .landing-brand-name {
+    font-size: 16px;
+  }
+
+  .landing-login-btn {
+    white-space: nowrap;
   }
 
   .landing-main {
@@ -3336,5 +3439,81 @@ body:has(.modal-backdrop) .tab-bar {
   .landing-cta-primary,
   .landing-cta-secondary {
     width: 100% !important;
+  }
+}
+
+/* Dotykové ovládání: nejmenší tlačítka mají plochu aspoň 44 px (u řádkových prvků 40 px) */
+@media (pointer: coarse) {
+  .icon-danger-btn,
+  .icon-subtle-btn,
+  .icon-nav-btn,
+  .stepper-btn,
+  .view-toggle-btn {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .viewing-item-row {
+    gap: 0;
+    padding-right: 6px;
+  }
+
+  .clear-btn {
+    min-width: 44px;
+    min-height: 44px;
+    margin: -11px -12px -11px 0;
+    justify-content: center;
+  }
+
+  .nav-btn,
+  .segment-btn,
+  .text-toggle-btn,
+  .primary-action-btn,
+  .nav-back-btn,
+  .nav-action-btn,
+  .date-picker-value {
+    min-height: 44px;
+  }
+
+  .modal-navbar {
+    padding-top: 7px;
+    padding-bottom: 7px;
+  }
+
+  .ios-row .select-trigger {
+    min-height: 44px;
+    margin: -10px 0;
+  }
+
+  /* Klepnutí má fungovat na celém poli řazení, i na ikoně a okraji */
+  .sort-select-wrap .select-trigger {
+    min-height: 44px;
+    margin: -7px -13px -7px -34px;
+    padding: 0 13px 0 34px;
+  }
+
+  .stats-header-row .select-trigger {
+    min-height: 40px;
+  }
+
+  .quick-step-btn,
+  .pill-action-btn,
+  .secondary-pill-btn,
+  .cover-upload-btn,
+  .cover-upload-clear-btn {
+    min-height: 40px;
+  }
+
+  .swatch-btn {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+/* Na nejužších telefonech zbude v hlavičce jen přihlášení, odkaz na GitHub je i v úvodu stránky */
+@media (max-width: 350px) {
+  .landing-header .landing-ghost-btn {
+    display: none;
   }
 }
