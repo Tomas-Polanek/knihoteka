@@ -1,14 +1,17 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
-import { CheckCircle2, ChevronLeft, FileUp, Sparkles, Upload } from "lucide-react";
-import { getMyUserId, supabase } from "@/lib/supabase";
-import { BookFormat, BookSource, czechPlural, todayIsoString } from "@/lib/models";
+import { AlertTriangle, CheckCircle2, ChevronLeft, FileUp, Sparkles, Upload } from "lucide-react";
+import { getMyUserId, requireSession, supabase } from "@/lib/supabase";
+import { BookFormat, czechPlural, formatReadingDateCzech } from "@/lib/models";
+import { fetchAllRows } from "@/lib/fetchAllRows.mjs";
+import { ImportOptions, importBook, planReading, ReadingPlanOptions } from "@/lib/importBook.mjs";
 import { searchBooksApi } from "@/lib/bookSearch";
 import {
   ImportedBookItem,
   ImportFormat,
   markDuplicateImportItems,
+  MAX_QUOTES,
   parseImportText,
   validateImportFile,
 } from "@/lib/kindleImport.mjs";
@@ -27,14 +30,18 @@ function formatBadge(fmt: ImportFormat): string {
   }
 }
 
-function statusText(item: ImportedBookItem): string {
-  if (item.status === "finished") {
-    return item.finishedOn ? `Dočteno (${item.finishedOn})` : "Dočteno";
+function statusText(item: ImportedBookItem, options: ReadingPlanOptions): string {
+  const plan = planReading(item, options);
+  if (plan?.status === "finished") {
+    return `Dočteno (${formatReadingDateCzech(plan.finished_on, plan.date_precision)})`;
   }
-  if (item.status === "reading") return "Rozečteno";
+  if (plan) return "Rozečteno";
   if (item.wantToRead) return "Chci číst";
-  return "Knihovna";
+  return item.status === "finished" ? "Bez čtení (chybí datum)" : "Bez čtení";
 }
+
+const CURRENT_YEAR = new Date().getFullYear();
+const YEARS = Array.from({ length: 80 }, (_, i) => CURRENT_YEAR - i);
 
 export function ImportScreen({ onBack }: { onBack: () => void }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -47,6 +54,9 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
   const [enrichOnline, setEnrichOnline] = useState(true);
   const [defaultFormat, setDefaultFormat] = useState<BookFormat>("ebook");
 
+  const [unknownAs, setUnknownAs] = useState<"none" | "finished">("none");
+  const [undatedYear, setUndatedYear] = useState(0);
+
   const [importing, setImporting] = useState(false);
   const [progress, setProgress] = useState<{ current: number; total: number; title: string } | null>(
     null
@@ -54,8 +64,8 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
   const [summary, setSummary] = useState<{
     imported: number;
     skipped: number;
-    failed: number;
     enriched: number;
+    problems: { id: string; title: string; error: string }[];
   } | null>(null);
 
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
@@ -84,15 +94,21 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
       }
 
       const uid = await getMyUserId();
-      const { data: existing } = await supabase
-        .from("books")
-        .select("title, authors, isbn13")
-        .eq("user_id", uid);
-
-      const marked = markDuplicateImportItems(
-        parsed.items,
-        (existing as Array<{ title: string; authors?: string[]; isbn13?: string | null }>) ?? []
+      await requireSession();
+      const existing = await fetchAllRows<{
+        title: string;
+        authors: string[];
+        isbn13: string | null;
+      }>((from, to) =>
+        supabase
+          .from("books")
+          .select("title, authors, isbn13", { count: "exact" })
+          .eq("user_id", uid)
+          .order("id")
+          .range(from, to)
       );
+
+      const marked = markDuplicateImportItems(parsed.items, existing);
       setFileName(file.name);
       setDetectedFormat(parsed.format);
       setItems(marked);
@@ -103,6 +119,14 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
   }
 
   const selectedCount = selectedIds.size;
+  const planOptions: ReadingPlanOptions = { unknownAs, undatedYear: undatedYear || null };
+  const unknownCount = useMemo(() => items.filter((i) => !i.statusKnown).length, [items]);
+  const undatedCount = useMemo(
+    () =>
+      items.filter((i) => (i.statusKnown ? i.status : unknownAs) === "finished" && !i.finishedOn)
+        .length,
+    [items, unknownAs]
+  );
   const duplicateCount = useMemo(() => items.filter((i) => i.isDuplicate).length, [items]);
 
   function toggleItem(id: string) {
@@ -129,124 +153,41 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
     setSummary(null);
     setParseError(null);
 
+    const options: ImportOptions = { ...planOptions, enrich: enrichOnline, defaultFormat };
+    const inLibrary = new Set<string>();
+    const problems: { id: string; title: string; error: string }[] = [];
     let imported = 0;
     let skipped = 0;
-    let failed = 0;
     let enriched = 0;
 
-    for (let i = 0; i < toImport.length; i++) {
-      const item = toImport[i];
-      setProgress({ current: i + 1, total: toImport.length, title: item.title });
-
-      let coverUrl: string | null = null;
-      let genres: string[] = [];
-      let description: string | null = null;
-      let isbn13 = item.isbn13;
-      let pages = item.pages;
-      let publishYear = item.publishYear;
-      let publisher = item.publisher;
-      let authors = item.authors;
-      let cnb: string | null = null;
-      let olWorkKey: string | null = null;
-      let olEditionKey: string | null = null;
-      let source: BookSource = "manual";
-
-      if (enrichOnline) {
-        try {
-          const q = isbn13 || [item.title, item.authors[0]].filter(Boolean).join(" ");
-          if (q.length >= 2) {
-            const res = await searchBooksApi(q, 3);
-            const best = res.results[0];
-            if (best) {
-              coverUrl = best.coverUrl || null;
-              genres = (best.subjects || []).slice(0, 6);
-              description = best.description || null;
-              isbn13 = isbn13 || best.isbn13 || null;
-              pages = pages || best.pages || null;
-              publishYear = publishYear || best.publishYear || null;
-              publisher = publisher || best.publishers?.[0] || null;
-              if (authors.length === 0 && best.authors?.length) authors = best.authors;
-              cnb = best.cnb || null;
-              olWorkKey = best.workKey || null;
-              olEditionKey = best.editionKey || null;
-              if (best.usedSources.includes("knihovny")) source = "knihovny";
-              else if (best.usedSources.includes("google")) source = "google";
-              else if (best.usedSources.includes("openlibrary")) source = "openlibrary";
-              if (coverUrl || genres.length > 0 || description) enriched++;
-            }
-          }
-        } catch {
-          // Dílčí chyba vyhledávání neblokuje import knihy
-        }
+    try {
+      await requireSession();
+      for (let i = 0; i < toImport.length; i++) {
+        const item = toImport[i];
+        setProgress({ current: i + 1, total: toImport.length, title: item.title });
+        const result = await importBook(item, options, {
+          search: async (query) => (await searchBooksApi(query, 5)).results,
+          insertBook: (book) => supabase.from("books").insert(book).select("id").single(),
+          insertReading: (reading) => supabase.from("readings").insert(reading),
+          deleteBook: (id) => supabase.from("books").delete().eq("id", id),
+        });
+        if (result.outcome === "duplicate") skipped++;
+        else if (result.outcome !== "failed") imported++;
+        if (result.outcome !== "failed") inLibrary.add(item.id);
+        if (result.enriched) enriched++;
+        if (result.error) problems.push({ id: item.id, title: item.title, error: result.error });
       }
-
-      try {
-        const { data: inserted, error: insertErr } = await supabase
-          .from("books")
-          .insert({
-            source,
-            ol_work_key: olWorkKey,
-            ol_edition_key: olEditionKey,
-            isbn13,
-            cnb,
-            title: item.title,
-            authors,
-            publisher,
-            publish_year: publishYear,
-            pages,
-            language: "cze",
-            format: defaultFormat,
-            genres,
-            description,
-            cover_url: coverUrl,
-            want_to_read: item.wantToRead,
-            note: item.status === "none" ? item.note : null,
-          })
-          .select("id")
-          .single();
-
-        if (insertErr) {
-          if (insertErr.code === "23505") {
-            skipped++;
-            continue;
-          }
-          throw insertErr;
-        }
-
-        if (inserted?.id && (item.status === "finished" || item.status === "reading")) {
-          const isFinished = item.status === "finished";
-          const finishedOn = isFinished ? item.finishedOn || todayIsoString() : null;
-          const startedOn =
-            item.startedOn && (!finishedOn || item.startedOn <= finishedOn)
-              ? item.startedOn
-              : null;
-
-          await supabase.from("readings").insert({
-            book_id: inserted.id,
-            status: item.status,
-            started_on: startedOn,
-            finished_on: finishedOn,
-            date_precision: item.finishedOn ? "day" : "year",
-            place: item.place || "Kindle",
-            rating: item.rating,
-            note: item.note,
-          });
-        }
-
-        imported++;
-      } catch {
-        failed++;
-      }
-    }
-
-    setProgress(null);
-    setImporting(false);
-    setSummary({ imported, skipped, failed, enriched });
-    if (imported > 0) {
+      setSummary({ imported, skipped, enriched, problems });
+      // Neuložené knihy zůstanou vybrané, aby šly zkusit znovu.
       setItems((prev) =>
-        prev.map((it) => (selectedIds.has(it.id) ? { ...it, isDuplicate: true } : it))
+        prev.map((it) => (inLibrary.has(it.id) ? { ...it, isDuplicate: true } : it))
       );
-      setSelectedIds(new Set());
+      setSelectedIds((prev) => new Set([...prev].filter((id) => !inLibrary.has(id))));
+    } catch (err) {
+      setParseError(err instanceof Error ? err.message : "Import se nepodařilo spustit.");
+    } finally {
+      setProgress(null);
+      setImporting(false);
     }
   }
 
@@ -302,16 +243,31 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
         <div className="ios-section">
           <div className="ios-card">
             <div className="ios-row" style={{ gap: 10, alignItems: "flex-start" }}>
-              <CheckCircle2 size={20} style={{ color: "var(--success)", flexShrink: 0, marginTop: 2 }} />
+              {summary.problems.length > 0 ? (
+                <AlertTriangle size={20} style={{ color: "var(--warning)", flexShrink: 0, marginTop: 2 }} />
+              ) : (
+                <CheckCircle2 size={20} style={{ color: "var(--success)", flexShrink: 0, marginTop: 2 }} />
+              )}
               <div style={{ fontSize: 14, lineHeight: 1.5 }}>
-                <strong>Import dokončen:</strong> přidáno{" "}
+                <strong>
+                  {summary.problems.length > 0 ? "Import dokončen s chybami:" : "Import dokončen:"}
+                </strong> přidáno{" "}
                 <strong>
                   {summary.imported}{" "}
                   {czechPlural(summary.imported, "kniha", "knihy", "knih")}
                 </strong>
                 {summary.enriched > 0 && ` (${summary.enriched} s doplněnou obálkou/metadaty)`}
                 {summary.skipped > 0 && `, ${summary.skipped} přeskočeno (duplicita)`}
-                {summary.failed > 0 && `, ${summary.failed} chyb`}.
+                .
+                {summary.problems.length > 0 && (
+                  <ul className="error-text" style={{ margin: "8px 0 0", paddingLeft: 18 }}>
+                    {summary.problems.map((p) => (
+                      <li key={p.id}>
+                        {p.title}: {p.error}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             </div>
           </div>
@@ -379,6 +335,32 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
                   onChange={setDefaultFormat}
                 />
               </div>
+              {unknownCount > 0 && (
+                <div className="ios-row space-between">
+                  <span>{detectedFormat === "kindle-clippings" ? "Knihy s výpisky" : "Knihy z Amazonu"} uložit jako</span>
+                  <Select<"none" | "finished">
+                    value={unknownAs}
+                    options={[
+                      { value: "none", label: "Bez čtení" },
+                      { value: "finished", label: "Dočtené" },
+                    ]}
+                    onChange={setUnknownAs}
+                  />
+                </div>
+              )}
+              {undatedCount > 0 && (
+                <div className="ios-row space-between">
+                  <span>Dočtené bez data ({undatedCount})</span>
+                  <Select<number>
+                    value={undatedYear}
+                    options={[
+                      { value: 0, label: "Uložit bez čtení" },
+                      ...YEARS.map((y) => ({ value: y, label: `Rok ${y}` })),
+                    ]}
+                    onChange={setUndatedYear}
+                  />
+                </div>
+              )}
               <div className="ios-row space-between">
                 <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
                   <Sparkles size={15} className="accent-text" />
@@ -454,7 +436,10 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
                       <div className="secondary-text" style={{ fontSize: 12 }}>
                         {[
                           item.authors.join(", "),
-                          statusText(item),
+                          statusText(item, planOptions),
+                          item.quoteCount && item.quoteCount > MAX_QUOTES
+                            ? `uloží se ${MAX_QUOTES} z ${item.quoteCount} výpisků`
+                            : null,
                           item.rating ? `★ ${item.rating}/10` : null,
                         ]
                           .filter(Boolean)

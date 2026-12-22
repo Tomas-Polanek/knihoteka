@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  findMatchingCandidate,
   markDuplicateImportItems,
+  parseDateToIso,
+  parseKindleAuthors,
   parseImportText,
   validateImportFile,
 } from './kindleImport.mjs';
@@ -93,4 +96,120 @@ test('markDuplicateImportItems rozpozná duplicity podle ISBN i názvu+autora be
   assert.equal(marked[0].isDuplicate, true);
   assert.equal(marked[1].isDuplicate, true);
   assert.equal(marked[2].isDuplicate, false);
+});
+
+test('parseDateToIso čte česká, německá, anglická i americká data a odmítne neplatná', () => {
+  const cases = {
+    '5.11.2024': '2024-11-05',
+    '25. 11. 2024': '2024-11-25',
+    'pondělí 25. listopadu 2024 20:15:00': '2024-11-25',
+    'Montag, 4. März 2024 20:15:00': '2024-03-04',
+    'Added on Monday, November 25, 2024 12:15:00 AM': '2024-11-25',
+    'Added on Monday, 25 November 2024 23:59:00': '2024-11-25',
+    '11/25/2024': '2024-11-25',
+    '2024/11/15': '2024-11-15',
+    '2024-02-31': null,
+    '31.2.2024': null,
+    'Not Available': null,
+    '': null,
+  };
+  for (const [raw, expected] of Object.entries(cases)) assert.equal(parseDateToIso(raw), expected, raw);
+});
+
+test('parseDateToIso převede čas s časovou zónou na místní den', () => {
+  const original = process.env.TZ;
+  process.env.TZ = 'Europe/Prague';
+  try {
+    assert.equal(parseDateToIso('2024-11-25T23:30:00Z'), '2024-11-26');
+    assert.equal(parseDateToIso('2024-11-25 23:30:00 UTC'), '2024-11-26');
+    assert.equal(parseDateToIso('2024-11-25T23:30:00+0100'), '2024-11-25');
+    assert.equal(parseDateToIso('2024-11-25T10:00:00.000Z'), '2024-11-25');
+  } finally {
+    if (original === undefined) delete process.env.TZ;
+    else process.env.TZ = original;
+  }
+});
+
+test('parseKindleAuthors otočí příjmení a rozdělí více autorů', () => {
+  assert.deepEqual(parseKindleAuthors('Čapek, Karel'), ['Karel Čapek']);
+  assert.deepEqual(parseKindleAuthors('Tolkien, J. R. R.'), ['J. R. R. Tolkien']);
+  assert.deepEqual(parseKindleAuthors('Čapek, Karel;Čapek, Josef'), ['Karel Čapek', 'Josef Čapek']);
+  assert.deepEqual(parseKindleAuthors('Terry Pratchett, Neil Gaiman'), ['Terry Pratchett', 'Neil Gaiman']);
+  assert.deepEqual(parseKindleAuthors('Kurt Vonnegut, Jr.'), ['Kurt Vonnegut Jr.']);
+  assert.deepEqual(parseKindleAuthors('Karel Čapek'), ['Karel Čapek']);
+  assert.deepEqual(parseKindleAuthors(''), []);
+});
+
+test('knihy z výpisků a z Amazonu nejsou samy o sobě dočtené', () => {
+  const clip = parseImportText(
+    'Duna (Herbert, Frank)\n- Your Highlight | Added on Monday, November 25, 2024 8:00:00 PM\n\nCitát.\n==========',
+    'My Clippings.txt'
+  ).items[0];
+  assert.equal(clip.status, 'none');
+  assert.equal(clip.statusKnown, false);
+
+  const order = parseImportText('Product Name,Order Date\nDuna,2024-08-01', 'Kindle.csv').items[0];
+  assert.equal(order.statusKnown, false);
+  assert.equal(order.finishedOn, null, 'datum nákupu není datum dočtení');
+});
+
+test('Amazon CSV rozliší začátek a konec bez ohledu na pořadí sloupců', () => {
+  const csv = 'start_timestamp,end_timestamp,Product Name\n2024-08-01T10:00:00Z,2024-08-03T10:00:00Z,Duna';
+  const item = parseImportText(csv, 'Kindle.csv').items[0];
+  assert.equal(item.startedOn, '2024-08-01');
+  assert.equal(item.finishedOn, '2024-08-03');
+});
+
+test('Goodreads: rok tohoto vydání, vazba podle souboru a žádné vymyšlené místo', () => {
+  const head = 'Title,Author,Binding,Year Published,Original Publication Year,Exclusive Shelf\n';
+  const items = parseImportText(
+    head + 'Animal Farm,George Orwell,Paperback,2003,1945,read\nDuna,Frank Herbert,Kindle Edition,,1965,read\nHana,A. M.,,,,read',
+    'g.csv'
+  ).items;
+  assert.deepEqual(items.map((i) => i.publishYear), [2003, 1965, null]);
+  assert.deepEqual(items.map((i) => i.format), ['print', 'ebook', null]);
+  assert.ok(items.every((i) => i.place === null));
+});
+
+test('My Clippings: víc než 5 výpisků se neztratí beze stopy', () => {
+  const block = (i) => `Duna (Frank Herbert)\n- Your Highlight | Added on Monday, November 25, 2024\n\nCitát ${i}.\n==========\n`;
+  const item = parseImportText([1, 2, 3, 4, 5, 6, 7].map(block).join(''), 'My Clippings.txt').items[0];
+  assert.equal(item.quoteCount, 7);
+  assert.match(item.note, /5 z 7/);
+});
+
+test('knihy v cyrilici nesplynou a „Čapek, Karel“ je tentýž autor jako „Karel Čapek“', () => {
+  const block = (h) => `${h}\n- Your Highlight | Added on Monday, November 25, 2024\n\nX\n==========\n`;
+  const { items } = parseImportText(block('Идиот (Достоевский)') + block('Мать (Горький)'), 'My Clippings.txt');
+  assert.equal(items.length, 2);
+
+  const [dup, other] = markDuplicateImportItems(
+    [
+      { id: '1', title: 'Krakatit', authors: ['Karel Čapek'], isbn13: null },
+      { id: '2', title: 'Мать', authors: ['Горький'], isbn13: null },
+    ],
+    [
+      { title: 'Krakatit', authors: ['Čapek, Karel'], isbn13: null },
+      { title: 'Идиот', authors: ['Достоевский'], isbn13: null },
+    ]
+  );
+  assert.equal(dup.isDuplicate, true);
+  assert.equal(other.isDuplicate, false);
+});
+
+test('findMatchingCandidate vezme jen stejnou knihu, ne první výsledek', () => {
+  const c = (title, author, isbn13 = null) => ({ title, authors: author ? [author] : [], isbn13 });
+  const list = [
+    c('Duna: Mesiáš', 'Frank Herbert'),
+    c('Duna', 'Jiný Autor'),
+    c('Duna', ''),
+    c('Duna', 'Herbert, Frank', '9788024606835'),
+  ];
+  const item = (o) => ({ title: 'Duna', authors: ['Frank Herbert'], isbn13: null, ...o });
+  assert.equal(findMatchingCandidate(item(), list), list[3]);
+  assert.equal(findMatchingCandidate(item({ title: 'Duna (Duna, #1)' }), list), list[3]);
+  assert.equal(findMatchingCandidate(item({ title: 'Děti Duny' }), list), null);
+  assert.equal(findMatchingCandidate(item({ authors: [] }), list), null, 'bez autora si nejsme jistí');
+  assert.equal(findMatchingCandidate(item({ title: 'X', isbn13: '9788024606835' }), list), list[3]);
+  assert.equal(findMatchingCandidate(item({ isbn13: '9788027508112' }), list), null);
 });

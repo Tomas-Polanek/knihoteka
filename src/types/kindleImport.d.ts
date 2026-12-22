@@ -1,5 +1,6 @@
 declare module "@/lib/kindleImport.mjs" {
   export const MAX_IMPORT_FILE_BYTES: number;
+  export const MAX_QUOTES: number;
 
   export type ImportFormat =
     | "goodreads-csv"
@@ -21,7 +22,11 @@ declare module "@/lib/kindleImport.mjs" {
     finishedOn: string | null;
     rating: number | null;
     note: string | null;
-    format: "print" | "ebook" | "audio";
+    /** false = ze souboru nejde poznat, jestli je kniha dočtená */
+    statusKnown: boolean;
+    quoteCount?: number;
+    /** null = soubor formát neuvádí */
+    format: "print" | "ebook" | "audio" | null;
     place: string | null;
     isDuplicate?: boolean;
   }
