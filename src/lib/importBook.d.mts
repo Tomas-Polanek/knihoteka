@@ -15,15 +15,14 @@ export interface ImportOptions extends ReadingPlanOptions {
 
 export interface ImportDb {
   search: (query: string) => Promise<AggregatedBookCandidate[]>;
-  insertBook: (
-    book: Record<string, unknown>
-  ) => PromiseLike<{ data: { id: number } | null; error: unknown }>;
-  insertReading: (reading: NormalizedReadingPayload) => PromiseLike<{ error: unknown }>;
-  deleteBook: (id: number) => PromiseLike<{ error: unknown }>;
+  save: (
+    book: Record<string, unknown>,
+    readings: NormalizedReadingPayload[]
+  ) => PromiseLike<{ error: unknown }>;
 }
 
 export interface ImportResult {
-  outcome: "imported" | "duplicate" | "partial" | "failed";
+  outcome: "imported" | "duplicate" | "failed";
   enriched: boolean;
   error?: string;
 }

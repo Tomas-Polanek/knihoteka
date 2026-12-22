@@ -25,28 +25,38 @@ export function planReading(item, { unknownAs = 'none', undatedYear = null } = {
 
 function describeError(error) {
   if (isNetworkLikeError(error)) return 'Výpadek připojení.';
-  return error?.message || 'Neznámá chyba.';
+  if (error.code === '23514' && /relation "books"/.test(error.message)) {
+    return 'Údaje knihy (rok, počet stran nebo ISBN) nejsou v povoleném rozsahu.';
+  }
+  return mapReadingDbError(error);
 }
 
 async function call(fn) {
   try {
     return await fn();
   } catch (error) {
-    return { data: null, error };
+    return { error };
   }
 }
 
 /**
- * Uloží jednu knihu včetně čtení. Když se čtení neuloží, knihu zase smaže,
- * aby šel import položky zopakovat.
- * @returns {Promise<{ outcome: 'imported' | 'duplicate' | 'partial' | 'failed'; enriched: boolean; error?: string }>}
+ * Uloží jednu knihu včetně čtení, buď obojí, nebo nic.
+ * @returns {Promise<{ outcome: 'imported' | 'duplicate' | 'failed'; enriched: boolean; error?: string }>}
  */
 export async function importBook(item, options, db) {
   const plan = planReading(item, options);
+  const readings = [];
   if (plan) {
-    // Ověření před zápisem; skutečné ID knihy se doplní až po jejím vložení.
-    const check = normalizeReadingPayload({ ...plan, book_id: 1, place: item.place, rating: item.rating });
-    if (!check.ok) return { outcome: 'failed', enriched: false, error: check.error };
+    // Skutečné ID knihy doplní databáze.
+    const reading = normalizeReadingPayload({
+      ...plan,
+      book_id: 1,
+      place: item.place,
+      rating: item.rating,
+      note: item.note,
+    });
+    if (!reading.ok) return { outcome: 'failed', enriched: false, error: reading.error };
+    readings.push(reading.payload);
   }
 
   let best = null;
@@ -87,32 +97,12 @@ export async function importBook(item, options, db) {
   };
   const enriched = Boolean(book.cover_url || book.description || book.genres.length > 0);
 
-  let res = await call(() => db.insertBook(book));
-  if (res.error?.code === '23505' && !item.isbn13 && book.isbn13) {
+  let { error } = await call(() => db.save(book, readings));
+  if (error?.code === '23505' && !item.isbn13 && book.isbn13) {
     // Dohledané ISBN už patří jiné knize; tahle proto není duplicita.
-    res = await call(() => db.insertBook({ ...book, isbn13: null }));
+    ({ error } = await call(() => db.save({ ...book, isbn13: null }, readings)));
   }
-  if (res.error?.code === '23505') return { outcome: 'duplicate', enriched: false };
-  if (res.error || !res.data?.id) {
-    return { outcome: 'failed', enriched: false, error: describeError(res.error) };
-  }
-  if (!plan) return { outcome: 'imported', enriched };
-
-  const reading = normalizeReadingPayload({
-    ...plan,
-    book_id: res.data.id,
-    place: item.place,
-    rating: item.rating,
-    note: item.note,
-  });
-  const saved = reading.ok
-    ? await call(() => db.insertReading(reading.payload))
-    : { error: { message: reading.error } };
-  if (!saved.error) return { outcome: 'imported', enriched };
-
-  const reason = isNetworkLikeError(saved.error) ? 'Výpadek připojení.' : mapReadingDbError(saved.error);
-  const undone = await call(() => db.deleteBook(res.data.id));
-  return undone.error
-    ? { outcome: 'partial', enriched, error: `Kniha je uložená, ale bez čtení. ${reason}` }
-    : { outcome: 'failed', enriched: false, error: `Čtení se neuložilo. ${reason}` };
+  if (error?.code === '23505') return { outcome: 'duplicate', enriched: false };
+  if (error) return { outcome: 'failed', enriched: false, error: describeError(error) };
+  return { outcome: 'imported', enriched };
 }

@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { getMyUserId, supabase } from "@/lib/supabase";
+import { saveBooks } from "@/lib/saveBooks";
 import { Book, BookFormat, BookSource, todayIsoString } from "@/lib/models";
 import { BookSearchCandidate, searchBooksApi } from "@/lib/bookSearch";
 import { languageOptions, normalizeLanguage, pickLanguage } from "@/lib/bookLanguage.mjs";
@@ -438,27 +439,20 @@ export function AddBookModal({
           throw error;
         }
       } else {
-        const { data: inserted, error } = await supabase
-          .from("books")
-          .insert(bookPayload)
-          .select("id")
-          .single();
+        const { error } = await saveBooks([
+          {
+            book: bookPayload,
+            readings: startReadingNow
+              ? [{ status: "reading", started_on: todayIsoString() }]
+              : [],
+          },
+        ]);
 
         if (error) {
-          if (error.code === "23505") {
+          if ((error as { code?: string }).code === "23505") {
             throw new Error("Knihu s tímto ISBN-13 už v knihovně máš.");
           }
           throw error;
-        }
-
-        if (startReadingNow && inserted?.id) {
-          const { error: readErr } = await supabase.from("readings").insert({
-            book_id: inserted.id,
-            status: "reading",
-            started_on: todayIsoString(),
-            date_precision: "day",
-          });
-          if (readErr) throw readErr;
         }
       }
 

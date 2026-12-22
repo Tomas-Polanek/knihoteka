@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { saveBooks } from "@/lib/saveBooks";
 import { DEFAULT_PLACES, OTHER_PLACE } from "@/lib/account";
 import {
   Book,
@@ -221,6 +222,8 @@ export function ReadingModal({
     }
 
     setSaving(true);
+    const clearWantToRead =
+      book.want_to_read && shouldClearWantToRead(status, editing?.status ?? null);
     try {
       if (editing) {
         const { error } = await supabase
@@ -228,8 +231,21 @@ export function ReadingModal({
           .update(normalized.payload)
           .eq("id", editing.id);
         if (error) throw error;
+        if (clearWantToRead) {
+          const { error: bookErr } = await supabase
+            .from("books")
+            .update({ want_to_read: false })
+            .eq("id", book.id);
+          if (bookErr) throw bookErr;
+        }
       } else {
-        const { error } = await supabase.from("readings").insert(normalized.payload);
+        const { error } = await saveBooks([
+          {
+            book_id: book.id,
+            readings: [normalized.payload],
+            clear_want_to_read: clearWantToRead,
+          },
+        ]);
         if (error) throw error;
         if (normalized.payload.place && typeof window !== "undefined") {
           try {
@@ -238,14 +254,6 @@ export function ReadingModal({
             // ignore storage errors
           }
         }
-      }
-
-      if (book.want_to_read && shouldClearWantToRead(status, editing?.status ?? null)) {
-        const { error: bookErr } = await supabase
-          .from("books")
-          .update({ want_to_read: false })
-          .eq("id", book.id);
-        if (bookErr) throw bookErr;
       }
 
       onSaved();

@@ -34,12 +34,14 @@ import { AdminAPI, AdminUser } from "@/lib/admin";
 import { APP_VERSION, BUILD_NUMBER, IS_BETA, RELEASES } from "@/lib/changelog";
 import { Select } from "./Select";
 import { ImportScreen } from "./ImportScreen";
+import { RestoreScreen } from "./RestoreScreen";
 
 type SubScreen =
   | { type: "root" }
   | { type: "password" }
   | { type: "places" }
   | { type: "import" }
+  | { type: "restore" }
   | { type: "users" }
   | { type: "userDetail"; user: AdminUser; isLastAdmin: boolean }
   | { type: "userPassword"; user: AdminUser }
@@ -142,6 +144,12 @@ export function SettingsView({
 
   if (sub.type === "import") {
     return <ImportScreen onBack={() => setSub({ type: "root" })} />;
+  }
+
+  if (sub.type === "restore") {
+    return (
+      <RestoreScreen username={profile?.username ?? null} onBack={() => setSub({ type: "root" })} />
+    );
   }
 
   if (sub.type === "users") {
@@ -302,6 +310,14 @@ export function SettingsView({
               <Download size={17} className="accent-text" />
               <span>{exporting === "json" ? "Připravuji JSON…" : "Stáhnout zálohu (JSON)"}</span>
             </span>
+          </button>
+          <button
+            type="button"
+            className="ios-row ios-button-row space-between"
+            onClick={() => setSub({ type: "restore" })}
+          >
+            <span>Obnovit ze zálohy</span>
+            <ChevronRight size={18} className="chevron-icon" />
           </button>
           <button
             type="button"

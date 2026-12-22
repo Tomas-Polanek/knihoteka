@@ -4,6 +4,7 @@ import React, { useMemo, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, ChevronLeft, FileUp, Sparkles, Upload } from "lucide-react";
 import { getMyUserId, requireSession, supabase } from "@/lib/supabase";
 import { BookFormat, czechPlural, formatReadingDateCzech } from "@/lib/models";
+import { saveBooks } from "@/lib/saveBooks";
 import { fetchAllRows } from "@/lib/fetchAllRows.mjs";
 import { ImportOptions, importBook, planReading, ReadingPlanOptions } from "@/lib/importBook.mjs";
 import { searchBooksApi } from "@/lib/bookSearch";
@@ -167,9 +168,7 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
         setProgress({ current: i + 1, total: toImport.length, title: item.title });
         const result = await importBook(item, options, {
           search: async (query) => (await searchBooksApi(query, 5)).results,
-          insertBook: (book) => supabase.from("books").insert(book).select("id").single(),
-          insertReading: (reading) => supabase.from("readings").insert(reading),
-          deleteBook: (id) => supabase.from("books").delete().eq("id", id),
+          save: (book, readings) => saveBooks([{ book, readings }]),
         });
         if (result.outcome === "duplicate") skipped++;
         else if (result.outcome !== "failed") imported++;

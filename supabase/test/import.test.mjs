@@ -14,29 +14,9 @@ before(async () => {
 });
 beforeEach(() => env.db.exec('delete from public.books'));
 
-async function insert(table, row) {
-  const cols = Object.keys(row);
-  try {
-    const res = await env.as('authenticated', U, () =>
-      env.db.query(
-        `insert into public.${table} (${cols.join(',')}) values (${cols.map((_, i) => `$${i + 1}`).join(',')}) returning id`,
-        Object.values(row)
-      )
-    );
-    return { data: res.rows[0], error: null };
-  } catch (error) {
-    return { data: null, error };
-  }
-}
-
 const db = (over = {}) => ({
   search: async () => [],
-  insertBook: (b) => insert('books', b),
-  insertReading: (r) => insert('readings', r),
-  deleteBook: async (id) => {
-    await env.as('authenticated', U, () => env.db.query('delete from public.books where id = $1', [id]));
-    return { error: null };
-  },
+  save: (book, readings) => env.saveBooks(U, [{ book, readings }]),
   ...over,
 });
 
@@ -80,22 +60,21 @@ test('ISBN náhodného vydání jen z Open Library se nepřevezme', async () => 
   assert.equal((await rows('books'))[0].isbn13, null);
 });
 
-test('neuložené čtení se ohlásí, kniha nezůstane napůl a import jde zopakovat', async () => {
-  const insertReading = async () => ({ error: new TypeError('Failed to fetch') });
-  const res = await importBook(item(), OPTIONS, db({ insertReading }));
+test('výpadek se ohlásí, nic nezůstane napůl a import jde zopakovat', async () => {
+  const save = async () => ({ error: new TypeError('Failed to fetch') });
+  const res = await importBook(item(), OPTIONS, db({ save }));
   assert.equal(res.outcome, 'failed');
   assert.match(res.error, /Výpadek připojení/);
-  assert.equal((await rows('books')).length, 0);
 
   assert.equal((await importBook(item(), OPTIONS, db())).outcome, 'imported');
   assert.equal((await rows('readings')).length, 1);
 });
 
-test('když nejde vrátit ani kniha, uživatel se to dozví', async () => {
-  const fail = async () => ({ error: new TypeError('Failed to fetch') });
-  const res = await importBook(item(), OPTIONS, db({ insertReading: fail, deleteBook: fail }));
-  assert.equal(res.outcome, 'partial');
-  assert.match(res.error, /bez čtení/);
+test('kniha mimo povolený rozsah se ohlásí česky a neuloží se', async () => {
+  const res = await importBook(item({ publishYear: 900 }), OPTIONS, db());
+  assert.equal(res.outcome, 'failed');
+  assert.match(res.error, /Údaje knihy/);
+  assert.equal((await rows('books')).length, 0);
 });
 
 test('datum v budoucnosti nevloží ani knihu', async () => {

@@ -83,5 +83,17 @@ export async function setup(userIds) {
       await db.exec('reset role');
     }
   }
-  return { db, as };
+
+  /** Volání RPC save_books tak, jak ho vrací supabase-js. */
+  async function saveBooks(uid, items) {
+    try {
+      const res = await as('authenticated', uid, () =>
+        db.query('select public.save_books($1::jsonb) as ids', [JSON.stringify(items)])
+      );
+      return { data: res.rows[0].ids, error: null };
+    } catch (error) {
+      return { data: null, error };
+    }
+  }
+  return { db, as, saveBooks };
 }

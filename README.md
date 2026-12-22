@@ -80,6 +80,7 @@ Struktura:
    - `0003_storage_covers.sql` (Storage bucket `covers` s RLS podle `user_id`)
    - `0004_book_tags.sql` (štítky knih)
    - `0005_health.sql` (funkce `health()` pro keep-alive cron obou aplikací)
+   - `0006_save_books.sql` (funkce `save_books()`: kniha i čtení v jedné transakci; bez ní nejde přidat knihu ani čtení)
 2. Pokud sdílíš projekt s Filmotékou, účty i Edge Function `admin` už fungují automaticky.
 
 ---
