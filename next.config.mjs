@@ -1,15 +1,20 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  images: {
-    remotePatterns: [
-      { protocol: "https", hostname: "**.mzstatic.com" },
-      { protocol: "https", hostname: "books.google.com" },
-      { protocol: "https", hostname: "covers.openlibrary.org" },
-      { protocol: "https", hostname: "**.supabase.co" },
-    ],
-  },
+  // next/image se nepoužívá, veřejný optimalizátor by jen stahoval cizí obrázky.
+  images: { unoptimized: true },
   async headers() {
     return [
+      {
+        source: "/(.*)",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // Kameru potřebuje skener ISBN.
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
+        ],
+      },
       {
         source: "/sw.js",
         headers: [
