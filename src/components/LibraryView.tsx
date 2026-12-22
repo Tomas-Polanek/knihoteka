@@ -18,6 +18,7 @@ import { getMyUserId } from "@/lib/supabase";
 import { Book, czechPlural, formatLabel, Reading } from "@/lib/models";
 import {
   aggregateLibraryBooks,
+  booksOnList,
   BookWithSummary,
   extractAllTags,
   filterAndSortLibraryBooks,
@@ -34,6 +35,9 @@ import {
 } from "@/lib/offlineCache.mjs";
 import { BookCover } from "./BookCover";
 import { Select } from "./Select";
+import { errorText } from "@/lib/errorText.mjs";
+import { getNav, useNavEntry } from "@/lib/nav";
+import { useRememberedState } from "@/lib/useRememberedState";
 import { AddBookModal } from "./AddBookModal";
 import { BookDetailView } from "./BookDetailView";
 
@@ -103,15 +107,18 @@ export function LibraryView({
   const [loaded, setLoaded] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<LibraryFilterType>(mode === "want" ? "want" : "all");
-  const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const memoryKey = `${mode}-${userId}`;
+  const [search, setSearch] = useRememberedState(`${memoryKey}-search`, "");
+  const [filter, setFilter] = useRememberedState<LibraryFilterType>(
+    `${memoryKey}-filter`,
+    mode === "want" ? "want" : "all"
+  );
+  const [pickedTag, setSelectedTag] = useRememberedState<string | null>(`${memoryKey}-tag`, null);
   const [sort, setSort] = useState<LibrarySortType>("newest");
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [adding, setAdding] = useState(false);
-  const [selectedBookId, setSelectedBookId] = useState<number | null>(null);
+  const { id: navId, book: selectedBookId, y: savedScrollY = 0 } = useNavEntry();
 
-  const listScrollY = useRef(0);
   const mountedRef = useRef(true);
   const reqIdRef = useRef(0);
 
@@ -122,11 +129,6 @@ export function LibraryView({
       reqIdRef.current += 1;
     };
   }, []);
-
-  useEffect(() => {
-    setFilter(mode === "want" ? "want" : "all");
-    setSelectedBookId(null);
-  }, [mode]);
 
   useEffect(() => {
     try {
@@ -143,9 +145,11 @@ export function LibraryView({
     }
   }, []);
 
+  // Po návratu z jiné záložky je kam posouvat až po načtení knih.
   useEffect(() => {
-    window.scrollTo(0, selectedBookId != null ? 0 : listScrollY.current);
-  }, [selectedBookId]);
+    window.scrollTo(0, savedScrollY);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navId, loaded]);
 
   function changeSort(next: LibrarySortType) {
     setSort(next);
@@ -163,11 +167,6 @@ export function LibraryView({
     } catch {
       // ignore
     }
-  }
-
-  function openBook(b: Book) {
-    listScrollY.current = window.scrollY;
-    setSelectedBookId(b.id);
   }
 
   const load = useCallback(async () => {
@@ -225,7 +224,7 @@ export function LibraryView({
         setError("Jste offline a v zařízení zatím nejsou uložená data knihovny.");
         return;
       }
-      setError(e instanceof Error ? e.message : "Chyba při načítání knihovny.");
+      setError(errorText(e, "Chyba při načítání knihovny."));
     } finally {
       if (mountedRef.current && reqId === reqIdRef.current) {
         setLoaded(true);
@@ -252,7 +251,10 @@ export function LibraryView({
     [books, selectedBookId]
   );
 
-  const allTags = useMemo(() => extractAllTags(books), [books]);
+  const listBooks = useMemo(() => booksOnList(books, mode), [books, mode]);
+  const allTags = useMemo(() => extractAllTags(listBooks), [listBooks]);
+  // Vybraný štítek mohl mezitím zmizet s poslední knihou, pak by seznam nešel vrátit.
+  const selectedTag = allTags.some(({ tag }) => tag === pickedTag) ? pickedTag : null;
 
   const shown = useMemo(
     () =>
@@ -274,15 +276,10 @@ export function LibraryView({
         allBooks={books}
         places={places}
         userId={userId}
-        onBack={() => {
-          setSelectedBookId(null);
-          void load();
-        }}
+        backLabel={mode === "want" ? "Zpět na Chci číst" : undefined}
+        onBack={() => getNav().closeBook()}
         onChanged={() => void load()}
-        onSelectBook={(nextBook) => {
-          setSelectedBookId(nextBook.id);
-          window.scrollTo(0, 0);
-        }}
+        onSelectBook={(nextBook) => getNav().openBook(nextBook.id)}
       />
     );
   }
@@ -301,6 +298,7 @@ export function LibraryView({
           <div className="view-toggle" role="group" aria-label="Zobrazení">
             <button
               type="button"
+              aria-pressed={viewMode === "grid"}
               className={`view-toggle-btn ${viewMode === "grid" ? "active" : ""}`}
               onClick={() => changeViewMode("grid")}
               title="Mřížka"
@@ -310,6 +308,7 @@ export function LibraryView({
             </button>
             <button
               type="button"
+              aria-pressed={viewMode === "list"}
               className={`view-toggle-btn ${viewMode === "list" ? "active" : ""}`}
               onClick={() => changeViewMode("list")}
               title="Seznam"
@@ -333,6 +332,7 @@ export function LibraryView({
           <button
             type="button"
             className="primary-action-btn"
+            aria-label="Přidat knihu"
             onClick={() => setAdding(true)}
           >
             <Plus size={19} />
@@ -346,6 +346,7 @@ export function LibraryView({
           <Search size={17} className="search-icon" />
           <input
             type="text"
+            aria-label="Hledat v knihách"
             placeholder="Hledat podle názvu, autora, série nebo ISBN…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -369,6 +370,7 @@ export function LibraryView({
             <button
               key={id}
               type="button"
+              aria-pressed={filter === id}
               className={`segment-btn ${filter === id ? "active" : ""}`}
               onClick={() => setFilter(id)}
             >
@@ -390,20 +392,8 @@ export function LibraryView({
         >
           <button
             type="button"
-            className={`secondary-pill-btn ${selectedTag === null ? "active" : ""}`}
-            style={{
-              fontSize: 12,
-              padding: "5px 11px",
-              whiteSpace: "nowrap",
-              background:
-                selectedTag === null
-                  ? "color-mix(in srgb, var(--accent) 22%, transparent)"
-                  : undefined,
-              borderColor:
-                selectedTag === null
-                  ? "color-mix(in srgb, var(--accent) 50%, transparent)"
-                  : undefined,
-            }}
+            aria-pressed={selectedTag === null}
+            className="secondary-pill-btn tag-filter-btn"
             onClick={() => setSelectedTag(null)}
           >
             Všechny štítky
@@ -412,20 +402,8 @@ export function LibraryView({
             <button
               key={tag}
               type="button"
-              className="secondary-pill-btn"
-              style={{
-                fontSize: 12,
-                padding: "5px 11px",
-                whiteSpace: "nowrap",
-                background:
-                  selectedTag === tag
-                    ? "color-mix(in srgb, var(--accent) 22%, transparent)"
-                    : undefined,
-                borderColor:
-                  selectedTag === tag
-                    ? "color-mix(in srgb, var(--accent) 50%, transparent)"
-                    : undefined,
-              }}
+              aria-pressed={selectedTag === tag}
+              className="secondary-pill-btn tag-filter-btn"
               onClick={() => setSelectedTag(selectedTag === tag ? null : tag)}
             >
               #{tag} ({count})
@@ -444,7 +422,9 @@ export function LibraryView({
       {error && (
         <div className="ios-section">
           <div className="ios-card">
-            <div className="ios-row error-text">{error}</div>
+            <div role="alert" className="ios-row error-text">
+              {error}
+            </div>
           </div>
         </div>
       )}
@@ -457,18 +437,31 @@ export function LibraryView({
         <div className="empty-state">
           <BookOpen size={44} className="secondary-text" />
           <h3>
-            {search || (mode === "library" && filter !== "all")
+            {listBooks.length > 0
               ? "Žádná kniha neodpovídá filtru"
               : mode === "want"
               ? "Seznam „Chci číst“ je zatím prázdný"
               : "Knihovna je zatím prázdná"}
           </h3>
           <p className="secondary-text" style={{ maxWidth: 380 }}>
-            {search || (mode === "library" && filter !== "all")
-              ? "Zkus změnit hledaný výraz nebo přepnout filtr."
+            {listBooks.length > 0
+              ? "Zkus změnit hledaný výraz, filtr nebo štítek."
               : "Přidej první knihu vyhledáním podle názvu, autora, skenem čárového kódu nebo ručně."}
           </p>
-          {!search && (mode === "want" || filter === "all") && (
+          {listBooks.length > 0 ? (
+            <button
+              type="button"
+              className="secondary-pill-btn"
+              style={{ marginTop: 8 }}
+              onClick={() => {
+                setSearch("");
+                setSelectedTag(null);
+                if (mode === "library") setFilter("all");
+              }}
+            >
+              Zrušit filtry
+            </button>
+          ) : (
             <button
               type="button"
               className="primary-action-btn"
@@ -489,7 +482,7 @@ export function LibraryView({
               key={b.id}
               type="button"
               className="poster-card"
-              onClick={() => openBook(b)}
+              onClick={() => getNav().openBook(b.id)}
             >
               <div className="poster-card-artwork">
                 <BookCover
@@ -551,7 +544,7 @@ export function LibraryView({
                   key={b.id}
                   type="button"
                   className="ios-row ios-button-row media-row"
-                  onClick={() => openBook(b)}
+                  onClick={() => getNav().openBook(b.id)}
                 >
                   <BookCover
                     coverUrl={b.cover_url}

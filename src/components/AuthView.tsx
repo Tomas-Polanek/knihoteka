@@ -76,10 +76,13 @@ export function AuthView({ onClose }: AuthViewProps = {}) {
         }}
       >
         <div className="auth-field">
-          <label className="auth-label">Uživatelské jméno</label>
+          <label htmlFor="auth-username" className="auth-label">
+            Uživatelské jméno
+          </label>
           <div className="auth-input-wrap">
             <User size={18} className="auth-field-icon" />
             <input
+              id="auth-username"
               type="text"
               placeholder="např. bohumil"
               autoCapitalize="none"
@@ -93,10 +96,13 @@ export function AuthView({ onClose }: AuthViewProps = {}) {
         </div>
 
         <div className="auth-field">
-          <label className="auth-label">Heslo</label>
+          <label htmlFor="auth-password" className="auth-label">
+            Heslo
+          </label>
           <div className="auth-input-wrap">
             <Lock size={18} className="auth-field-icon" />
             <input
+              id="auth-password"
               type="password"
               placeholder="••••••••"
               autoComplete="current-password"
@@ -106,7 +112,11 @@ export function AuthView({ onClose }: AuthViewProps = {}) {
           </div>
         </div>
 
-        {error && <div className="auth-message error">{error}</div>}
+        {error && (
+          <div role="alert" className="auth-message error">
+            {error}
+          </div>
+        )}
 
         <div className="auth-buttons">
           <button type="submit" disabled={!canSubmit} className="btn-primary">

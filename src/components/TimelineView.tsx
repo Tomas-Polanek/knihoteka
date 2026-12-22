@@ -21,6 +21,7 @@ import {
   groupTimelineByYearAndMonth,
   partitionMonthCalendarItems,
   TimelineItem,
+  yearStatsLabels,
 } from "@/lib/timelineStats.mjs";
 import {
   isNetworkLikeError,
@@ -31,6 +32,9 @@ import {
   readOfflineCache,
   writeOfflineCache,
 } from "@/lib/offlineCache.mjs";
+import { errorText } from "@/lib/errorText.mjs";
+import { getNav, useNavEntry } from "@/lib/nav";
+import { useRememberedState } from "@/lib/useRememberedState";
 import { BookCover } from "./BookCover";
 import { BookDetailView } from "./BookDetailView";
 import { Select, SelectOption } from "./Select";
@@ -80,13 +84,22 @@ export function TimelineView({
   const [loaded, setLoaded] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [mode, setMode] = useState<Mode>("calendar");
+  const [mode, setMode] = useRememberedState<Mode>(`calendar-${userId}-mode`, "calendar");
 
-  const [selectedYear, setSelectedYear] = useState<number | "all">(currentYear);
-  const [calYear, setCalYear] = useState(currentYear);
-  const [calMonth, setCalMonth] = useState(now.getMonth() + 1);
-  const [selectedDay, setSelectedDay] = useState<string | null>(todayIsoString());
-  const [selectedBookId, setSelectedBookId] = useState<number | null>(null);
+  const [selectedYear, setSelectedYear] = useRememberedState<number | "all">(
+    `calendar-${userId}-stats`,
+    currentYear
+  );
+  const [calYear, setCalYear] = useRememberedState(`calendar-${userId}-year`, currentYear);
+  const [calMonth, setCalMonth] = useRememberedState(
+    `calendar-${userId}-month`,
+    now.getMonth() + 1
+  );
+  const [selectedDay, setSelectedDay] = useRememberedState<string | null>(
+    `calendar-${userId}-day`,
+    todayIsoString()
+  );
+  const { id: navId, book: selectedBookId, y: savedScrollY = 0 } = useNavEntry();
 
   const mountedRef = useRef(true);
   const reqIdRef = useRef(0);
@@ -99,6 +112,12 @@ export function TimelineView({
       reqIdRef.current += 1;
     };
   }, []);
+
+  // Po návratu z jiné záložky je kam posouvat až po načtení čtení.
+  useEffect(() => {
+    window.scrollTo(0, savedScrollY);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navId, loaded]);
 
   const load = useCallback(async () => {
     const reqId = ++reqIdRef.current;
@@ -183,7 +202,7 @@ export function TimelineView({
         setError("Jste offline a v zařízení zatím nejsou uložená data kalendáře.");
         return;
       }
-      setError(e instanceof Error ? e.message : "Chyba při načítání kalendáře.");
+      setError(errorText(e, "Chyba při načítání kalendáře."));
     } finally {
       if (mountedRef.current && reqId === reqIdRef.current) {
         setLoaded(true);
@@ -242,6 +261,11 @@ export function TimelineView({
         selectedYear === "all" ? null : selectedYear
       ),
     [timelineItems, selectedYear]
+  );
+
+  const statsLabels = yearStatsLabels(
+    yearStats,
+    selectedYear === "all" ? "celkem" : `v roce ${selectedYear}`
   );
 
   const extendedStats = useMemo(
@@ -322,15 +346,9 @@ export function TimelineView({
         places={places}
         userId={userId}
         backLabel="Zpět do kalendáře"
-        onBack={() => {
-          setSelectedBookId(null);
-          void load();
-        }}
+        onBack={() => getNav().closeBook()}
         onChanged={() => void load()}
-        onSelectBook={(nextBook) => {
-          setSelectedBookId(nextBook.id);
-          window.scrollTo(0, 0);
-        }}
+        onSelectBook={(nextBook) => getNav().openBook(nextBook.id)}
       />
     );
   }
@@ -353,6 +371,7 @@ export function TimelineView({
           <div className="segmented-control compact-segments">
             <button
               type="button"
+              aria-pressed={mode === "calendar"}
               className={`segment-btn ${mode === "calendar" ? "active" : ""}`}
               onClick={() => setMode("calendar")}
             >
@@ -360,6 +379,7 @@ export function TimelineView({
             </button>
             <button
               type="button"
+              aria-pressed={mode === "timeline"}
               className={`segment-btn ${mode === "timeline" ? "active" : ""}`}
               onClick={() => setMode("timeline")}
             >
@@ -384,7 +404,9 @@ export function TimelineView({
       {error && (
         <div className="ios-section">
           <div className="ios-card">
-            <div className="ios-row error-text">{error}</div>
+            <div role="alert" className="ios-row error-text">
+              {error}
+            </div>
           </div>
         </div>
       )}
@@ -407,11 +429,7 @@ export function TimelineView({
             <div className="stat-label">Dočteno</div>
             <div className="stat-value">{yearStats.finishedCount}</div>
             <div className="stat-sub">
-              {yearStats.uniqueBooksCount !== yearStats.finishedCount
-                ? `${yearStats.uniqueBooksCount} unikátních`
-                : selectedYear === "all"
-                ? "celkem"
-                : `v roce ${selectedYear}`}
+              {statsLabels.finished}
             </div>
           </div>
 
@@ -421,11 +439,7 @@ export function TimelineView({
               {yearStats.totalPages.toLocaleString("cs-CZ")}
             </div>
             <div className="stat-sub">
-              {yearStats.finishedCount === 0
-                ? "—"
-                : yearStats.booksWithPagesCount < yearStats.finishedCount
-                ? `z ${yearStats.booksWithPagesCount} z ${yearStats.finishedCount} knih`
-                : "ze všech knih"}
+              {statsLabels.pages}
             </div>
           </div>
 
@@ -437,9 +451,7 @@ export function TimelineView({
                 : "—"}
             </div>
             <div className="stat-sub">
-              {yearStats.ratedCount > 0
-                ? `${yearStats.ratedCount} hodnoceno`
-                : "bez hodnocení"}
+              {statsLabels.rating}
             </div>
           </div>
         </div>
@@ -448,6 +460,7 @@ export function TimelineView({
           <div style={{ marginTop: 10 }}>
             <button
               type="button"
+              aria-expanded={showYearInReview}
               className="secondary-pill-btn"
               style={{ width: "100%", justifyContent: "center", fontSize: 13 }}
               onClick={() => setShowYearInReview((v) => !v)}
@@ -615,6 +628,14 @@ export function TimelineView({
                     <button
                       key={iso}
                       type="button"
+                      aria-pressed={isSelected}
+                      aria-label={
+                        dayItems.length > 0
+                          ? `${formatDayCzech(iso)}, dočteno: ${dayItems
+                              .map((item) => item.book.title)
+                              .join(", ")}`
+                          : formatDayCzech(iso)
+                      }
                       className={`calendar-cell ${isSelected ? "selected" : ""}`}
                       onClick={() => setSelectedDay(iso)}
                     >
@@ -628,6 +649,7 @@ export function TimelineView({
                             title={first.book.title}
                             author={first.book.authors?.[0]}
                             size="mini"
+                            className="calendar-poster"
                           />
                           {dayItems.length > 1 && (
                             <span className="calendar-count-badge">
@@ -656,7 +678,7 @@ export function TimelineView({
                         key={item.reading.id}
                         type="button"
                         className="ios-row ios-button-row media-row"
-                        onClick={() => setSelectedBookId(item.book.id)}
+                        onClick={() => getNav().openBook(item.book.id)}
                       >
                         <BookCover
                           coverUrl={item.book.cover_url}
@@ -698,7 +720,7 @@ export function TimelineView({
                       key={item.reading.id}
                       type="button"
                       className="ios-row ios-button-row media-row"
-                      onClick={() => setSelectedBookId(item.book.id)}
+                      onClick={() => getNav().openBook(item.book.id)}
                     >
                       <BookCover
                         coverUrl={item.book.cover_url}
@@ -762,7 +784,7 @@ export function TimelineView({
                       key={item.reading.id}
                       type="button"
                       className="ios-row ios-button-row media-row"
-                      onClick={() => setSelectedBookId(item.book.id)}
+                      onClick={() => getNav().openBook(item.book.id)}
                     >
                       <BookCover
                         coverUrl={item.book.cover_url}

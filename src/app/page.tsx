@@ -4,14 +4,16 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Bookmark, BookOpen, Calendar, Settings, Sparkles, UserCheck } from "lucide-react";
 import { getStoredUserId, isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { DEFAULT_PLACES, Profile, roleLabel } from "@/lib/account";
+import { accentTextOnLight } from "@/lib/accentText.mjs";
+import { getNav, useNavEntry } from "@/lib/nav";
 import { ACCENTS, AccentOption, formatDayCzech, ThemeOption } from "@/lib/models";
 import { APP_VERSION, IS_BETA, RELEASES } from "@/lib/changelog";
 import { LandingPage } from "@/components/LandingPage";
 import { SettingsView } from "@/components/SettingsView";
 import { LibraryView } from "@/components/LibraryView";
 import { TimelineView } from "@/components/TimelineView";
-
-type TabId = "library" | "want" | "calendar" | "settings";
+import { Modal } from "@/components/Modal";
+import type { TabId } from "@/lib/navHistory.mjs";
 
 const SESSION_CACHE_KEYS = [
   "knihoteka_cached_library",
@@ -54,7 +56,7 @@ export default function HomePage() {
   const [userId, setUserId] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
-  const [tab, setTab] = useState<TabId>("library");
+  const { tab } = useNavEntry();
 
   const [theme, setTheme] = useState<ThemeOption>("system");
   const [accent, setAccent] = useState<AccentOption>("blue");
@@ -84,6 +86,7 @@ export default function HomePage() {
   useEffect(() => {
     const found = ACCENTS.find((a) => a.id === accent) ?? ACCENTS[0];
     document.documentElement.style.setProperty("--accent", found.hex);
+    document.documentElement.style.setProperty("--accent-on-light", accentTextOnLight(found.hex));
     localStorage.setItem("accent", accent);
   }, [accent]);
 
@@ -106,7 +109,7 @@ export default function HomePage() {
         clearClientCaches();
         setProfile(null);
         setProfileError(null);
-        setTab("library");
+        getNav().reset();
       }
       setSignedIn(uid != null);
       setUserId(uid);
@@ -143,6 +146,15 @@ export default function HomePage() {
     window.addEventListener("online", onOnline);
     return () => window.removeEventListener("online", onOnline);
   }, [loadProfile]);
+
+  // Posun obnovují obrazovky samy, prohlížeč by ho po „Zpět“ nastavil dřív, než jsou načtené.
+  useEffect(() => {
+    if (!signedIn) return;
+    window.history.scrollRestoration = "manual";
+    return () => {
+      window.history.scrollRestoration = "auto";
+    };
+  }, [signedIn]);
 
   useEffect(() => {
     if (!signedIn) return;
@@ -191,7 +203,7 @@ export default function HomePage() {
       <div className="cinema-ambient-bg" aria-hidden="true" />
 
       <aside className="desktop-sidebar">
-        <div className="sidebar-brand" onClick={() => setTab("library")}>
+        <div className="sidebar-brand" onClick={() => getNav().openTab("library")}>
           <span className="app-icon sidebar-logo">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/icon.svg" alt="Knihotéka" />
@@ -204,13 +216,14 @@ export default function HomePage() {
           </div>
         </div>
 
-        <nav className="sidebar-nav">
+        <nav className="sidebar-nav" aria-label="Hlavní navigace">
           {navItems.map((item) => (
             <button
               key={item.id}
               type="button"
+              aria-current={tab === item.id ? "page" : undefined}
               className={`sidebar-nav-item ${tab === item.id ? "active" : ""}`}
-              onClick={() => setTab(item.id)}
+              onClick={() => getNav().openTab(item.id)}
             >
               {item.icon}
               <span>{item.label}</span>
@@ -222,7 +235,7 @@ export default function HomePage() {
           <button
             type="button"
             className="sidebar-user-card"
-            onClick={() => setTab("settings")}
+            onClick={() => getNav().openTab("settings")}
           >
             <div className="sidebar-user-avatar">
               {profile.username.slice(0, 2).toUpperCase()}
@@ -278,13 +291,14 @@ export default function HomePage() {
         </main>
       </div>
 
-      <nav className="tab-bar">
+      <nav className="tab-bar" aria-label="Hlavní navigace">
         {navItems.map((item) => (
           <button
             key={item.id}
             type="button"
+            aria-current={tab === item.id ? "page" : undefined}
             className={`tab-item ${tab === item.id ? "active" : ""}`}
-            onClick={() => setTab(item.id)}
+            onClick={() => getNav().openTab(item.id)}
           >
             {item.icon}
             <span>{item.label}</span>
@@ -293,39 +307,29 @@ export default function HomePage() {
       </nav>
 
       {showWhatsNew && currentRelease && (
-        <div className="modal-backdrop" onClick={() => setShowWhatsNew(false)}>
-          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-navbar">
-              <span className="nav-btn-placeholder" />
-              <div className="nav-title">Co je nového</div>
-              <button
-                type="button"
-                className="nav-btn bold"
-                onClick={() => setShowWhatsNew(false)}
-              >
-                Hotovo
-              </button>
+        <Modal
+          title="Co je nového"
+          closeLabel="Hotovo"
+          closeOnRight
+          onClose={() => setShowWhatsNew(false)}
+        >
+          <div className="ios-section">
+            <div className="ios-section-header space-between">
+              <span>Verze {currentRelease.version}</span>
+              {currentRelease.date && (
+                <span>{formatDayCzech(currentRelease.date)}</span>
+              )}
             </div>
-            <div className="modal-body">
-              <div className="ios-section">
-                <div className="ios-section-header space-between">
-                  <span>Verze {currentRelease.version}</span>
-                  {currentRelease.date && (
-                    <span>{formatDayCzech(currentRelease.date)}</span>
-                  )}
+            <div className="ios-card">
+              {currentRelease.items.map((item, idx) => (
+                <div key={idx} className="ios-row changelog-item-row">
+                  <Sparkles size={15} className="accent-text shrink-0" />
+                  <span>{item}</span>
                 </div>
-                <div className="ios-card">
-                  {currentRelease.items.map((item, idx) => (
-                    <div key={idx} className="ios-row changelog-item-row">
-                      <Sparkles size={15} className="accent-text shrink-0" />
-                      <span>{item}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              ))}
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

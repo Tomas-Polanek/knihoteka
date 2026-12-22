@@ -29,6 +29,7 @@ import {
 } from "@/lib/models";
 import {
   computeBookReadingStats,
+  computeProgressPct,
   mapReadingDbError,
   normalizeReadingPayload,
   sortReadingsForDetail,
@@ -43,9 +44,14 @@ import {
   OFFLINE_READINGS_CACHE_KEY,
   readOfflineCache,
 } from "@/lib/offlineCache.mjs";
+import { languageLabel } from "@/lib/bookLanguage.mjs";
+import { errorText } from "@/lib/errorText.mjs";
+import { createLatestSaver, LatestSaver } from "@/lib/latestSaver.mjs";
+import { searchOutcome, sourceLabel } from "@/lib/searchOutcome.mjs";
 import { deleteBookCoverByUrl, uploadBookCover } from "@/lib/coverUpload";
 import { searchBooksApi } from "@/lib/bookSearch";
 import { BookCover } from "./BookCover";
+import { ConfirmDialog, Modal } from "./Modal";
 import { ReadingModal } from "./ReadingModal";
 import { AddBookModal } from "./AddBookModal";
 
@@ -92,6 +98,7 @@ export function BookDetailView({
   const [quickPctText, setQuickPctText] = useState("");
   const [savingProgress, setSavingProgress] = useState(false);
   const [progressMsg, setProgressMsg] = useState<string | null>(null);
+  const [progressError, setProgressError] = useState<string | null>(null);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [coverActionError, setCoverActionError] = useState<string | null>(null);
   const [coverPickerOpen, setCoverPickerOpen] = useState(false);
@@ -139,6 +146,7 @@ export function BookDetailView({
       setSavingProgress(false);
       setExpandedDesc(false);
       setProgressMsg(null);
+      setProgressError(null);
       setUploadingCover(false);
       setCoverActionError(null);
       setIsOffline(false);
@@ -266,42 +274,24 @@ export function BookDetailView({
   const stats = useMemo(() => computeBookReadingStats(readings), [readings]);
   const activeReading = stats.activeReading;
 
-  useEffect(() => {
-    if (activeReading) {
-      setQuickPagesText(
-        activeReading.progress_pages != null ? String(activeReading.progress_pages) : ""
-      );
-      if (activeReading.progress_pct != null) {
-        setQuickPctText(String(activeReading.progress_pct));
-      } else if (
-        activeReading.progress_pages != null &&
-        bookDetail.pages &&
-        bookDetail.pages > 0
-      ) {
-        const pct = Math.min(
-          100,
-          Math.max(0, Math.round((activeReading.progress_pages / bookDetail.pages) * 100))
-        );
-        setQuickPctText(String(pct));
-      } else {
-        setQuickPctText("");
-      }
-    } else {
-      setQuickPagesText("");
-      setQuickPctText("");
-    }
-  }, [activeReading, bookDetail.pages]);
+  const activeProgressPct = activeReading
+    ? computeProgressPct(activeReading, bookDetail.pages) ?? 0
+    : 0;
 
-  const activeProgressPct = useMemo(() => {
-    if (!activeReading) return 0;
-    if (activeReading.progress_pct != null) return activeReading.progress_pct;
-    if (activeReading.progress_pages != null && bookDetail.pages && bookDetail.pages > 0) {
-      return Math.min(
-        100,
-        Math.max(0, Math.round((activeReading.progress_pages / bookDetail.pages) * 100))
-      );
-    }
-    return 0;
+  // Rozepsaná hodnota mimo render, aby druhé rychlé klepnutí navázalo na první.
+  const quickPagesRef = useRef("");
+
+  function showStoredProgress(reading: Reading | null) {
+    const pct = reading ? computeProgressPct(reading, bookDetail.pages) : null;
+    quickPagesRef.current =
+      reading?.progress_pages != null ? String(reading.progress_pages) : "";
+    setQuickPagesText(quickPagesRef.current);
+    setQuickPctText(pct != null ? String(pct) : "");
+  }
+
+  useEffect(() => {
+    if (!progressSaverRef.current?.isBusy()) showStoredProgress(activeReading);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeReading, bookDetail.pages]);
 
   const seriesBooks = useMemo(() => {
@@ -320,13 +310,15 @@ export function BookDetailView({
       );
     }
     parts.push(formatLabel(bookDetail.format));
-    if (bookDetail.language) parts.push(bookDetail.language.toUpperCase());
+    if (bookDetail.language) parts.push(languageLabel(bookDetail.language));
     return parts.join(" · ");
   }, [bookDetail]);
 
   function handleQuickPagesChange(val: string) {
+    quickPagesRef.current = val;
     setQuickPagesText(val);
     setProgressMsg(null);
+    setProgressError(null);
     const synced = syncProgressFromPages(val, bookDetail.pages);
     if (synced.progress_pct !== undefined) {
       setQuickPctText(synced.progress_pct != null ? String(synced.progress_pct) : "");
@@ -336,23 +328,61 @@ export function BookDetailView({
   function handleQuickPctChange(val: string) {
     setQuickPctText(val);
     setProgressMsg(null);
+    setProgressError(null);
     const synced = syncProgressFromPct(val, bookDetail.pages);
     if (synced.progress_pages !== undefined) {
-      setQuickPagesText(synced.progress_pages != null ? String(synced.progress_pages) : "");
+      quickPagesRef.current =
+        synced.progress_pages != null ? String(synced.progress_pages) : "";
+      setQuickPagesText(quickPagesRef.current);
     }
   }
 
   function bumpQuickPages(delta: number) {
-    const current = Number(quickPagesText || 0);
+    const current = Number(quickPagesRef.current || 0);
     const base = Number.isFinite(current) && current >= 0 ? current : 0;
-    const rawNext = base + delta;
-    const next = bookDetail.pages ? Math.min(bookDetail.pages, rawNext) : rawNext;
+    const next = bookDetail.pages ? Math.min(bookDetail.pages, base + delta) : base + delta;
     handleQuickPagesChange(String(next));
+    const pct = syncProgressFromPages(next, bookDetail.pages).progress_pct;
+    saveProgress(String(next), pct != null ? String(pct) : "", true);
   }
 
-  async function saveQuickProgress() {
-    if (!activeReading || savingProgress) return;
+  type ProgressWrite = {
+    reading: Reading;
+    progress: Pick<Reading, "progress_pages" | "progress_pct">;
+    /** Klepnutí na „+10“ po chybě vrátí uložený stav, ručně zadané číslo v poli zůstane. */
+    revertOnError: boolean;
+  };
+  const progressSaverRef = useRef<LatestSaver<ProgressWrite> | null>(null);
+  const lastWriteRef = useRef<ProgressWrite | null>(null);
+
+  function progressSettled({ saved, error: err }: { saved?: ProgressWrite; error?: unknown }) {
+    if (!mountedRef.current) {
+      if (saved) onChanged();
+      return;
+    }
+    setSavingProgress(false);
+    const last = lastWriteRef.current!;
+    const stored = saved ? { ...saved.reading, ...saved.progress } : last.reading;
+    if (saved) {
+      setReadings((prev) =>
+        prev.map((r) => (r.id === stored.id ? { ...r, ...saved.progress } : r))
+      );
+      onChanged();
+    }
+    if (err) {
+      setProgressError(`Postup se neuložil. ${mapReadingDbError(err)}`);
+      if (last.revertOnError) showStoredProgress(stored);
+    } else {
+      setProgressMsg("Průběh uložen.");
+    }
+  }
+  const progressSettledRef = useRef(progressSettled);
+  progressSettledRef.current = progressSettled;
+
+  function saveProgress(pagesText: string, pctText: string, revertOnError: boolean) {
+    if (!activeReading) return;
     setProgressMsg(null);
+    setProgressError(null);
 
     const normalized = normalizeReadingPayload(
       {
@@ -361,8 +391,8 @@ export function BookDetailView({
         started_on: activeReading.started_on,
         finished_on: null,
         date_precision: "day",
-        progress_pages: quickPagesText,
-        progress_pct: quickPctText,
+        progress_pages: pagesText,
+        progress_pct: pctText,
         place: activeReading.place,
         rating: activeReading.rating,
         note: activeReading.note,
@@ -375,29 +405,31 @@ export function BookDetailView({
     );
 
     if (!normalized.ok) {
-      setError(normalized.error);
+      setProgressError(normalized.error);
       return;
     }
 
+    progressSaverRef.current ??= createLatestSaver<ProgressWrite>(
+      async ({ reading, progress }) => {
+        const { error: err } = await supabase
+          .from("readings")
+          .update(progress)
+          .eq("id", reading.id);
+        if (err) throw err;
+      },
+      { onSettled: (result) => progressSettledRef.current(result) }
+    );
+    const write: ProgressWrite = {
+      reading: activeReading,
+      progress: {
+        progress_pages: normalized.payload.progress_pages,
+        progress_pct: normalized.payload.progress_pct,
+      },
+      revertOnError,
+    };
+    lastWriteRef.current = write;
     setSavingProgress(true);
-    setError(null);
-    try {
-      const { error: err } = await supabase
-        .from("readings")
-        .update({
-          progress_pages: normalized.payload.progress_pages,
-          progress_pct: normalized.payload.progress_pct,
-        })
-        .eq("id", activeReading.id);
-      if (err) throw err;
-      setProgressMsg("Průběh uložen.");
-      await loadReadings();
-      onChanged();
-    } catch (e) {
-      setError(mapReadingDbError(e));
-    } finally {
-      setSavingProgress(false);
-    }
+    progressSaverRef.current.push(write);
   }
 
   async function toggleWantToRead() {
@@ -411,7 +443,7 @@ export function BookDetailView({
     if (err) {
       if (mountedRef.current && activeBookIdRef.current === targetBookId) {
         setBookDetail((prev) => ({ ...prev, want_to_read: !next }));
-        setError(err.message);
+        setError(errorText(err, "Změnu se nepodařilo uložit."));
       }
       return;
     }
@@ -489,9 +521,7 @@ export function BookDetailView({
         activeBookIdRef.current === targetBookId &&
         seq === coverOpSeqRef.current
       ) {
-        setCoverActionError(
-          err instanceof Error ? err.message : "Nepodařilo se nahrát vlastní obálku."
-        );
+        setCoverActionError(errorText(err, "Nepodařilo se nahrát vlastní obálku."));
       }
     } finally {
       if (
@@ -542,9 +572,7 @@ export function BookDetailView({
         activeBookIdRef.current === targetBookId &&
         seq === coverOpSeqRef.current
       ) {
-        setCoverActionError(
-          err instanceof Error ? err.message : "Nepodařilo se odstranit vlastní obálku."
-        );
+        setCoverActionError(errorText(err, "Nepodařilo se odstranit vlastní obálku."));
       }
     } finally {
       if (
@@ -579,10 +607,14 @@ export function BookDetailView({
       }
       setCoverCandidates(list);
       if (list.length === 0) {
-        setCoverPickerError("Pro tuto knihu nebyly nalezeny žádné online obálky.");
+        setCoverPickerError(
+          searchOutcome(res).kind === "failed"
+            ? "Katalogy knih teď neodpovídají. Zkus to za chvíli znovu."
+            : "Pro tuto knihu nebyly nalezeny žádné online obálky."
+        );
       }
     } catch (e) {
-      setCoverPickerError(e instanceof Error ? e.message : "Nepodařilo se vyhledat obálky.");
+      setCoverPickerError(errorText(e, "Nepodařilo se vyhledat obálky."));
     } finally {
       setCoverPickerLoading(false);
     }
@@ -607,7 +639,7 @@ export function BookDetailView({
       setCoverPickerOpen(false);
       onChanged();
     } catch (e) {
-      setCoverActionError(e instanceof Error ? e.message : "Nepodařilo se uložit obálku.");
+      setCoverActionError(errorText(e, "Nepodařilo se uložit obálku."));
     } finally {
       setUploadingCover(false);
     }
@@ -627,7 +659,7 @@ export function BookDetailView({
       onChanged();
       onBack();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Nepodařilo se smazat knihu.");
+      setError(errorText(e, "Nepodařilo se smazat knihu."));
       setConfirmDeleteBook(false);
     } finally {
       setDeletingBook(false);
@@ -729,7 +761,7 @@ export function BookDetailView({
                       style={{
                         background: "color-mix(in srgb, var(--accent) 18%, transparent)",
                         borderColor: "color-mix(in srgb, var(--accent) 40%, transparent)",
-                        color: "var(--accent)",
+                        color: "var(--accent-text)",
                       }}
                     >
                       #{t}
@@ -741,6 +773,7 @@ export function BookDetailView({
               <div className="trailer-row">
                 <button
                   type="button"
+                  aria-pressed={bookDetail.want_to_read}
                   className={`pill-action-btn ${
                     bookDetail.want_to_read ? "success solid" : "success"
                   }`}
@@ -767,7 +800,9 @@ export function BookDetailView({
       {error && (
         <div className="ios-section">
           <div className="ios-card">
-            <div className="ios-row error-text">{error}</div>
+            <div role="alert" className="ios-row error-text">
+              {error}
+            </div>
           </div>
         </div>
       )}
@@ -796,7 +831,14 @@ export function BookDetailView({
                 </div>
 
                 <div className="ios-row column-start">
-                  <div className="reading-progress-track" aria-label="Postup čtení">
+                  <div
+                    className="reading-progress-track"
+                    role="progressbar"
+                    aria-label="Postup čtení"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={activeProgressPct}
+                  >
                     <div
                       className="reading-progress-fill"
                       style={{ width: `${activeProgressPct}%` }}
@@ -813,13 +855,11 @@ export function BookDetailView({
 
                 <div className="ios-row quick-progress-row">
                   <div style={{ flex: 1, minWidth: 90 }}>
-                    <label
-                      className="secondary-text"
-                      style={{ display: "block", fontSize: 12, marginBottom: 4 }}
-                    >
+                    <label htmlFor="progress-pages" className="field-label">
                       Strana
                     </label>
                     <input
+                      id="progress-pages"
                       type="number"
                       min={0}
                       max={bookDetail.pages ?? undefined}
@@ -830,13 +870,11 @@ export function BookDetailView({
                     />
                   </div>
                   <div style={{ width: 92 }}>
-                    <label
-                      className="secondary-text"
-                      style={{ display: "block", fontSize: 12, marginBottom: 4 }}
-                    >
+                    <label htmlFor="progress-pct" className="field-label">
                       Procenta
                     </label>
                     <input
+                      id="progress-pct"
                       type="number"
                       min={0}
                       max={100}
@@ -850,7 +888,7 @@ export function BookDetailView({
                     type="button"
                     className="secondary-pill-btn"
                     disabled={savingProgress}
-                    onClick={() => void saveQuickProgress()}
+                    onClick={() => saveProgress(quickPagesText, quickPctText, false)}
                   >
                     {savingProgress ? "Ukládám…" : "Uložit postup"}
                   </button>
@@ -902,11 +940,17 @@ export function BookDetailView({
                   </button>
                 </div>
 
-                {progressMsg && (
-                  <div className="ios-row">
-                    <span className="success-text" style={{ fontSize: 13 }}>
-                      {progressMsg}
-                    </span>
+                {(progressMsg || progressError) && (
+                  <div className="ios-row" style={{ fontSize: 13 }}>
+                    {progressError ? (
+                      <span role="alert" className="error-text">
+                        {progressError}
+                      </span>
+                    ) : (
+                      <span role="status" className="success-text">
+                        {progressMsg}
+                      </span>
+                    )}
                   </div>
                 )}
               </div>
@@ -968,6 +1012,12 @@ export function BookDetailView({
                 <div className="ios-row space-between">
                   <span>Počet stran</span>
                   <span className="secondary-text">{bookDetail.pages}</span>
+                </div>
+              )}
+              {bookDetail.language && (
+                <div className="ios-row space-between">
+                  <span>Jazyk</span>
+                  <span className="secondary-text">{languageLabel(bookDetail.language)}</span>
                 </div>
               )}
               <div className="ios-row space-between">
@@ -1162,8 +1212,9 @@ export function BookDetailView({
                                 ? `str. ${r.progress_pages}/${bookDetail.pages}`
                                 : `str. ${r.progress_pages}`
                               : null,
-                            r.status !== "finished" && r.progress_pct != null
-                              ? `${r.progress_pct} %`
+                            r.status !== "finished" &&
+                            computeProgressPct(r, bookDetail.pages) != null
+                              ? `${computeProgressPct(r, bookDetail.pages)} %`
                               : null,
                           ]
                             .filter(Boolean)
@@ -1294,131 +1345,85 @@ export function BookDetailView({
       )}
 
       {toDeleteReading && (
-        <div className="modal-backdrop" onClick={() => setToDeleteReading(null)}>
-          <div className="ios-alert" onClick={(e) => e.stopPropagation()}>
-            <h3>Smazat čtení?</h3>
-            <p>{formatReadingTimelineLabel(toDeleteReading)}</p>
-            <div className="ios-alert-actions">
-              <button
-                type="button"
-                className="ios-alert-btn"
-                onClick={() => setToDeleteReading(null)}
-              >
-                Zrušit
-              </button>
-              <button
-                type="button"
-                className="ios-alert-btn destructive bold"
-                onClick={() => void confirmDeleteReading(toDeleteReading)}
-              >
-                Smazat
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmDialog
+          title="Smazat čtení?"
+          text={formatReadingTimelineLabel(toDeleteReading)}
+          confirmLabel="Smazat"
+          onCancel={() => setToDeleteReading(null)}
+          onConfirm={() => void confirmDeleteReading(toDeleteReading)}
+        />
       )}
 
       {coverPickerOpen && (
-        <div className="modal-backdrop" onClick={() => setCoverPickerOpen(false)}>
-          <div
-            className="modal-sheet"
-            style={{ maxWidth: 560 }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="modal-navbar">
-              <button
-                type="button"
-                className="nav-btn"
-                onClick={() => setCoverPickerOpen(false)}
-              >
-                Zavřít
-              </button>
-              <div className="nav-title">Vybrat obálku</div>
-              <span className="nav-btn-placeholder" />
+        <Modal
+          title="Vybrat obálku"
+          closeLabel="Zavřít"
+          style={{ maxWidth: 560 }}
+          busy={uploadingCover}
+          error={coverActionError}
+          onClose={() => setCoverPickerOpen(false)}
+        >
+          {coverPickerLoading && (
+            <div className="center-pad secondary-text">Hledám obálky v Apple Books a Google…</div>
+          )}
+          {coverPickerError && (
+            <div className="ios-section">
+              <div className="ios-card">
+                <div className="ios-row secondary-text">{coverPickerError}</div>
+              </div>
             </div>
-            <div className="modal-body">
-              {coverPickerLoading && (
-                <div className="center-pad secondary-text">Hledám obálky v Apple Books a Google…</div>
-              )}
-              {coverPickerError && (
-                <div className="ios-section">
-                  <div className="ios-card">
-                    <div className="ios-row secondary-text">{coverPickerError}</div>
-                  </div>
-                </div>
-              )}
-              {!coverPickerLoading && coverCandidates.length > 0 && (
-                <div
+          )}
+          {!coverPickerLoading && coverCandidates.length > 0 && (
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fill, minmax(112px, 1fr))",
+                gap: 12,
+              }}
+            >
+              {coverCandidates.map((c) => (
+                <button
+                  key={c.url}
+                  type="button"
+                  disabled={uploadingCover}
+                  onClick={() => void applyPickedCover(c.url)}
                   style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fill, minmax(112px, 1fr))",
-                    gap: 12,
+                    background: "transparent",
+                    border: "none",
+                    padding: 0,
+                    textAlign: "left",
+                    cursor: "pointer",
                   }}
                 >
-                  {coverCandidates.map((c) => (
-                    <button
-                      key={c.url}
-                      type="button"
-                      disabled={uploadingCover}
-                      onClick={() => void applyPickedCover(c.url)}
-                      style={{
-                        background: "transparent",
-                        border: "none",
-                        padding: 0,
-                        textAlign: "left",
-                        cursor: "pointer",
-                      }}
-                    >
-                      <BookCover coverUrl={c.url} title={c.title} size="card" />
-                      <div
-                        className="secondary-text"
-                        style={{
-                          fontSize: 11,
-                          marginTop: 5,
-                          whiteSpace: "nowrap",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                        }}
-                      >
-                        {c.sources.includes("apple")
-                          ? "Apple Books"
-                          : c.sources.includes("google")
-                          ? "Google Books"
-                          : "Open Library"}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
+                  <BookCover coverUrl={c.url} title={c.title} size="card" />
+                  <div
+                    className="secondary-text"
+                    style={{
+                      fontSize: 11,
+                      marginTop: 5,
+                      whiteSpace: "nowrap",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                    }}
+                  >
+                    {c.sources.map(sourceLabel).join(", ")}
+                  </div>
+                </button>
+              ))}
             </div>
-          </div>
-        </div>
+          )}
+        </Modal>
       )}
 
       {confirmDeleteBook && (
-        <div className="modal-backdrop" onClick={() => setConfirmDeleteBook(false)}>
-          <div className="ios-alert" onClick={(e) => e.stopPropagation()}>
-            <h3>Smazat „{bookDetail.title}“?</h3>
-            <p>Smaže se kniha i celá její historie čtení.</p>
-            <div className="ios-alert-actions">
-              <button
-                type="button"
-                className="ios-alert-btn"
-                onClick={() => setConfirmDeleteBook(false)}
-              >
-                Zrušit
-              </button>
-              <button
-                type="button"
-                className="ios-alert-btn destructive bold"
-                disabled={deletingBook || uploadingCover}
-                onClick={() => void handleDeleteBook()}
-              >
-                {deletingBook ? "Mažu…" : "Smazat"}
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmDialog
+          title={`Smazat „${bookDetail.title}“?`}
+          text="Smaže se kniha i celá její historie čtení."
+          confirmLabel={deletingBook ? "Mažu…" : "Smazat"}
+          busy={deletingBook || uploadingCover}
+          onCancel={() => setConfirmDeleteBook(false)}
+          onConfirm={() => void handleDeleteBook()}
+        />
       )}
     </div>
   );
