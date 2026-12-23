@@ -1282,6 +1282,7 @@ a.ios-button-row {
 .media-title {
   font-weight: 600;
   font-size: 16px;
+  overflow-wrap: anywhere;
 }
 
 .media-sub {
@@ -3446,6 +3447,10 @@ body:has(.modal-backdrop) .desktop-sidebar {
     padding-left: 4px;
     padding-right: 4px;
   }
+
+  .calendar-count-badge {
+    right: -3px;
+  }
 }
 
 /* Zpětná vazba */
@@ -3894,5 +3899,33 @@ body:has(.modal-backdrop) .desktop-sidebar {
 @media (max-width: 360px) {
   .tour-line .quick-step-btn + .quick-step-btn {
     display: none;
+  }
+}
+
+/* Nejužší telefony: lišty se vejdou celé */
+@media (max-width: 350px) {
+  .toolbar-actions {
+    gap: 6px;
+  }
+
+  .toolbar-actions .sort-select-wrap,
+  .toolbar-actions .compact-segments .segment-btn {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .toolbar-actions .primary-action-btn {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .reading-now-actions {
+    gap: 4px;
+  }
+
+  .reading-now-actions .quick-step-btn,
+  .reading-now-actions .pill-action-btn {
+    padding-left: 7px;
+    padding-right: 7px;
   }
 }
