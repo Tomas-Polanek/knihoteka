@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, WifiOff } from "lucide-react";
 import { loadLibraryRows } from "@/lib/libraryData";
+import { aggregateLibraryBooks } from "@/lib/libraryLogic.mjs";
 import { getMyUserId } from "@/lib/supabase";
 import {
   Book,
@@ -37,6 +38,7 @@ import { getNav, useNavEntry } from "@/lib/nav";
 import { useRememberedState } from "@/lib/useRememberedState";
 import { BookCover } from "./BookCover";
 import { BookDetailView } from "./BookDetailView";
+import { GoalCard } from "./GoalCard";
 import { Select, SelectOption } from "./Select";
 
 type Mode = "calendar" | "timeline";
@@ -103,7 +105,6 @@ export function TimelineView({
 
   const mountedRef = useRef(true);
   const reqIdRef = useRef(0);
-  const userPickedYearRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -234,16 +235,9 @@ export function TimelineView({
     [timelineItems]
   );
 
-  useEffect(() => {
-    if (!loaded || userPickedYearRef.current) return;
-    if (availableYears.length === 0) return;
-    if (!availableYears.includes(currentYear)) {
-      setSelectedYear(availableYears[0]);
-    }
-  }, [loaded, availableYears, currentYear]);
-
   const yearOptions = useMemo<SelectOption<number | "all">[]>(() => {
-    const yearsSet = new Set<number>(availableYears);
+    // Letošní rok je na výběr vždy, aby šel nastavit cíl i před první dočtenou knihou.
+    const yearsSet = new Set<number>([...availableYears, currentYear]);
     if (typeof selectedYear === "number") {
       yearsSet.add(selectedYear);
     }
@@ -252,7 +246,7 @@ export function TimelineView({
       ...sorted.map((y) => ({ value: y, label: String(y) })),
       { value: "all", label: "Všechny roky" },
     ];
-  }, [availableYears, selectedYear]);
+  }, [availableYears, currentYear, selectedYear]);
 
   const yearStats = useMemo(
     () =>
@@ -311,6 +305,11 @@ export function TimelineView({
     [books, selectedBookId]
   );
 
+  const booksWithSummary = useMemo(
+    () => aggregateLibraryBooks(books, readings),
+    [books, readings]
+  );
+
   function shiftMonth(delta: number) {
     const d = new Date(calYear, calMonth - 1 + delta, 1);
     setCalYear(d.getFullYear());
@@ -324,12 +323,10 @@ export function TimelineView({
     setCalYear(y);
     setCalMonth(t.getMonth() + 1);
     setSelectedDay(todayIsoString());
-    userPickedYearRef.current = true;
     setSelectedYear(y);
   }
 
   function handleYearChange(next: number | "all") {
-    userPickedYearRef.current = true;
     setSelectedYear(next);
     if (typeof next === "number" && mode === "calendar" && next !== calYear) {
       setCalYear(next);
@@ -342,7 +339,7 @@ export function TimelineView({
       <BookDetailView
         key={selectedBook.id}
         book={selectedBook}
-        allBooks={books}
+        allBooks={booksWithSummary}
         places={places}
         userId={userId}
         backLabel="Zpět do kalendáře"
@@ -455,6 +452,10 @@ export function TimelineView({
             </div>
           </div>
         </div>
+
+        {loaded && !isOffline && selectedYear !== "all" && (
+          <GoalCard year={selectedYear} finished={yearStats.finishedCount} userId={userId} />
+        )}
 
         {yearStats.finishedCount > 0 && (
           <div style={{ marginTop: 10 }}>

@@ -122,7 +122,7 @@ function descStrNullable(a, b) {
  * @param {any[]} books
  * @param {{
  *   mode: "library" | "want";
- *   filter: "all" | "reading" | "finished" | "want" | "abandoned";
+ *   filter: "all" | "reading" | "finished" | "want" | "abandoned" | "series";
  *   search: string;
  *   sort: "newest" | "lastFinished" | "rating" | "finishedCount" | "title" | "year" | "pages";
  * }} options
@@ -136,6 +136,7 @@ export function filterAndSortLibraryBooks(books, options) {
       if (filter === "reading") return Boolean(b.summary?.is_reading);
       if (filter === "finished") return (b.summary?.finished_count ?? 0) > 0;
       if (filter === "abandoned") return Boolean(b.summary?.is_abandoned);
+      if (filter === "series") return Boolean(b.series?.trim());
       return true;
     })
     .filter((b) => {
@@ -209,6 +210,69 @@ export function getSeriesBooks(allBooks, book) {
 
       return (a.title ?? "").localeCompare(b.title ?? "", "cs");
     });
+}
+
+/** Stav dílu pro přehled série. */
+export function seriesPartStatus(book) {
+  const s = book.summary;
+  if (s?.is_reading) return "reading";
+  if (s?.finished_count > 0) return "finished";
+  if (s?.is_abandoned) return "abandoned";
+  return null;
+}
+
+/**
+ * Co je ze série přečtené a co je další na řadě. Víc vydání téhož dílu se počítá jednou.
+ * `next` je kniha na řadě, `missing` číslo dílu, který by na řadě byl, ale v knihovně chybí.
+ * @param {any[]} books knihy jedné série se souhrnem čtení
+ */
+export function summarizeSeries(books) {
+  const sorted = getSeriesBooks(books, books[0]);
+  const parts = new Map();
+  for (const b of sorted) {
+    const index = parseSeriesIndex(b.series_index);
+    const key = index === Infinity ? `id-${b.id}` : index;
+    if (!parts.has(key)) parts.set(key, { index, books: [] });
+    parts.get(key).books.push(b);
+  }
+  const has = (part, status) => part.books.some((b) => seriesPartStatus(b) === status);
+  const list = [...parts.values()];
+  const reading = list.find((p) => has(p, "reading")) ?? null;
+  const untouched = (p) => p.books.every((b) => seriesPartStatus(b) === null);
+  // Pokračuje se za posledním čteným dílem; přeskočené starší díly přijdou na řadu až po něm.
+  const lastTouched = list.findLastIndex((p) => !untouched(p));
+  const following = list.slice(lastTouched + 1).find(untouched);
+  const next = following ?? list.find(untouched) ?? null;
+
+  const expected = Math.floor(list[lastTouched]?.index ?? 0) + 1;
+  const missing =
+    following && Number.isFinite(following.index) && expected < Math.floor(following.index)
+      ? expected
+      : null;
+  return {
+    name: sorted[0].series.trim(),
+    books: sorted,
+    total: list.length,
+    finished: list.filter((p) => has(p, "finished")).length,
+    reading: reading?.books.find((b) => seriesPartStatus(b) === "reading") ?? null,
+    next: missing === null ? next?.books[0] ?? null : null,
+    missing,
+  };
+}
+
+/** Všechny série v knihovně: nejdřív rozečtené, pak nezačaté, nakonec dočtené. */
+export function listSeries(books) {
+  const groups = new Map();
+  for (const b of books) {
+    const key = b.series?.trim().toLowerCase();
+    if (!key) continue;
+    if (groups.has(key)) groups.get(key).push(b);
+    else groups.set(key, [b]);
+  }
+  const rank = (s) => (s.finished === s.total ? 2 : s.finished > 0 || s.reading ? 0 : 1);
+  return [...groups.values()]
+    .map(summarizeSeries)
+    .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, "cs"));
 }
 
 /** Vrátí všechny unikátní štítky/poličky napříč knihami seřazené podle četnosti a abecedy. */

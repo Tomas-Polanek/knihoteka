@@ -46,6 +46,28 @@ export interface Reading {
   created_at: string;
 }
 
+/** Citát z knihy, nebo vlastní poznámka k ní. */
+export interface QuoteInput {
+  kind: "quote" | "note";
+  text: string;
+  page: number | null;
+  /** Pozice v Kindle. */
+  location: number | null;
+}
+
+export interface BookQuote extends QuoteInput {
+  id: number;
+  user_id: string;
+  book_id: number;
+  created_at: string;
+}
+
+export interface ReadingGoal {
+  user_id: string;
+  year: number;
+  target: number;
+}
+
 export interface LibraryItem {
   book_id: number;
   user_id: string;

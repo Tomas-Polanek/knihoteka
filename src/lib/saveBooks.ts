@@ -5,6 +5,8 @@ export interface SaveBooksItem {
   book?: object;
   book_id?: number;
   readings?: object[];
+  /** Výpisky, které u knihy už jsou, databáze přeskočí. */
+  quotes?: object[];
   clear_want_to_read?: boolean;
 }
 

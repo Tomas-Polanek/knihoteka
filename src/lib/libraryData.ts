@@ -1,4 +1,4 @@
-import { Book, Reading } from "./models";
+import { Book, BookQuote, Reading, ReadingGoal } from "./models";
 import { fetchAllRows } from "./fetchAllRows.mjs";
 import { requireSession, supabase } from "./supabase";
 
@@ -28,4 +28,32 @@ export async function loadLibraryRows(
     ),
   ]);
   return { books, readings };
+}
+
+/** Knihovna včetně citátů a cílů, pro zálohu a obnovu. */
+export async function loadBackupRows(uid: string) {
+  const [library, quotes, goals] = await Promise.all([
+    loadLibraryRows(uid),
+    fetchAllRows<BookQuote>((from, to) =>
+      supabase
+        .from("book_quotes")
+        .select("*", { count: "exact" })
+        .eq("user_id", uid)
+        .order("id")
+        .range(from, to)
+    ),
+    loadGoals(uid),
+  ]);
+  return { ...library, quotes, goals };
+}
+
+export async function loadGoals(uid: string): Promise<ReadingGoal[]> {
+  await requireSession();
+  const { data, error } = await supabase
+    .from("reading_goals")
+    .select("*")
+    .eq("user_id", uid)
+    .order("year");
+  if (error) throw error;
+  return data as ReadingGoal[];
 }

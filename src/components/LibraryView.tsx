@@ -24,6 +24,7 @@ import {
   filterAndSortLibraryBooks,
   LibraryFilterType,
   LibrarySortType,
+  listSeries,
 } from "@/lib/libraryLogic.mjs";
 import {
   isNetworkLikeError,
@@ -40,6 +41,8 @@ import { getNav, useNavEntry } from "@/lib/nav";
 import { useRememberedState } from "@/lib/useRememberedState";
 import { AddBookModal } from "./AddBookModal";
 import { BookDetailView } from "./BookDetailView";
+import { ReadingNow } from "./ReadingNow";
+import { SeriesList } from "./SeriesList";
 
 type ViewMode = "grid" | "list";
 
@@ -62,6 +65,7 @@ const FILTER_OPTIONS: [LibraryFilterType, string][] = [
   ["finished", "Dočteno"],
   ["abandoned", "Odloženo"],
   ["want", "Chci číst"],
+  ["series", "Série"],
 ];
 
 function formatBookListSub(b: BookWithSummary): string {
@@ -268,6 +272,18 @@ export function LibraryView({
     [books, mode, filter, search, sort, selectedTag]
   );
 
+  const seriesMode = filter === "series";
+  const series = useMemo(() => {
+    if (!seriesMode) return [];
+    // Hledání vybírá série, souhrn se ale počítá ze všech jejich dílů.
+    const names = new Set(listSeries(shown).map((s) => s.name.toLowerCase()));
+    return listSeries(books).filter((s) => names.has(s.name.toLowerCase()));
+  }, [books, seriesMode, shown]);
+  const readingNow =
+    mode === "library" && filter === "all" && !search.trim() && !selectedTag
+      ? books.filter((b) => b.summary.is_reading)
+      : [];
+
   if (selectedBook) {
     return (
       <BookDetailView
@@ -290,7 +306,9 @@ export function LibraryView({
         <div>
           <h1 className="large-title">{mode === "want" ? "Chci číst" : "Knihovna"}</h1>
           <div className="header-subtitle">
-            {shown.length} {czechPlural(shown.length, "kniha", "knihy", "knih")}
+            {seriesMode
+              ? `${series.length} ${czechPlural(series.length, "série", "série", "sérií")}`
+              : `${shown.length} ${czechPlural(shown.length, "kniha", "knihy", "knih")}`}
           </div>
         </div>
 
@@ -445,7 +463,9 @@ export function LibraryView({
           </h3>
           <p className="secondary-text" style={{ maxWidth: 380 }}>
             {listBooks.length > 0
-              ? "Zkus změnit hledaný výraz, filtr nebo štítek."
+              ? seriesMode && !search && !selectedTag
+                ? "Žádná kniha nemá vyplněnou sérii. Doplníš ji v úpravě knihy."
+                : "Zkus změnit hledaný výraz, filtr nebo štítek."
               : "Přidej první knihu vyhledáním podle názvu, autora, skenem čárového kódu nebo ručně."}
           </p>
           {listBooks.length > 0 ? (
@@ -475,7 +495,18 @@ export function LibraryView({
         </div>
       )}
 
-      {loaded && shown.length > 0 && viewMode === "grid" && (
+      {loaded && (
+        <ReadingNow
+          books={readingNow}
+          places={places}
+          readOnly={isOffline}
+          onChanged={() => void load()}
+        />
+      )}
+
+      {loaded && seriesMode && series.length > 0 && <SeriesList series={series} />}
+
+      {loaded && !seriesMode && shown.length > 0 && viewMode === "grid" && (
         <div className="poster-grid">
           {shown.map((b) => (
             <button
@@ -534,7 +565,7 @@ export function LibraryView({
         </div>
       )}
 
-      {loaded && shown.length > 0 && viewMode === "list" && (
+      {loaded && !seriesMode && shown.length > 0 && viewMode === "list" && (
         <div className="ios-section">
           <div className="ios-card">
             {shown.map((b) => {

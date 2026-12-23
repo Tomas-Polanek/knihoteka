@@ -97,10 +97,10 @@ export async function importBook(item, options, db) {
   };
   const enriched = Boolean(book.cover_url || book.description || book.genres.length > 0);
 
-  let { error } = await call(() => db.save(book, readings));
+  let { error } = await call(() => db.save(book, readings, item.quotes ?? []));
   if (error?.code === '23505' && !item.isbn13 && book.isbn13) {
     // Dohledané ISBN už patří jiné knize; tahle proto není duplicita.
-    ({ error } = await call(() => db.save({ ...book, isbn13: null }, readings)));
+    ({ error } = await call(() => db.save({ ...book, isbn13: null }, readings, item.quotes ?? [])));
   }
   if (error?.code === '23505') return { outcome: 'duplicate', enriched: false };
   if (error) return { outcome: 'failed', enriched: false, error: describeError(error) };

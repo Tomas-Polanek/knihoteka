@@ -22,15 +22,15 @@ const table = async (name, uid) =>
       env.db.query(`select coalesce(jsonb_agg(to_jsonb(t) order by id), '[]') as rows from public.${name} t`)
     )
   ).rows[0].rows;
-const library = async (uid = A) => ({ books: await table('books', uid), readings: await table('readings', uid) });
+const library = async (uid = A) => ({ books: await table('books', uid), readings: await table('readings', uid), quotes: await table('book_quotes', uid) });
 const backupOf = async (uid = A) => parseBackup(buildJsonBackup({ ...(await library(uid)), username: 'user1' }));
 const restore = async (backup, uid = A) =>
   runRestore(planRestore(backup, await library(uid)).items, (items) => env.saveBooks(uid, items));
-const strip = ({ books, readings }) => {
+const strip = ({ books, readings, quotes }) => {
   const title = new Map(books.map((b) => [b.id, b.title]));
   const drop = ({ id, user_id, book_id, ...rest }) => ({ ...rest, ...(book_id && { book: title.get(book_id) }) });
   const sort = (rows) => rows.map((r) => JSON.stringify(drop(r))).sort();
-  return { books: sort(books), readings: sort(readings) };
+  return { books: sort(books), readings: sort(readings), quotes: sort(quotes) };
 };
 const seed = () =>
   env.saveBooks(A, [
@@ -44,6 +44,10 @@ const seed = () =>
       readings: [
         { status: 'finished', started_on: '2024-01-01', finished_on: '2024-01-20', date_precision: 'month', place: 'Kindle', rating: 9, note: 'N', created_at: '2024-02-02T03:04:05.654321+00:00' },
         { status: 'reading', started_on: '2024-05-01', progress_pages: 10, progress_pct: 4, created_at: '2024-05-02T00:00:00+00:00' },
+      ],
+      quotes: [
+        { kind: 'quote', text: 'Citát', page: 5, created_at: '2024-05-03T00:00:00+00:00' },
+        { kind: 'note', text: 'Poznámka', location: 80, created_at: '2024-05-04T00:00:00+00:00' },
       ],
     },
     { book: { title: 'Duna', authors: ['Frank Herbert'], created_at: '2024-03-01T00:00:00+00:00' } },
@@ -94,7 +98,7 @@ test('obnova do prázdné knihovny vrátí úplně všechno a opakování nic ne
 
   const backup = await backupOf();
   await env.db.exec('delete from public.books');
-  assert.deepEqual(await restore(backup), { books: 2, readings: 2, problems: [], stopped: null });
+  assert.deepEqual(await restore(backup), { books: 2, readings: 2, quotes: 2, problems: [], stopped: null });
   assert.deepEqual(strip(await library()), strip(before));
   assert.equal(planRestore(backup, await library()).items.length, 0);
 });
@@ -106,9 +110,10 @@ test('obnova nepřepíše úpravy po záloze, vrátí jen smazané', async () =>
     update public.books set title = 'Saturnin 2', isbn13 = null, note = 'nová' where title = 'Saturnin';
     update public.readings set status = 'finished', finished_on = '2024-06-01' where status = 'reading';
     delete from public.readings where rating = 9;
+    delete from public.book_quotes where kind = 'note';
     delete from public.books where title = 'Duna'`);
   const plan = planRestore(backup, await library());
-  assert.deepEqual([plan.newBooks, plan.newReadings, plan.existingBooks], [1, 1, 1]);
+  assert.deepEqual([plan.newBooks, plan.newReadings, plan.newQuotes, plan.existingBooks], [1, 1, 1, 1]);
   await restore(backup);
   const { books, readings } = await library();
   assert.deepEqual(books.map((b) => [b.title, b.note]), [['Saturnin 2', 'nová'], ['Duna', null]]);
@@ -181,9 +186,20 @@ test('parseBackup odmítne cizí, poškozený a novější soubor', () => {
   assert.throws(() => parseBackup(file({ schemaVersion: 2 })), /novější/);
   assert.throws(() => parseBackup(file({ counts: { books: 5, readings: 0 } })), /poškozená/);
   assert.throws(() => parseBackup(file({ books: [null] })), /poškozená/);
+  assert.throws(() => parseBackup(file({ quotes: [{}] })), /poškozená/);
+  assert.throws(() => parseBackup(file({ goals: [{ year: '2026' }] })), /poškozená/);
+  assert.deepEqual([parseBackup(file()).quotes, parseBackup(file()).goals], [[], []]);
   assert.equal(parseBackup(file({ readings: Array.from({ length: 1000 }, () => ({})) })).maybeTruncated, true);
 });
 
-test('migraci jde spustit znovu', async () => {
-  await env.db.exec(readFileSync(new URL('../migrations/0006_save_books.sql', import.meta.url), 'utf8'));
+test('cíl ze zálohy nepřepíše ten nastavený', () => {
+  const goals = [{ user_id: B, year: 2025, target: 10 }, { user_id: B, year: 2026, target: 20 }];
+  const library = { books: [], readings: [], goals: [{ user_id: A, year: 2026, target: 30 }] };
+  assert.deepEqual(planRestore({ books: [], readings: [], goals }, library).goals, [{ year: 2025, target: 10 }]);
+});
+
+test('migrace jdou spustit znovu', async () => {
+  for (const f of ['0006_save_books.sql', '0008_quotes_goals.sql']) {
+    await env.db.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), 'utf8'));
+  }
 });

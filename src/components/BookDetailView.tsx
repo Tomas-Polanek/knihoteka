@@ -36,7 +36,7 @@ import {
   syncProgressFromPages,
   syncProgressFromPct,
 } from "@/lib/readingLogic.mjs";
-import { getSeriesBooks } from "@/lib/libraryLogic.mjs";
+import { BookWithSummary, seriesPartStatus, summarizeSeries } from "@/lib/libraryLogic.mjs";
 import { extractCoverStoragePathFromUrl } from "@/lib/coverImageLogic.mjs";
 import {
   isNetworkLikeError,
@@ -53,11 +53,13 @@ import { searchBooksApi } from "@/lib/bookSearch";
 import { BookCover } from "./BookCover";
 import { ConfirmDialog, Modal } from "./Modal";
 import { ReadingModal } from "./ReadingModal";
+import { QuotesSection } from "./QuotesSection";
+import { seriesCountText, seriesNextText } from "./SeriesList";
 import { AddBookModal } from "./AddBookModal";
 
 export interface BookDetailViewProps {
   book: Book;
-  allBooks?: Book[];
+  allBooks?: (Book & Partial<Pick<BookWithSummary, "summary">>)[];
   places: string[];
   userId?: string | null;
   backLabel?: string;
@@ -294,11 +296,14 @@ export function BookDetailView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeReading, bookDetail.pages]);
 
-  const seriesBooks = useMemo(() => {
-    const sourceList = allBooks.some((b) => b.id === bookDetail.id)
-      ? allBooks.map((b) => (b.id === bookDetail.id ? bookDetail : b))
-      : [...allBooks, bookDetail];
-    return getSeriesBooks(sourceList, bookDetail);
+  const series = useMemo(() => {
+    const name = bookDetail.series?.trim().toLowerCase();
+    if (!name) return null;
+    const others = allBooks.filter(
+      (b) => b.id !== bookDetail.id && b.series?.trim().toLowerCase() === name
+    );
+    const summary = allBooks.find((b) => b.id === bookDetail.id)?.summary;
+    return summarizeSeries([{ ...bookDetail, summary }, ...others]);
   }, [allBooks, bookDetail]);
 
   const facts = useMemo(() => {
@@ -979,6 +984,8 @@ export function BookDetailView({
             </div>
           )}
 
+          <QuotesSection bookId={book.id} />
+
           <div className="ios-section">
             <div className="ios-section-header">Podrobnosti o vydání</div>
             <div className="ios-card">
@@ -1047,12 +1054,19 @@ export function BookDetailView({
             </div>
           </div>
 
-          {bookDetail.series && seriesBooks.length > 0 && (
+          {series && (
             <div className="ios-section">
-              <div className="ios-section-header">Série: {bookDetail.series}</div>
+              <div className="ios-section-header">Série: {series.name}</div>
               <div className="ios-card">
-                {seriesBooks.map((sb) => {
+                <div className="ios-row column-start">
+                  <div style={{ fontWeight: 600 }}>{seriesCountText(series)}</div>
+                  <div className="secondary-text" style={{ fontSize: 13 }}>
+                    {seriesNextText(series)}
+                  </div>
+                </div>
+                {series.books.map((sb) => {
                   const isCurrent = sb.id === bookDetail.id;
+                  const status = seriesPartStatus(sb);
                   return (
                     <button
                       key={sb.id}
@@ -1082,6 +1096,11 @@ export function BookDetailView({
                             .join(" · ") || (isCurrent ? "Právě zobrazeno" : "Díl série")}
                         </div>
                       </div>
+                      {status && (
+                        <span className={`reading-status-pill ${status}`}>
+                          {statusLabel(status)}
+                        </span>
+                      )}
                       {isCurrent ? (
                         <span className="role-badge">Aktuální</span>
                       ) : (

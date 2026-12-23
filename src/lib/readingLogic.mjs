@@ -240,6 +240,32 @@ export function computeProgressPct(reading, totalPages) {
 }
 
 /**
+ * Krok postupu pro jedno klepnutí: strany, nebo procenta u audioknih a knih vedených v procentech.
+ * @param {{ format?: string; pages: number | null }} book
+ * @param {{ progress_pages: number | null; progress_pct: number | null }} progress
+ * @returns {"pages" | "pct"}
+ */
+export function progressUnit(book, progress) {
+  if (progress.progress_pages != null) return "pages";
+  return book.format === "audio" || (!book.pages && progress.progress_pct != null) ? "pct" : "pages";
+}
+
+/** Posune postup o `step` stran nebo procent, nejvýš na konec knihy. */
+export function bumpProgress(book, progress, step) {
+  if (progressUnit(book, progress) === "pct") {
+    return { progress_pages: null, progress_pct: Math.min(100, (progress.progress_pct ?? 0) + step) };
+  }
+  const start =
+    progress.progress_pages ??
+    (book.pages && progress.progress_pct ? Math.round((progress.progress_pct / 100) * book.pages) : 0);
+  const pages = book.pages ? Math.max(start, Math.min(book.pages, start + step)) : start + step;
+  return {
+    progress_pages: pages,
+    progress_pct: syncProgressFromPages(pages, book.pages).progress_pct ?? null,
+  };
+}
+
+/**
  * Zapnuté datum začátku ve formuláři čtení. Nové dočtené čtení ho nemá, jinak by dnešní
  * začátek nedovolil dřívější dočtení. Volba uživatele i uložené čtení mají přednost.
  * @param {{ choice: boolean | null; editing: { started_on: string | null } | null; status: string }} options

@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, ChevronLeft, FileUp, Sparkles, Upload } fr
 import { getMyUserId, requireSession, supabase } from "@/lib/supabase";
 import { BookFormat, czechPlural, formatReadingDateCzech } from "@/lib/models";
 import { saveBooks } from "@/lib/saveBooks";
+import { errorText } from "@/lib/errorText.mjs";
 import { fetchAllRows } from "@/lib/fetchAllRows.mjs";
 import { ImportOptions, importBook, planReading, ReadingPlanOptions } from "@/lib/importBook.mjs";
 import { searchBooksApi } from "@/lib/bookSearch";
@@ -12,7 +13,6 @@ import {
   ImportedBookItem,
   ImportFormat,
   markDuplicateImportItems,
-  MAX_QUOTES,
   parseImportText,
   validateImportFile,
 } from "@/lib/kindleImport.mjs";
@@ -41,6 +41,10 @@ function statusText(item: ImportedBookItem, options: ReadingPlanOptions): string
   return item.status === "finished" ? "Bez čtení (chybí datum)" : "Bez čtení";
 }
 
+/** Kniha už v knihovně je, ze souboru se k ní jen doplní výpisky. */
+const addsQuotes = (i: ImportedBookItem) => i.existingId !== undefined && Boolean(i.quotes?.length);
+const hasNews = (i: ImportedBookItem) => !i.isDuplicate || addsQuotes(i);
+
 const CURRENT_YEAR = new Date().getFullYear();
 const YEARS = Array.from({ length: 80 }, (_, i) => CURRENT_YEAR - i);
 
@@ -66,6 +70,8 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
     imported: number;
     skipped: number;
     enriched: number;
+    /** Knihy z knihovny, ke kterým se doplnily výpisky. */
+    quoted: number;
     problems: { id: string; title: string; error: string }[];
   } | null>(null);
 
@@ -97,13 +103,14 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
       const uid = await getMyUserId();
       await requireSession();
       const existing = await fetchAllRows<{
+        id: number;
         title: string;
         authors: string[];
         isbn13: string | null;
       }>((from, to) =>
         supabase
           .from("books")
-          .select("title, authors, isbn13", { count: "exact" })
+          .select("id, title, authors, isbn13", { count: "exact" })
           .eq("user_id", uid)
           .order("id")
           .range(from, to)
@@ -113,7 +120,7 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
       setFileName(file.name);
       setDetectedFormat(parsed.format);
       setItems(marked);
-      setSelectedIds(new Set(marked.filter((i) => !i.isDuplicate).map((i) => i.id)));
+      setSelectedIds(new Set(marked.filter(hasNews).map((i) => i.id)));
     } catch (err) {
       setParseError(err instanceof Error ? err.message : "Soubor se nepodařilo načíst.");
     }
@@ -140,7 +147,7 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
   }
 
   function selectAllNew() {
-    setSelectedIds(new Set(items.filter((i) => !i.isDuplicate).map((i) => i.id)));
+    setSelectedIds(new Set(items.filter(hasNews).map((i) => i.id)));
   }
 
   function clearSelection() {
@@ -160,15 +167,26 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
     let imported = 0;
     let skipped = 0;
     let enriched = 0;
+    let quoted = 0;
 
     try {
       await requireSession();
       for (let i = 0; i < toImport.length; i++) {
         const item = toImport[i];
         setProgress({ current: i + 1, total: toImport.length, title: item.title });
+        if (addsQuotes(item)) {
+          const { error: err } = await saveBooks([{ book_id: item.existingId, quotes: item.quotes }]);
+          if (err) {
+            problems.push({ id: item.id, title: item.title, error: errorText(err, "Výpisky se neuložily.") });
+          } else {
+            quoted++;
+            inLibrary.add(item.id);
+          }
+          continue;
+        }
         const result = await importBook(item, options, {
           search: async (query) => (await searchBooksApi(query, 5)).results,
-          save: (book, readings) => saveBooks([{ book, readings }]),
+          save: (book, readings, quotes) => saveBooks([{ book, readings, quotes }]),
         });
         if (result.outcome === "duplicate") skipped++;
         else if (result.outcome !== "failed") imported++;
@@ -176,10 +194,10 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
         if (result.enriched) enriched++;
         if (result.error) problems.push({ id: item.id, title: item.title, error: result.error });
       }
-      setSummary({ imported, skipped, enriched, problems });
+      setSummary({ imported, skipped, enriched, quoted, problems });
       // Neuložené knihy zůstanou vybrané, aby šly zkusit znovu.
       setItems((prev) =>
-        prev.map((it) => (inLibrary.has(it.id) ? { ...it, isDuplicate: true } : it))
+        prev.map((it) => (inLibrary.has(it.id) ? { ...it, isDuplicate: true, quotes: undefined } : it))
       );
       setSelectedIds((prev) => new Set([...prev].filter((id) => !inLibrary.has(id))));
     } catch (err) {
@@ -256,6 +274,13 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
                   {czechPlural(summary.imported, "kniha", "knihy", "knih")}
                 </strong>
                 {summary.enriched > 0 && ` (${summary.enriched} s doplněnou obálkou/metadaty)`}
+                {summary.quoted > 0 &&
+                  `, výpisky doplněny u ${summary.quoted} ${czechPlural(
+                    summary.quoted,
+                    "knihy, kterou už máš",
+                    "knih, které už máš",
+                    "knih, které už máš"
+                  )}`}
                 {summary.skipped > 0 && `, ${summary.skipped} přeskočeno (duplicita)`}
                 .
                 {summary.problems.length > 0 && (
@@ -435,9 +460,16 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
                       <div className="secondary-text" style={{ fontSize: 12 }}>
                         {[
                           item.authors.join(", "),
-                          statusText(item, planOptions),
-                          item.quoteCount && item.quoteCount > MAX_QUOTES
-                            ? `uloží se ${MAX_QUOTES} z ${item.quoteCount} výpisků`
+                          addsQuotes(item)
+                            ? "Doplní se jen chybějící výpisky"
+                            : statusText(item, planOptions),
+                          item.quotes?.length
+                            ? `${item.quotes.length} ${czechPlural(
+                                item.quotes.length,
+                                "výpisek",
+                                "výpisky",
+                                "výpisků"
+                              )}`
                             : null,
                           item.rating ? `★ ${item.rating}/10` : null,
                         ]

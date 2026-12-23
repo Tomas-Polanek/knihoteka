@@ -6,6 +6,8 @@ import {
   booksOnList,
   extractAllTags,
   getSeriesBooks,
+  listSeries,
+  summarizeSeries,
   matchesBookSearch,
 } from "./libraryLogic.mjs";
 
@@ -361,4 +363,49 @@ test("štítky v Chci číst jsou jen z knih na tom seznamu", () => {
   ];
   assert.deepEqual(extractAllTags(booksOnList(books, "want")), [{ tag: "Na dovolenou", count: 1 }]);
   assert.equal(extractAllTags(booksOnList(books, "library")).length, 2);
+});
+
+const part = (index, status = null, extra = {}) => ({
+  id: extra.id ?? Math.round((index ?? 0) * 10) + 1,
+  title: `Díl ${index}`,
+  series: "Zaklínač",
+  series_index: index,
+  summary: {
+    is_reading: status === "reading",
+    finished_count: status === "finished" ? 1 : 0,
+    is_abandoned: status === "abandoned",
+  },
+  ...extra,
+});
+const outline = (books) => {
+  const s = summarizeSeries(books);
+  return [s.finished, s.total, s.reading?.series_index ?? null, s.next?.series_index ?? null, s.missing];
+};
+
+test("summarizeSeries najde díl na řadě i ten, který v knihovně chybí", () => {
+  assert.deepEqual(outline([part(2), part(1, "finished"), part(3)]), [1, 3, null, 2, null]);
+  assert.deepEqual(outline([part(1, "finished"), part(2, "reading"), part(3)]), [1, 3, 2, 3, null]);
+  assert.deepEqual(outline([part(1, "finished"), part(3)]), [1, 2, null, null, 2]);
+  assert.deepEqual(outline([part(1), part(2, "finished"), part(3)]), [1, 3, null, 3, null]);
+  assert.deepEqual(outline([part(1), part(2, "finished")]), [1, 2, null, 1, null]);
+  assert.deepEqual(outline([part(1, "finished"), part(2, "finished")]), [2, 2, null, null, null]);
+  assert.deepEqual(outline([part(2)]), [0, 1, null, null, 1]);
+  assert.deepEqual(outline([part(1, "finished"), part(1.5), part(2)]), [1, 3, null, 1.5, null]);
+  assert.deepEqual(outline([part(1, "finished"), part(2, "abandoned"), part(3)]), [1, 3, null, 3, null]);
+  assert.deepEqual(outline([part(null), part(null, "finished", { id: 9, title: "A" })]), [1, 2, null, null, null]);
+});
+
+test("summarizeSeries počítá dvě vydání téhož dílu jednou", () => {
+  assert.deepEqual(outline([part(1, "finished"), part(1, null, { id: 99, format: "audio" }), part(2)]), [1, 2, null, 2, null]);
+});
+
+test("listSeries řadí rozečtené před nezačaté a dočtené, bez ohledu na velikost písmen", () => {
+  const s = listSeries([
+    part(1, "finished", { series: "Hotová" }),
+    part(1, null, { series: "Nezačatá" }),
+    part(1, "finished", { series: "Rozečtená" }),
+    part(2, null, { series: "rozečtená " }),
+    part(1, null, { series: null }),
+  ]);
+  assert.deepEqual(s.map((x) => [x.name, x.total]), [["Rozečtená", 2], ["Nezačatá", 1], ["Hotová", 1]]);
 });

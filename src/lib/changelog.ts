@@ -4,11 +4,21 @@ export interface Release {
   items: string[];
 }
 
-export const APP_VERSION = "1.5.0";
-export const BUILD_NUMBER = "16";
+export const APP_VERSION = "1.6.0";
+export const BUILD_NUMBER = "17";
 export const IS_BETA = APP_VERSION.startsWith("0.");
 
 export const RELEASES: Release[] = [
+  {
+    version: "1.6.0",
+    date: "2026-12-23",
+    items: [
+      "Právě čtu: rozečtené knihy jsou nahoře v Knihovně a postup posuneš jedním klepnutím.",
+      "Série: nový filtr v Knihovně ukáže, kolik dílů máš přečtených a který je na řadě.",
+      "Roční cíl: v Kalendáři nastavíš, kolik knih chceš přečíst, a uvidíš, jak na tom jsi.",
+      "Citáty a poznámky u knihy. Z My Clippings.txt se uloží všechny výpisky z Kindle, i ke knihám, které už máš.",
+    ],
+  },
   {
     version: "1.5.0",
     date: "2026-12-23",

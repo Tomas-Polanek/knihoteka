@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.0 (2026-12-23)
+- **Právě čtu (`ReadingNow`)**: rozečtené knihy nahoře v Knihovně, tlačítka +10 a +25 stran (u audioknih procenta) a Dočíst.
+- **Série (`SeriesList`, `summarizeSeries`)**: filtr Série v Knihovně a stav dílů v detailu knihy: kolik je přečteno, co je na řadě a který díl v knihovně chybí.
+- **Roční cíl (`GoalCard`, `reading_goals`)**: cíl pro každý rok u statistik v Kalendáři a porovnání s plánem k dnešnímu dni.
+- **Citáty a poznámky (`QuotesSection`, `book_quotes`)**: u knihy ručně nebo z My Clippings.txt. Import ukládá všechny výpisky se stranou nebo pozicí, doplní je i ke knihám v knihovně a nezdvojí je.
+- **Záloha a obnova** obsahují i citáty a roční cíle. Databáze: `0008_quotes_goals.sql`.
+
 ## 1.5.0 (2026-12-23)
 - **Hledání knih (`catalogSearch.mjs`, `aggregate.mjs`, `/api/books`)**: Knihovny.cz odmítaly servery Vercelu (HTTP 418), proto se jich ptá přímo prohlížeč a výsledky se slučují v něm. Výsledky jsou seřazené podle shody s dotazem, nesouvisející a zdvojené se vynechají, český překlad od stejného autora zůstane.
 - **Zpětná vazba (`0007_book_feedback.sql`, `FeedbackView`)**: formulář v Nastavení a v postranním panelu, správce vidí všechny vzkazy, uživatel své.

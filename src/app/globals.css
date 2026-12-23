@@ -3553,3 +3553,129 @@ body:has(.modal-backdrop) .desktop-sidebar {
   overflow-wrap: anywhere;
   line-height: 1.4;
 }
+
+/* Právě čtu nahoře v Knihovně */
+.reading-now {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.reading-now::-webkit-scrollbar {
+  display: none;
+}
+
+.reading-now-card {
+  flex: 1 0 min(300px, 88%);
+  max-width: 440px;
+  scroll-snap-align: start;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.reading-now-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.reading-now-main .media-info > *,
+.media-row .media-info > span {
+  display: block;
+}
+
+.reading-now-status,
+.series-next {
+  font-size: 13px;
+  font-weight: 500;
+  margin-top: 3px;
+  color: var(--accent-text);
+}
+
+.reading-now-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.series-track {
+  height: 6px;
+  margin: 6px 0 2px;
+}
+
+.reading-now-actions .quick-step-btn {
+  white-space: nowrap;
+}
+
+.reading-now-main .media-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.series-track,
+.series-track > .reading-progress-fill {
+  display: block;
+}
+
+/* Roční cíl u statistik */
+.goal-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.goal-card:has(.goal-count) {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
+  border-radius: 16px;
+  padding: 13px 15px;
+}
+
+.goal-card > .secondary-pill-btn {
+  justify-content: center;
+}
+
+.goal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.goal-count {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+/* Citáty u knihy */
+.quote-row {
+  align-items: flex-start;
+}
+
+.quote-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  padding-left: 12px;
+  border-left: 3px solid var(--accent);
+}
+
+.quote-text.note {
+  padding-left: 0;
+  border-left: none;
+}

@@ -11,7 +11,7 @@ function escapeCsvCell(value) {
 }
 
 /** Vytvoří kompletní JSON zálohu knih, čtení a metadat exportu. */
-export function buildJsonBackup({ books = [], readings = [], username = null, exportedAt = new Date().toISOString() } = {}) {
+export function buildJsonBackup({ books = [], readings = [], quotes = [], goals = [], username = null, exportedAt = new Date().toISOString() } = {}) {
   const payload = {
     app: "knihoteka",
     schemaVersion: 1,
@@ -20,9 +20,12 @@ export function buildJsonBackup({ books = [], readings = [], username = null, ex
     counts: {
       books: books.length,
       readings: readings.length,
+      quotes: quotes.length,
     },
     books,
     readings,
+    quotes,
+    goals,
   };
   return JSON.stringify(payload, null, 2);
 }

@@ -3,7 +3,7 @@
 import React, { useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, ChevronLeft, FileUp, RotateCcw } from "lucide-react";
 import { errorText } from "@/lib/errorText.mjs";
-import { loadLibraryRows } from "@/lib/libraryData";
+import { loadBackupRows } from "@/lib/libraryData";
 import { czechPlural, formatDayCzech } from "@/lib/models";
 import {
   Backup,
@@ -15,7 +15,7 @@ import {
   runRestore,
 } from "@/lib/restoreBackup.mjs";
 import { saveBooks } from "@/lib/saveBooks";
-import { getMyUserId } from "@/lib/supabase";
+import { getMyUserId, supabase } from "@/lib/supabase";
 
 const books = (n: number) => `${n} ${czechPlural(n, "kniha", "knihy", "knih")}`;
 
@@ -35,7 +35,7 @@ export function RestoreScreen({
   const [error, setError] = useState<string | null>(null);
 
   async function compare(source: Backup) {
-    setPlan(planRestore(source, await loadLibraryRows(await getMyUserId())));
+    setPlan(planRestore(source, await loadBackupRows(await getMyUserId())));
   }
 
   async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -69,7 +69,14 @@ export function RestoreScreen({
     setResult(null);
     setError(null);
     try {
-      setResult(await runRestore(plan.items, saveBooks, setDone));
+      const restored = await runRestore(plan.items, saveBooks, setDone);
+      if (!restored.stopped && plan.goals.length > 0) {
+        const { error: err } = await supabase
+          .from("reading_goals")
+          .upsert(plan.goals, { ignoreDuplicates: true });
+        if (err) restored.stopped = errorText(err, "Roční cíle se nepodařilo obnovit.");
+      }
+      setResult(restored);
       // Nové porovnání ukáže, co ještě chybí, a další pokus nic nezdvojí.
       await compare(backup);
     } catch (err) {
@@ -80,7 +87,7 @@ export function RestoreScreen({
     }
   }
 
-  const total = plan?.items.length ?? 0;
+  const total = plan ? plan.items.length + plan.goals.length : 0;
   const failed = result !== null && (result.stopped !== null || result.problems.length > 0);
   const foreign = backup?.username && username && backup.username !== username;
 
@@ -127,7 +134,7 @@ export function RestoreScreen({
               </span>
             </button>
             <div className="secondary-text" style={{ fontSize: 13, lineHeight: 1.5 }}>
-              Doplní jen knihy a čtení, které v knihovně chybí. Nic nepřepíše ani nesmaže. Vlastní
+              Doplní jen knihy, čtení, citáty a roční cíle, které ti chybí. Nic nepřepíše ani nesmaže. Vlastní
               fotky obálek v záloze nejsou.
             </div>
           </div>
@@ -155,7 +162,8 @@ export function RestoreScreen({
               )}
               <div style={{ fontSize: 14, lineHeight: 1.5, minWidth: 0 }}>
                 <strong>{failed ? "Obnova není úplná." : "Obnova dokončena."}</strong> Přidáno:{" "}
-                {books(result.books)}, čtení: {result.readings}.
+                {books(result.books)}, čtení: {result.readings}, citáty
+                a poznámky: {result.quotes}.
                 {result.stopped && <div className="error-text">{result.stopped}</div>}
                 {result.problems.length > 0 && (
                   <ul className="error-text" style={{ margin: "8px 0 0", paddingLeft: 18 }}>
@@ -199,6 +207,18 @@ export function RestoreScreen({
                 <span>Čtení k přidání</span>
                 <strong>{plan.newReadings}</strong>
               </div>
+              {plan.newQuotes > 0 && (
+                <div className="ios-row space-between">
+                  <span>Citáty a poznámky k přidání</span>
+                  <strong>{plan.newQuotes}</strong>
+                </div>
+              )}
+              {plan.goals.length > 0 && (
+                <div className="ios-row space-between">
+                  <span>Roční cíle k přidání</span>
+                  <strong>{plan.goals.length}</strong>
+                </div>
+              )}
               <div className="ios-row space-between">
                 <span>Knihy, které už máš</span>
                 <span className="secondary-text">{plan.existingBooks}</span>

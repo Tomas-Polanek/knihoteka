@@ -1,6 +1,5 @@
 declare module "@/lib/kindleImport.mjs" {
   export const MAX_IMPORT_FILE_BYTES: number;
-  export const MAX_QUOTES: number;
 
   export type ImportFormat =
     | "goodreads-csv"
@@ -24,11 +23,14 @@ declare module "@/lib/kindleImport.mjs" {
     note: string | null;
     /** false = ze souboru nejde poznat, jestli je kniha dočtená */
     statusKnown: boolean;
-    quoteCount?: number;
+    /** Jen z My Clippings.txt. */
+    quotes?: import("@/lib/models").QuoteInput[];
     /** null = soubor formát neuvádí */
     format: "print" | "ebook" | "audio" | null;
     place: string | null;
     isDuplicate?: boolean;
+    /** ID knihy, která už v knihovně je. */
+    existingId?: number;
   }
 
   export function validateImportFile(file: { name?: string; size?: number } | null): {
@@ -43,6 +45,6 @@ declare module "@/lib/kindleImport.mjs" {
 
   export function markDuplicateImportItems(
     items: ImportedBookItem[],
-    existingBooks: Array<{ title: string; authors?: string[]; isbn13?: string | null }>
+    existingBooks: Array<{ id?: number; title: string; authors?: string[]; isbn13?: string | null }>
   ): ImportedBookItem[];
 }

@@ -63,8 +63,8 @@ test('parseImportText naparsuje Kindle My Clippings.txt a sloučí výpisky pro 
   assert.deepEqual(res.items[0].authors, ['Alena Mornštajnová']);
   assert.equal(res.items[0].startedOn, '2024-11-10');
   assert.equal(res.items[0].finishedOn, '2024-11-22');
-  assert.match(res.items[0].note, /První zajímavý citát/);
-  assert.match(res.items[0].note, /Druhý citát/);
+  assert.equal(res.items[0].quotes.length, 2);
+  assert.equal(res.items[0].note, null);
 });
 
 test('parseImportText naparsuje Amazon Kindle GDPR CSV a deduplikuje stejnou knihu', () => {
@@ -171,11 +171,28 @@ test('Goodreads: rok tohoto vydání, vazba podle souboru a žádné vymyšlené
   assert.ok(items.every((i) => i.place === null));
 });
 
-test('My Clippings: víc než 5 výpisků se neztratí beze stopy', () => {
+test('My Clippings: uloží se všechny výpisky, strana, pozice i druh', () => {
   const block = (i) => `Duna (Frank Herbert)\n- Your Highlight | Added on Monday, November 25, 2024\n\nCitát ${i}.\n==========\n`;
   const item = parseImportText([1, 2, 3, 4, 5, 6, 7].map(block).join(''), 'My Clippings.txt').items[0];
-  assert.equal(item.quoteCount, 7);
-  assert.match(item.note, /5 z 7/);
+  assert.equal(item.quotes.length, 7);
+  assert.equal(item.note, null);
+
+  const clip = (meta, text) => `Duna (Frank Herbert)\n- ${meta}\n\n${text}\n==========\n`;
+  const { quotes } = parseImportText(
+    clip('Your Highlight on page 12 | Location 180-182 | Added on Monday, November 25, 2024', 'Strach zabíjí') +
+      clip('Your Highlight on page 12 | Location 180-184 | Added on Monday, November 25, 2024', 'Strach zabíjí myšlení.') +
+      clip('Your Note on page 12 | Location 184 | Added on Monday, November 25, 2024', 'Strach') +
+      clip('Your Bookmark on page 30 | Location 400 | Added on Monday, November 25, 2024', '') +
+      clip('Your Highlight on Location 900-901 | Added on Monday, November 25, 2024', 'Strach zabíjí') +
+      clip('Ihre Notiz auf Seite 7 | Hinzugefügt am Montag, 25. November 2024', 'Merken'),
+    'My Clippings.txt'
+  ).items[0];
+  assert.deepEqual(quotes, [
+    { kind: 'quote', page: 12, location: 180, text: 'Strach zabíjí myšlení.' },
+    { kind: 'note', page: 12, location: 184, text: 'Strach' },
+    { kind: 'quote', page: null, location: 900, text: 'Strach zabíjí' },
+    { kind: 'note', page: 7, location: null, text: 'Merken' },
+  ]);
 });
 
 test('knihy v cyrilici nesplynou a „Čapek, Karel“ je tentýž autor jako „Karel Čapek“', () => {
@@ -189,11 +206,12 @@ test('knihy v cyrilici nesplynou a „Čapek, Karel“ je tentýž autor jako �
       { id: '2', title: 'Мать', authors: ['Горький'], isbn13: null },
     ],
     [
-      { title: 'Krakatit', authors: ['Čapek, Karel'], isbn13: null },
+      { id: 5, title: 'Krakatit', authors: ['Čapek, Karel'], isbn13: null },
       { title: 'Идиот', authors: ['Достоевский'], isbn13: null },
     ]
   );
   assert.equal(dup.isDuplicate, true);
+  assert.equal(dup.existingId, 5);
   assert.equal(other.isDuplicate, false);
 });
 

@@ -26,13 +26,20 @@ export function parseBackup(text) {
     throw new Error('Záloha je z novější verze Knihotéky. Obnov stránku a zkus to znovu.');
   }
   const { books, readings } = data;
+  // Zálohy do verze 1.5.0 citáty ani cíle nemají.
+  const { quotes = [], goals = [] } = data;
   const ids = new Set(books.map((b) => b?.id));
   if (
     ids.has(undefined) ||
     ids.size !== books.length ||
     books.some((b) => typeof b.title !== 'string' || !b.title.trim()) ||
     readings.some((r) => !r || typeof r !== 'object') ||
-    (data.counts && (data.counts.books !== books.length || data.counts.readings !== readings.length))
+    !Array.isArray(quotes) ||
+    quotes.some((q) => typeof q?.text !== 'string') ||
+    !Array.isArray(goals) ||
+    goals.some((g) => !Number.isInteger(g?.year) || !Number.isInteger(g.target)) ||
+    (data.counts && (data.counts.books !== books.length || data.counts.readings !== readings.length ||
+        (data.counts.quotes ?? 0) !== quotes.length))
   ) {
     throw new Error('Záloha je poškozená nebo neúplná.');
   }
@@ -41,6 +48,8 @@ export function parseBackup(text) {
     exportedAt: typeof data.exportedAt === 'string' ? data.exportedAt : null,
     books,
     readings,
+    quotes,
+    goals,
     maybeTruncated: books.length === OLD_EXPORT_LIMIT || readings.length === OLD_EXPORT_LIMIT,
   };
 }
@@ -81,8 +90,8 @@ const sameReading = (a, b) =>
 
 /**
  * Porovná zálohu se současnou knihovnou a připraví položky pro `save_books`.
- * @param {{ books: any[]; readings: any[] }} backup
- * @param {{ books: any[]; readings: any[] }} library
+ * @param {{ books: any[]; readings: any[]; quotes?: any[]; goals?: any[] }} backup
+ * @param {{ books: any[]; readings: any[]; quotes?: any[]; goals?: any[] }} library
  */
 export function planRestore(backup, library) {
   const { matches, used } = matchByCreatedAt(backup.books, library.books, (a, b) => a.title === b.title);
@@ -103,19 +112,25 @@ export function planRestore(backup, library) {
 
   const savedReadings = groupBy(backup.readings, (r) => r.book_id);
   const currentReadings = groupBy(library.readings, (r) => r.book_id);
+  const savedQuotes = groupBy(backup.quotes ?? [], (q) => q.book_id);
+  const quoteKey = (bookId, q) => `${bookId}|${q.kind}|${q.text}`;
+  const currentQuotes = new Set((library.quotes ?? []).map((q) => quoteKey(q.book_id, q)));
   const active = new Set(library.readings.filter((r) => r.status === 'reading').map((r) => r.book_id));
 
   const items = [];
   let newBooks = 0;
   let newReadings = 0;
+  let newQuotes = 0;
   const skipped = [];
   for (const book of backup.books) {
     const readings = savedReadings.get(book.id) ?? [];
+    const quotes = savedQuotes.get(book.id) ?? [];
     const existing = matches.get(book);
     if (!existing) {
-      items.push({ title: book.title, item: { book, readings } });
+      items.push({ title: book.title, item: { book, readings, quotes } });
       newBooks += 1;
       newReadings += readings.length;
+      newQuotes += quotes.length;
       continue;
     }
     const current = currentReadings.get(existing.id) ?? [];
@@ -131,16 +146,27 @@ export function planRestore(backup, library) {
       active.add(existing.id);
       return true;
     });
-    if (missing.length === 0) continue;
-    items.push({ title: book.title, item: { book_id: existing.id, readings: missing } });
+    const missingQuotes = quotes.filter((q) => !currentQuotes.has(quoteKey(existing.id, q)));
+    if (missing.length === 0 && missingQuotes.length === 0) continue;
+    items.push({
+      title: book.title,
+      item: { book_id: existing.id, readings: missing, quotes: missingQuotes },
+    });
     newReadings += missing.length;
+    newQuotes += missingQuotes.length;
   }
 
   const bookIds = new Set(backup.books.map((b) => b.id));
+  const goalYears = new Set((library.goals ?? []).map((g) => g.year));
   return {
     items,
     newBooks,
     newReadings,
+    newQuotes,
+    /** Cíle pro roky, které uživatel nemá nastavené. */
+    goals: (backup.goals ?? [])
+      .filter((g) => !goalYears.has(g.year))
+      .map(({ year, target }) => ({ year, target })),
     existingBooks: backup.books.length - newBooks,
     /** Knihy, které už mají jiné rozečtené čtení, takže to ze zálohy nejde přidat. */
     skipped,
@@ -157,7 +183,7 @@ export function planRestore(backup, library) {
  * @param {(done: number) => void} [onProgress]
  */
 export async function runRestore(items, save, onProgress = () => {}) {
-  const result = { books: 0, readings: 0, problems: [] };
+  const result = { books: 0, readings: 0, quotes: 0, problems: [] };
 
   async function saveAll(part) {
     let error;
@@ -170,6 +196,7 @@ export async function runRestore(items, save, onProgress = () => {}) {
       for (const { item } of part) {
         if (item.book) result.books += 1;
         result.readings += item.readings.length;
+        result.quotes += item.quotes?.length ?? 0;
       }
       return;
     }

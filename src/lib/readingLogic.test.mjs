@@ -14,6 +14,7 @@ import {
   sortReadingsForDetail,
   syncProgressFromPages,
   syncProgressFromPct,
+  bumpProgress,
 } from "./readingLogic.mjs";
 
 test("formatReadingDateCzech formátuje přesnost day, month i year", () => {
@@ -425,4 +426,15 @@ test("datum začátku je u nového dočteného čtení vypnuté a jinak se říd
     resolveHasStartedOn({ choice: null, editing: { started_on: null }, status: "reading" }),
     false
   );
+});
+
+test("bumpProgress posouvá strany nebo procenta a nepřeteče knihu", () => {
+  const p = (progress_pages, progress_pct = null) => ({ progress_pages, progress_pct });
+  assert.deepEqual(bumpProgress({ pages: 200 }, p(null), 10), p(10, 5));
+  assert.deepEqual(bumpProgress({ pages: 200 }, p(195, 98), 10), p(200, 100));
+  assert.deepEqual(bumpProgress({ pages: 200 }, p(null, 50), 10), p(110, 55));
+  assert.deepEqual(bumpProgress({ pages: null }, p(30), 25), p(55, null));
+  assert.deepEqual(bumpProgress({ pages: null }, p(null, 40), 5), p(null, 45));
+  assert.deepEqual(bumpProgress({ pages: 300, format: "audio" }, p(null, 97), 5), p(null, 100));
+  assert.deepEqual(bumpProgress({ pages: 300, format: "audio" }, p(30, 10), 10), p(40, 13));
 });

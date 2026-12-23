@@ -86,3 +86,19 @@ export function shouldClearWantToRead(
 export function sortReadingsForDetail<T extends Reading>(readings: T[]): T[];
 export function computeBookReadingStats(readings: Reading[]): BookReadingStats;
 export function mapReadingDbError(error: unknown): string;
+
+export interface ReadingProgress {
+  progress_pages: number | null;
+  progress_pct: number | null;
+}
+
+export function progressUnit(
+  book: { format?: string; pages: number | null },
+  progress: ReadingProgress
+): "pages" | "pct";
+
+export function bumpProgress(
+  book: { format?: string; pages: number | null },
+  progress: ReadingProgress,
+  step: number
+): ReadingProgress;

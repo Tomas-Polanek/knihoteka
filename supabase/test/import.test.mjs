@@ -16,7 +16,7 @@ beforeEach(() => env.db.exec('delete from public.books'));
 
 const db = (over = {}) => ({
   search: async () => [],
-  save: (book, readings) => env.saveBooks(U, [{ book, readings }]),
+  save: (book, readings, quotes) => env.saveBooks(U, [{ book, readings, quotes }]),
   ...over,
 });
 
@@ -116,4 +116,20 @@ test('planReading: o knize s výpiskem rozhoduje uživatel a jediný den není d
     status: 'finished', started_on: null, finished_on: '2024-11-15', date_precision: 'day',
   });
   assert.equal(planReading(item({ startedOn: '2024-11-01' })).started_on, '2024-11-01');
+});
+
+test('výpisky z Kindle se uloží s knihou a opakovaný import je nezdvojí', async () => {
+  const quotes = [
+    { kind: 'quote', text: 'Strach zabíjí myšlení.', page: 12, location: 180 },
+    { kind: 'note', text: 'Strach', page: null, location: 184 },
+  ];
+  assert.equal((await importBook(item({ quotes }), OPTIONS, db())).outcome, 'imported');
+  const [book] = await rows('books');
+  const again = [...quotes, { kind: 'quote', text: 'Nový', page: null, location: null }];
+  assert.equal((await env.saveBooks(U, [{ book_id: book.id, quotes: again }])).error, null);
+  assert.deepEqual((await rows('book_quotes')).map((q) => [q.kind, q.text, q.page, q.location, q.user_id]), [
+    ['quote', 'Strach zabíjí myšlení.', 12, 180, U],
+    ['note', 'Strach', null, 184, U],
+    ['quote', 'Nový', null, null, U],
+  ]);
 });

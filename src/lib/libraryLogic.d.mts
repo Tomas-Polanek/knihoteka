@@ -1,6 +1,6 @@
 import type { Book, Reading } from "./models";
 
-export type LibraryFilterType = "all" | "reading" | "finished" | "want" | "abandoned";
+export type LibraryFilterType = "all" | "reading" | "finished" | "want" | "abandoned" | "series";
 export type LibrarySortType =
   | "newest"
   | "lastFinished"
@@ -49,5 +49,25 @@ export function filterAndSortLibraryBooks(
 export function booksOnList<T extends Book>(books: T[], mode: "library" | "want"): T[];
 
 export function extractAllTags(books: Book[]): Array<{ tag: string; count: number }>;
+
+export type SeriesPartStatus = "reading" | "finished" | "abandoned" | null;
+
+export interface SeriesSummary<T> {
+  name: string;
+  books: T[];
+  total: number;
+  finished: number;
+  reading: T | null;
+  /** Nepřečtená kniha, která je na řadě. */
+  next: T | null;
+  /** Číslo dílu, který je na řadě, ale v knihovně chybí. */
+  missing: number | null;
+}
+
+type WithSummary = Book & { summary?: BookReadingSummary };
+
+export function seriesPartStatus(book: WithSummary): SeriesPartStatus;
+export function summarizeSeries<T extends WithSummary>(books: T[]): SeriesSummary<T>;
+export function listSeries<T extends WithSummary>(books: T[]): SeriesSummary<T>[];
 
 export function getSeriesBooks<T extends Book>(allBooks: T[], book: T): T[];

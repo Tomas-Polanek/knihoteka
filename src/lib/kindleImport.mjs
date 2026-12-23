@@ -3,8 +3,8 @@ import { normalizeMatchText } from '../../prototype/src/aggregate.mjs';
 import { toIsbn13 } from '../../prototype/src/isbn.mjs';
 import { isValidIsoDate } from './readingLogic.mjs';
 
-/** Víc výpisků by se s každým načtením knihovny stahovalo znovu; počet se proto uživateli hlásí. */
-export const MAX_QUOTES = 5;
+/** Limit sloupce book_quotes.text. */
+const MAX_QUOTE_LENGTH = 10000;
 export const MAX_IMPORT_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 
 export function validateImportFile(file) {
@@ -227,6 +227,38 @@ function parseGoodreadsCsv(rows) {
   return { format: 'goodreads-csv', items };
 }
 
+/** Druhý řádek výpisku: „- Your Highlight on page 12 | Location 180-182 | Added on …“. */
+function parseClippingMeta(line) {
+  const meta = normalizeMatchText(line.split('|').slice(0, -1).join(' | ') || line);
+  const num = (re) => {
+    const m = meta.match(re);
+    return m ? Number(m[1]) : null;
+  };
+  return {
+    kind: /\b(note|notiz|poznamka)\b/.test(meta) ? 'note' : 'quote',
+    page: num(/\b(?:page|seite|strana|strane|str) (\d{1,6})\b/),
+    location: num(/\b(?:location|loc|position|pozice|pozici|umisteni) (\d{1,8})\b/),
+  };
+}
+
+/**
+ * Opravené zvýraznění zapíše Kindle jako další, takže v souboru zůstane i to staré.
+ * Zahodí text, který je celý obsažený v jiném zvýraznění ze stejného místa.
+ */
+function dropReplacedQuotes(quotes) {
+  const near = (a, b) =>
+    a.location != null && b.location != null
+      ? Math.abs(a.location - b.location) <= 5
+      : a.page != null && a.page === b.page;
+  const kept = quotes.filter(
+    (q) =>
+      q.kind === 'note' ||
+      !quotes.some((o) => o.kind === q.kind && o.text !== q.text && near(o, q) && o.text.includes(q.text))
+  );
+  // Stejný text podruhé by databáze stejně přeskočila.
+  return [...new Map(kept.map((q) => [`${q.kind}|${q.text}`, q])).values()];
+}
+
 function parseKindleClippings(text) {
   const blocks = String(text || '')
     .replace(/^\uFEFF/, '')
@@ -257,7 +289,7 @@ function parseKindleClippings(text) {
     const dateIso = parseDateToIso(lines[1].split('|').pop());
 
     const authors = parseKindleAuthors(author);
-    const quote = lines.slice(2).join(' ').trim();
+    const quote = lines.slice(2).join('\n').trim().slice(0, MAX_QUOTE_LENGTH);
     const key = normalizeBookKey(title, authors);
 
     let entry = byKey.get(key);
@@ -277,8 +309,8 @@ function parseKindleClippings(text) {
         startedOn: dateIso,
         finishedOn: dateIso,
         rating: null,
+        note: null,
         quotes: [],
-        quoteCount: 0,
         format: null,
         place: 'Kindle',
       };
@@ -289,18 +321,12 @@ function parseKindleClippings(text) {
         if (!entry.finishedOn || dateIso > entry.finishedOn) entry.finishedOn = dateIso;
       }
     }
-    if (quote) {
-      entry.quoteCount++;
-      if (entry.quotes.length < MAX_QUOTES) entry.quotes.push(quote);
-    }
+    if (quote) entry.quotes.push({ ...parseClippingMeta(lines[1]), text: quote });
   }
 
-  const items = Array.from(byKey.values()).map(({ quotes, ...rest }) => ({
-    ...rest,
-    note:
-      quotes.length > 0
-        ? `Výpisky z Kindle (${quotes.length} z ${rest.quoteCount}):\n• ${quotes.join('\n• ')}`
-        : null,
+  const items = Array.from(byKey.values(), (item) => ({
+    ...item,
+    quotes: dropReplacedQuotes(item.quotes),
   }));
 
   return { format: 'kindle-clippings', items };
@@ -426,21 +452,21 @@ export function parseImportText(text, fileName = '') {
 
 /** Označí položky, které už uživatel v knihovně má (podle ISBN-13 nebo normalizovaného názvu + příjmení autora). */
 export function markDuplicateImportItems(items, existingBooks) {
-  const existingIsbns = new Set();
-  const existingKeys = new Set();
-  const existingTitles = new Set();
+  const existingIsbns = new Map();
+  const existingKeys = new Map();
+  const existingTitles = new Map();
 
   for (const b of existingBooks || []) {
-    if (b.isbn13) existingIsbns.add(b.isbn13);
-    existingKeys.add(normalizeBookKey(b.title, b.authors || []));
-    existingTitles.add(normalizeBookKey(b.title, []));
+    if (b.isbn13) existingIsbns.set(b.isbn13, b);
+    existingKeys.set(normalizeBookKey(b.title, b.authors || []), b);
+    existingTitles.set(normalizeBookKey(b.title, []), b);
   }
 
   return items.map((item) => {
-    const isDuplicate =
-      (item.isbn13 && existingIsbns.has(item.isbn13)) ||
-      existingKeys.has(normalizeBookKey(item.title, item.authors)) ||
-      (item.authors.length === 0 && existingTitles.has(normalizeBookKey(item.title, [])));
-    return { ...item, isDuplicate };
+    const existing =
+      (item.isbn13 && existingIsbns.get(item.isbn13)) ||
+      existingKeys.get(normalizeBookKey(item.title, item.authors)) ||
+      (item.authors.length === 0 && existingTitles.get(normalizeBookKey(item.title, [])));
+    return { ...item, isDuplicate: Boolean(existing), existingId: existing?.id };
   });
 }

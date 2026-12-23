@@ -1,7 +1,7 @@
 import type { ImportedBookItem } from "@/lib/kindleImport.mjs";
 import type { AggregatedBookCandidate } from "@/types/prototype";
 import type { NormalizedReadingPayload } from "./readingLogic.mjs";
-import type { BookFormat, DatePrecision } from "./models";
+import type { BookFormat, DatePrecision, QuoteInput } from "./models";
 
 export interface ReadingPlanOptions {
   unknownAs?: "none" | "finished";
@@ -17,7 +17,8 @@ export interface ImportDb {
   search: (query: string) => Promise<AggregatedBookCandidate[]>;
   save: (
     book: Record<string, unknown>,
-    readings: NormalizedReadingPayload[]
+    readings: NormalizedReadingPayload[],
+    quotes: QuoteInput[]
   ) => PromiseLike<{ error: unknown }>;
 }
 

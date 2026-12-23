@@ -1,4 +1,4 @@
-import type { Book, Reading } from "./models";
+import type { Book, BookQuote, Reading, ReadingGoal } from "./models";
 import type { SaveBooksItem } from "./saveBooks";
 
 export const MAX_BACKUP_BYTES: number;
@@ -8,6 +8,8 @@ export interface Backup {
   exportedAt: string | null;
   books: Book[];
   readings: Reading[];
+  quotes: BookQuote[];
+  goals: ReadingGoal[];
   maybeTruncated: boolean;
 }
 
@@ -15,6 +17,8 @@ export interface RestorePlan {
   items: { title: string; item: SaveBooksItem }[];
   newBooks: number;
   newReadings: number;
+  newQuotes: number;
+  goals: { year: number; target: number }[];
   existingBooks: number;
   skipped: string[];
   orphans: number;
@@ -23,6 +27,7 @@ export interface RestorePlan {
 export interface RestoreResult {
   books: number;
   readings: number;
+  quotes: number;
   problems: { title: string; error: string }[];
   /** Důvod, proč se obnova zastavila uprostřed. */
   stopped: string | null;
@@ -30,8 +35,8 @@ export interface RestoreResult {
 
 export function parseBackup(text: string): Backup;
 export function planRestore(
-  backup: Pick<Backup, "books" | "readings">,
-  library: { books: Book[]; readings: Reading[] }
+  backup: Pick<Backup, "books" | "readings" | "quotes" | "goals">,
+  library: Pick<Backup, "books" | "readings" | "quotes" | "goals">
 ): RestorePlan;
 export function runRestore(
   items: RestorePlan["items"],

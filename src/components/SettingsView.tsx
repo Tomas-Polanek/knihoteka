@@ -14,7 +14,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import { loadLibraryRows } from "@/lib/libraryData";
+import { loadBackupRows, loadLibraryRows } from "@/lib/libraryData";
 import { supabase, getMyUserId } from "@/lib/supabase";
 import { buildCsvExport, buildJsonBackup } from "@/lib/exportLibrary.mjs";
 import {
@@ -82,21 +82,20 @@ export function SettingsView({
     setExportError(null);
     try {
       const uid = profile?.user_id ?? (await getMyUserId());
-      const { books, readings } = await loadLibraryRows(uid);
-      readings.sort((a, b) => b.created_at.localeCompare(a.created_at));
+      const newestFirst = (a: { created_at: string }, b: { created_at: string }) =>
+        b.created_at.localeCompare(a.created_at);
 
       const datePart = new Date().toISOString().slice(0, 10);
-      const content =
-        kind === "json"
-          ? buildJsonBackup({
-              books,
-              readings,
-              username: profile?.username ?? null,
-            })
-          : buildCsvExport({
-              books,
-              readings,
-            });
+      let content: string;
+      if (kind === "json") {
+        const rows = await loadBackupRows(uid);
+        rows.readings.sort(newestFirst);
+        content = buildJsonBackup({ ...rows, username: profile?.username ?? null });
+      } else {
+        const rows = await loadLibraryRows(uid);
+        rows.readings.sort(newestFirst);
+        content = buildCsvExport(rows);
+      }
       const mime = kind === "json" ? "application/json;charset=utf-8" : "text/csv;charset=utf-8";
       const blob = new Blob([content], { type: mime });
       const url = URL.createObjectURL(blob);
