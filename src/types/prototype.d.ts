@@ -11,15 +11,18 @@ export interface AggregatedBookCandidate {
   subjects: string[];
   description: string | null;
   coverUrl: string | null;
+  series: string | null;
+  seriesIndex: number | null;
   workKey: string | null;
   editionKey: string | null;
   inconsistent: boolean;
-  usedSources: Array<"knihovny" | "apple" | "google" | "openlibrary">;
+  usedSources: Array<"knihovny" | "apple" | "google" | "openlibrary" | "hardcover">;
   urls: {
     knihovny: string | null;
     apple: string | null;
     google: string | null;
     openlibrary: string | null;
+    hardcover: string | null;
   };
 }
 
@@ -53,6 +56,10 @@ declare module "../../prototype/src/openlibrary.mjs" {
   export function createOpenLibraryClient(opts?: Record<string, unknown>): unknown;
 }
 
+declare module "../../prototype/src/hardcover.mjs" {
+  export function createHardcoverClient(opts?: { token?: string; [k: string]: unknown }): unknown;
+}
+
 declare module "../../prototype/src/applebooks.mjs" {
   export function createAppleBooksClient(opts?: Record<string, unknown>): unknown;
 }
@@ -65,6 +72,7 @@ declare module "../../prototype/src/aggregate.mjs" {
       apple?: unknown;
       google?: unknown;
       openLibrary?: unknown;
+      hardcover?: unknown;
       limit?: number;
     }
   ): Promise<LookupMetadataResponse>;

@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { isSupabaseConfigured, SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase";
 import { createAppleBooksClient } from "../../../../prototype/src/applebooks.mjs";
 import { createGoogleBooksClient } from "../../../../prototype/src/google.mjs";
+import { createHardcoverClient } from "../../../../prototype/src/hardcover.mjs";
 import { createOpenLibraryClient } from "../../../../prototype/src/openlibrary.mjs";
 import { lookupBookMetadata } from "../../../../prototype/src/aggregate.mjs";
 
@@ -17,6 +18,15 @@ const openLibraryClient = createOpenLibraryClient({
   userAgent: "Knihoteka/1.1 (https://github.com/Tomas-Polanek/knihoteka)",
   timeoutMs: 15000,
 });
+
+// Volitelný zdroj anglických knih; bez tokenu se přeskočí.
+const hardcoverToken = process.env.HARDCOVER_API_TOKEN?.trim();
+const hardcoverClient = hardcoverToken
+  ? createHardcoverClient({
+      token: hardcoverToken,
+      userAgent: "Knihoteka/1.7 (https://github.com/Tomas-Polanek/knihoteka)",
+    })
+  : null;
 
 let cachedGoogleKey: string | null = null;
 let googleClient: unknown = null;
@@ -71,6 +81,7 @@ export async function GET(req: NextRequest) {
       apple: appleBooksClient,
       google: getGoogleClient(),
       openLibrary: openLibraryClient,
+      hardcover: hardcoverClient,
       limit,
     });
 

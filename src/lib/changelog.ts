@@ -4,11 +4,19 @@ export interface Release {
   items: string[];
 }
 
-export const APP_VERSION = "1.6.0";
-export const BUILD_NUMBER = "17";
+export const APP_VERSION = "1.7.0";
+export const BUILD_NUMBER = "18";
 export const IS_BETA = APP_VERSION.startsWith("0.");
 
 export const RELEASES: Release[] = [
+  {
+    version: "1.7.0",
+    date: "2026-12-23",
+    items: [
+      "Hledání anglických knih používá i katalog Hardcover.",
+      "U knih ze série se při přidání vyplní název série a číslo dílu, pokud je Hardcover zná.",
+    ],
+  },
   {
     version: "1.6.0",
     date: "2026-12-23",

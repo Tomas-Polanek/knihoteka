@@ -303,6 +303,8 @@ export function AddBookModal({
     setPagesText(c.pages ? String(c.pages) : "");
     setPublisher(c.publishers?.[0] || "");
     setTranslator(c.byStatement || "");
+    setSeries(c.series || "");
+    setSeriesIndexText(c.series && c.seriesIndex != null ? String(c.seriesIndex) : "");
     setGenresText((c.subjects || []).slice(0, 6).join(", "));
     setCoverUrl(c.coverUrl || "");
     clearPendingCover();

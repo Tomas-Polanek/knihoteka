@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.0 (2026-12-23)
+- **Hardcover (`hardcover.mjs`, `/api/books`)**: další zdroj pro anglické knihy, volitelný přes `HARDCOVER_API_TOKEN`. K vydáním z ostatních katalogů doplní sérii, číslo dílu a chybějící obálku. Hledání vrací dílo, ne vydání, proto z něj k cizímu vydání nejde ISBN, rok ani počet stran.
+- **Přidání knihy** předvyplní sérii a číslo dílu.
+
 ## 1.6.0 (2026-12-23)
 - **Právě čtu (`ReadingNow`)**: rozečtené knihy nahoře v Knihovně, tlačítka +10 a +25 stran (u audioknih procenta) a Dočíst.
 - **Série (`SeriesList`, `summarizeSeries`)**: filtr Série v Knihovně a stav dílů v detailu knihy: kolik je přečteno, co je na řadě a který díl v knihovně chybí.

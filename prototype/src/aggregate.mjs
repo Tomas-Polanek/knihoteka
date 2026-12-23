@@ -1,7 +1,8 @@
-// Agregátor metadat ze zdrojů Knihovny.cz, Apple Books, Google Books a Open Library pro předvyplnění v MVP.
+// Agregátor metadat ze zdrojů Knihovny.cz, Apple Books, Google Books, Open Library a Hardcover pro předvyplnění v MVP.
 // Priorita:
 //  - česká bibliografická pole (title, authors, pages, subjects, description, cnb): Knihovny.cz -> Google -> Apple -> OL
 //  - obálka (coverUrl): Apple Books (600×900 Retina) -> Google Books -> Open Library -> Knihovny.cz
+//  - série: jen Hardcover, u ostatních polí je poslední v pořadí
 //  - příznak nekonzistence (inconsistent) a klíče díla/vydání (workKey, editionKey): Open Library
 import { toIsbn13 } from './isbn.mjs';
 
@@ -38,19 +39,21 @@ function authorsOverlap(aList, bList) {
 
 /** Sloučí normalizované záznamy z jednotlivých adaptérů do jednoho objektu pro předvyplnění formuláře. */
 export function mergeBookMetadata(
-  { knihovny = null, apple = null, google = null, openLibrary = null } = {},
+  { knihovny = null, apple = null, google = null, openLibrary = null, hardcover = null } = {},
   requestedIsbn13 = null,
 ) {
   const k = knihovny || null;
   const a = apple || null;
   const g = google || null;
   const o = openLibrary || null;
+  const h = hardcover || null;
 
   const usedSources = [];
   if (k) usedSources.push('knihovny');
   if (a) usedSources.push('apple');
   if (g) usedSources.push('google');
   if (o) usedSources.push('openlibrary');
+  if (h) usedSources.push('hardcover');
 
   return {
     isbn13:
@@ -60,16 +63,18 @@ export function mergeBookMetadata(
       firstIsbn(o?.isbn13) ||
       firstIsbn(a?.isbn13),
     cnb: k?.cnb ?? null,
-    title: k?.title || g?.title || a?.title || o?.title || '',
-    authors: firstNonEmptyArray(k?.authors, g?.authors, a?.authors, o?.authors),
+    title: k?.title || g?.title || a?.title || o?.title || h?.title || '',
+    authors: firstNonEmptyArray(k?.authors, g?.authors, a?.authors, o?.authors, h?.authors),
     byStatement: o?.byStatement ?? null,
-    publishers: firstNonEmptyArray(k?.publishers, g?.publishers, o?.publishers),
-    publishYear: k?.publishYear ?? g?.publishYear ?? a?.publishYear ?? o?.publishYear ?? null,
-    pages: k?.pages ?? g?.pages ?? o?.pages ?? null,
-    languages: firstNonEmptyArray(k?.languages, g?.languages, o?.languages),
-    subjects: firstNonEmptyArray(k?.subjects, g?.subjects, a?.subjects, o?.subjects),
-    description: k?.description || g?.description || a?.description || null,
-    coverUrl: a?.coverUrl || g?.coverUrl || o?.coverUrl || k?.coverUrl || null,
+    publishers: firstNonEmptyArray(k?.publishers, g?.publishers, o?.publishers, h?.publishers),
+    publishYear: k?.publishYear ?? g?.publishYear ?? a?.publishYear ?? o?.publishYear ?? h?.publishYear ?? null,
+    pages: k?.pages ?? g?.pages ?? o?.pages ?? h?.pages ?? null,
+    languages: firstNonEmptyArray(k?.languages, g?.languages, o?.languages, h?.languages),
+    subjects: firstNonEmptyArray(k?.subjects, g?.subjects, a?.subjects, o?.subjects, h?.subjects),
+    description: k?.description || g?.description || a?.description || h?.description || null,
+    coverUrl: a?.coverUrl || g?.coverUrl || o?.coverUrl || k?.coverUrl || h?.coverUrl || null,
+    series: h?.series ?? null,
+    seriesIndex: h?.seriesIndex ?? null,
     workKey: o?.workKey ?? null,
     editionKey: o?.editionKey ?? null,
     inconsistent: Boolean(o?.inconsistent),
@@ -79,6 +84,7 @@ export function mergeBookMetadata(
       apple: a?.url ?? null,
       google: g?.url ?? null,
       openlibrary: o?.url ?? null,
+      hardcover: h?.url ?? null,
     },
   };
 }
@@ -95,7 +101,16 @@ function getCandidateIsbns(rec) {
   return [];
 }
 
-function mergeSearchCandidates({ knihovny = [], apple = [], google = [], openLibrary = [] }) {
+const mainTitle = (title) => normalizeMatchText(String(title || '').split(':')[0]);
+
+/** Stejné dílo: celý název nebo název bez podtitulu a stejný autor. „Dune“ a „Dune Messiah“ stejné nejsou. */
+function sameWork(a, b) {
+  if (!a?.title || !b?.title || !a.authors?.length || !b.authors?.length) return false;
+  const same = normalizeMatchText(a.title) === normalizeMatchText(b.title) || mainTitle(a.title) === mainTitle(b.title);
+  return same && authorsOverlap(a.authors, b.authors);
+}
+
+function mergeSearchCandidates({ knihovny = [], apple = [], google = [], openLibrary = [], hardcover = [] }) {
   const buckets = [];
 
   const add = (sourceKey, list) => {
@@ -142,9 +157,20 @@ function mergeSearchCandidates({ knihovny = [], apple = [], google = [], openLib
     }
   }
 
+  // Hardcover popisuje dílo, ne vydání: doplní všechna jeho vydání, ale rok a strany konkrétního vydání nezná.
+  const usedWorks = new Set();
+  const workFor = (book, isCzechRecord) => {
+    const work = hardcover.find((h) => sameWork(h, book));
+    if (!work) return null;
+    usedWorks.add(work);
+    const extra = { ...work, publishYear: null, pages: null };
+    return isCzechRecord ? { ...extra, description: null, subjects: [] } : extra;
+  };
+
   const merged = buckets.map((b) =>
     mergeBookMetadata(
       {
+        hardcover: workFor(b.knihovny || b.google || b.openLibrary, Boolean(b.knihovny)),
         knihovny: b.knihovny,
         apple: b.apple,
         google: b.google,
@@ -155,7 +181,11 @@ function mergeSearchCandidates({ knihovny = [], apple = [], google = [], openLib
   );
 
   for (const item of unmatchedApple) {
-    merged.push(mergeBookMetadata({ apple: item }, null));
+    merged.push(mergeBookMetadata({ apple: item, hardcover: workFor(item, false) }, null));
+  }
+
+  for (const work of hardcover) {
+    if (!usedWorks.has(work)) merged.push(mergeBookMetadata({ hardcover: work }, null));
   }
 
   return merged;
@@ -224,7 +254,7 @@ export function rankCandidates(query, candidates) {
  */
 export async function lookupBookMetadata(
   queryOrIsbn,
-  { knihovny, apple, google, openLibrary, limit = 5 } = {},
+  { knihovny, apple, google, openLibrary, hardcover, limit = 5 } = {},
 ) {
   const raw = String(queryOrIsbn ?? '').trim();
   if (!raw) throw new RangeError('Vyhledávací dotaz nesmí být prázdný.');
@@ -235,11 +265,12 @@ export async function lookupBookMetadata(
     ['apple', apple],
     ['google', google],
     ['openLibrary', openLibrary],
+    ['hardcover', hardcover],
   ].filter(([, client]) => Boolean(client));
 
   if (isbn13) {
     const settled = await Promise.allSettled(adapters.map(([, client]) => client.lookupIsbn(isbn13)));
-    const sources = { knihovny: null, apple: null, google: null, openLibrary: null };
+    const sources = { knihovny: null, apple: null, google: null, openLibrary: null, hardcover: null };
     const errors = {};
 
     settled.forEach((res, idx) => {
@@ -253,7 +284,7 @@ export async function lookupBookMetadata(
 
     // Pokud Apple Books nenašlo tištěné ISBN přímo, zkusíme najít ostrou 600×900 obálku podle názvu + autora
     if (apple && !sources.apple) {
-      const ref = sources.knihovny || sources.google || sources.openLibrary;
+      const ref = sources.knihovny || sources.google || sources.openLibrary || sources.hardcover;
       if (ref?.title) {
         const q = [ref.title, ref.authors?.[0]].filter(Boolean).join(' ');
         try {
@@ -268,7 +299,7 @@ export async function lookupBookMetadata(
       }
     }
 
-    const hasAny = Boolean(sources.knihovny || sources.apple || sources.google || sources.openLibrary);
+    const hasAny = Object.values(sources).some(Boolean);
     return {
       mode: 'isbn',
       isbn13,
@@ -279,7 +310,7 @@ export async function lookupBookMetadata(
   }
 
   const settled = await Promise.allSettled(adapters.map(([, client]) => client.search(raw, { limit })));
-  const sources = { knihovny: [], apple: [], google: [], openLibrary: [] };
+  const sources = { knihovny: [], apple: [], google: [], openLibrary: [], hardcover: [] };
   const errors = {};
 
   settled.forEach((res, idx) => {

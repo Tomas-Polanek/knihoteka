@@ -25,6 +25,7 @@ const STATIC_SHELL_SET = new Set(SHELL_ASSETS.filter(function (p) { return p !==
 const ALLOWED_COVER_HOSTS = [
   "books.google.com",
   "covers.openlibrary.org",
+  "assets.hardcover.app",
 ];
 
 const FORBIDDEN_PATH_PREFIXES = [

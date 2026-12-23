@@ -25,6 +25,7 @@ export const SHELL_ASSETS = [
 export const ALLOWED_COVER_HOSTS = [
   "books.google.com",
   "covers.openlibrary.org",
+  "assets.hardcover.app",
 ];
 
 export const FORBIDDEN_PATH_PREFIXES = [

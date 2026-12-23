@@ -26,7 +26,7 @@ Knižní obdoba [Filmotéky](https://github.com/Tomas-Polanek/filmoteka): zaznam
 ## Co umí
 
 - **Knihovna a „Chci číst“:** mřížka obálek nebo seznam, filtry (*Vše / Rozečteno / Dočteno / Odloženo / Chci číst*), 7 způsobů řazení a vyhledávání podle názvu, autora, série, žánru i ISBN.
-- **Chytré přidání knihy:** vyhledávání přes **Knihovny.cz** (česká metadata, žánry, strany, anotace), **Apple Books** (ostré Retina obálky 600×900), **Google Books** a **Open Library** — nebo plnohodnotný ruční formulář.
+- **Chytré přidání knihy:** vyhledávání přes **Knihovny.cz** (česká metadata, žánry, strany, anotace), **Apple Books** (ostré Retina obálky 600×900), **Google Books** **Open Library** a volitelně **Hardcover** (anglické knihy a série) — nebo plnohodnotný ruční formulář.
 - **Sken čárového kódu (ISBN / EAN-13):** skenování zadní stranou knihy přímo kamerou telefonu s fallbackem na ruční zadání ISBN (včetně ISBN-10 a Bookland +2/+5).
 - **Detail knihy a průběh čtení:** stav (*Rozečteno / Dočteno / Odloženo*), průběh ve stranách i procentech s rychlými kroky (`+10`, `+25`), datum dočtení s přesností na den / měsíc / rok, hodnocení 1–10, vlastní místa čtení (*Kindle, Domácí knihovna…*), poznámky, opakovaná čtení a stav dílů série.
 - **Právě čtu, série a roční cíl:** rozečtené knihy nahoře v Knihovně s posunem postupu jedním klepnutím, přehled sérií s dílem, který je na řadě, a cíl na rok v Kalendáři.
@@ -61,7 +61,7 @@ Knižní obdoba [Filmotéky](https://github.com/Tomas-Polanek/filmoteka): zaznam
 |---|---|
 | Aplikace | Next.js 15 (App Router), React 19, TypeScript, PWA + Service Worker |
 | Data a přihlášení | Supabase (PostgreSQL s RLS, Auth, Storage bucket `covers`, Edge Function `admin`) |
-| Knižní zdroje | Knihovny.cz REST API, Apple Books API, Google Books API (volitelný klíč), Open Library přes `/api/books`; Knihovny.cz se ptá přímo prohlížeč, servery Vercelu odmítají |
+| Knižní zdroje | Knihovny.cz REST API, Apple Books API, Google Books API a Hardcover (volitelné klíče), Open Library přes `/api/books`; Knihovny.cz se ptá přímo prohlížeč, servery Vercelu odmítají |
 | Skener ISBN | `@zxing/browser` + `@zxing/library` |
 | Hosting | Vercel (automatický deploy z `main` + keep-alive cron), případně Raspberry Pi + Tailscale Funnel |
 
@@ -94,7 +94,7 @@ Struktura:
 Vyžaduje Node.js 20+, testy Node.js 22.18+.
 
 ```bash
-cp .env.example .env.local   # vyplň NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, CRON_SECRET, volitelně GOOGLE_BOOKS_API_KEY
+cp .env.example .env.local   # vyplň NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, CRON_SECRET, volitelně GOOGLE_BOOKS_API_KEY a HARDCOVER_API_TOKEN
 npm install
 npm test                     # 113 offline testů (adaptéry, logika, SW, PGlite RLS + Storage)
 npm run dev                  # spustí na http://localhost:3000
@@ -110,6 +110,7 @@ npm run dev                  # spustí na http://localhost:3000
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
    - `CRON_SECRET` (náhodný tajný řetězec pro `/api/keepalive`)
    - `GOOGLE_BOOKS_API_KEY` *(volitelný serverový klíč pro doplňkové obálky a anotace)*
+   - `HARDCOVER_API_TOKEN` *(volitelný serverový token z hardcover.app, stačí oprávnění `read:catalog`; platí nejvýš rok)*
 3. **Deploy.** `vercel.json` automaticky nastaví keep-alive cron jednou denně.
 
 ---

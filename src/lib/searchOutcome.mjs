@@ -4,10 +4,11 @@ const SOURCE_LABELS = {
   google: "Google Books",
   openlibrary: "Open Library",
   openLibrary: "Open Library",
+  hardcover: "Hardcover",
   manual: "Ruční zadání",
 };
 
-// Google Books je volitelné (vyžaduje klíč), tyhle katalogy se ptáme vždy.
+// Google Books a Hardcover jsou volitelné (vyžadují klíč), tyhle katalogy se ptáme vždy.
 const ALWAYS_QUERIED = ["knihovny", "apple", "openLibrary"];
 
 /**

@@ -44,7 +44,7 @@ test('výpadek jedné strany nechá výsledky druhé, bez výsledků je vidět c
   const found = createCatalogSearch({ knihovny: knihovny({ search: async () => [book('Duna')] }), fetchServer: fail });
   const res = await found('Duna', 8);
   assert.deepEqual(titles(res.results), ['Duna']);
-  assert.deepEqual(Object.keys(res.errors), ['apple', 'google', 'openLibrary']);
+  assert.deepEqual(Object.keys(res.errors), ['apple', 'google', 'openLibrary', 'hardcover']);
 
   await assert.rejects(createCatalogSearch({ knihovny: knihovny(), fetchServer: fail })('Duna', 8), /Přihlas se/);
 

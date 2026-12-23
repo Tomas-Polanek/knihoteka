@@ -30,6 +30,7 @@ export function createCatalogSearch({ knihovny, fetchServer }) {
       apple: source('apple'),
       google: source('google'),
       openLibrary: source('openLibrary'),
+      hardcover: source('hardcover'),
       limit,
     });
     const results = res.mode === 'isbn' ? (res.book ? [res.book] : []) : res.results;
