@@ -331,12 +331,12 @@ function CoverFace({ toName, id = "cover" }: { toName: string; id?: string }) {
   const text = toName ? `Pro ${toName}` : "Pro tebe";
   return (
     <div className="card-face">
-      <svg className="card-art" viewBox="0 0 285 414" aria-hidden="true">
+      <svg className="card-art" viewBox="0 0 285 402" aria-hidden="true">
         <WrapDefs id={id} />
-        <rect x="9" y="9" width="267" height="396" rx="12" fill={`url(#${id}-red)`} />
-        <rect x="9" y="9" width="267" height="396" rx="12" fill={`url(#${id}-paper)`} />
-        <rect x="124" y="9" width="37" height="396" fill={`url(#${id}-band)`} />
-        <rect x="9" y="140" width="267" height="37" fill={`url(#${id}-gold)`} />
+        <rect width="285" height="402" fill={`url(#${id}-red)`} />
+        <rect width="285" height="402" fill={`url(#${id}-paper)`} />
+        <rect x="124" width="37" height="402" fill={`url(#${id}-band)`} />
+        <rect y="140" width="285" height="37" fill={`url(#${id}-gold)`} />
         <g transform="translate(142.5 158)">
           <g transform="scale(1.35)">
             <BowTail id={id} />
@@ -410,7 +410,7 @@ function StepsFace() {
 function PrintSheet(card: Card & { showLogin: boolean }) {
   return createPortal(
     <div className="card-print" aria-hidden="true">
-      <style>{"@page { size: A4 portrait; margin: 10mm; }"}</style>
+      <style>{"@page { size: A4 portrait; margin: 0; }"}</style>
       <div className="card-half flipped">
         <StepsFace />
         <CodeFace {...card} />
@@ -423,10 +423,6 @@ function PrintSheet(card: Card & { showLogin: boolean }) {
         </div>
         <CoverFace toName={card.toName} id="print" />
       </div>
-      <i className="card-fold h" style={{ left: 0 }} />
-      <i className="card-fold h" style={{ right: 0 }} />
-      <i className="card-fold v" style={{ top: 0 }} />
-      <i className="card-fold v" style={{ bottom: 0 }} />
     </div>,
     document.body
   );
