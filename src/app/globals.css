@@ -1556,6 +1556,7 @@ a.ios-button-row {
 
 .viewing-main-btn {
   flex: 1;
+  min-width: 0;
   border: none;
   background: transparent;
   text-align: left;
@@ -3429,6 +3430,21 @@ body:has(.modal-backdrop) .desktop-sidebar {
 
   .landing-login-btn svg {
     display: none;
+  }
+
+  .viewing-date {
+    white-space: normal;
+  }
+
+  .tab-item {
+    padding: 4px 6px;
+    white-space: nowrap;
+  }
+
+  .form-field .segment-btn,
+  .ios-row .segment-btn {
+    padding-left: 4px;
+    padding-right: 4px;
   }
 }
 
