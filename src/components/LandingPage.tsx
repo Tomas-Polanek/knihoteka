@@ -295,7 +295,7 @@ export function LandingPage() {
         <section className="landing-section">
           <div className="landing-section-head">
             <h2>Co všechno Knihotéka umí</h2>
-            <p>Navržená pro každodenní používání na telefonu i počítači v Liquid Glass designu.</p>
+            <p>Navržená pro každodenní používání na telefonu i počítači.</p>
           </div>
 
           <div className="landing-bento">
