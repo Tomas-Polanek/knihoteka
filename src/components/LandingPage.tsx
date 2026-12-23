@@ -159,7 +159,6 @@ export function LandingPage() {
 
   return (
     <div className="landing-page">
-      <div className="cinema-ambient-bg" aria-hidden="true" />
 
       <header className="landing-header">
         <div className="landing-header-inner">
@@ -198,16 +197,16 @@ export function LandingPage() {
         <section className="landing-hero">
           <div className="landing-badge">
             <ShieldCheck size={14} />
-            <span>Soukromý čtenářský deník • Open-source (MIT)</span>
+            <span>Soukromý čtenářský deník, open source (MIT)</span>
           </div>
 
           <h1 className="landing-title">
-            Tvůj osobní čtenářský deník <span className="landing-title-accent">a seznam Chci číst</span>
+            Tvůj osobní čtenářský deník a seznam Chci číst
           </h1>
 
           <p className="landing-subtitle">
             Rychlá česká PWA aplikace pro evidenci přečtených knih, skenování ISBN kamerou,
-            roční statistiky i import z Kindle — bez reklam, bez sledování a s ostrými obálkami.
+            roční statistiky i import z Kindle, bez reklam, bez sledování a s ostrými obálkami.
           </p>
 
           <div className="landing-cta-row">

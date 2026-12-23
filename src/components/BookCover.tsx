@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { BookOpen } from "lucide-react";
 
 /**
  * Zvýší rozlišení externích náhledů obálek pro velké karty a detail:
@@ -63,12 +62,12 @@ export function BookCover({
 
   const dims =
     size === "mini"
-      ? { width: 36, height: 54, borderRadius: 6 }
+      ? { width: 36, height: 54, borderRadius: 4 }
       : size === "thumb"
-      ? { width: 48, height: 72, borderRadius: 8 }
+      ? { width: 48, height: 72, borderRadius: 6 }
       : size === "detail"
-      ? { width: 132, height: 198, borderRadius: 14 }
-      : { width: "100%", aspectRatio: "2 / 3", borderRadius: 14 };
+      ? { width: 132, height: 198, borderRadius: 8 }
+      : { width: "100%", aspectRatio: "2 / 3", borderRadius: 8 };
 
   function handleFallbackOrFail() {
     if (coverUrl && activeSrc && activeSrc !== coverUrl) {
@@ -86,7 +85,7 @@ export function BookCover({
           ...dims,
           overflow: "hidden",
           flexShrink: 0,
-          background: "var(--glass-bg-subtle)",
+          background: "var(--surface-subtle)",
           boxShadow: "var(--poster-shadow)",
         }}
       >
@@ -114,56 +113,18 @@ export function BookCover({
     );
   }
 
+  const small = size === "mini" || size === "thumb";
   return (
     <div
-      className={className || undefined}
-      style={{
-        ...dims,
-        flexShrink: 0,
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: size === "mini" ? 2 : size === "thumb" ? 4 : 12,
-        textAlign: "center",
-        gap: 6,
-        background:
-          "linear-gradient(155deg, color-mix(in srgb, var(--accent) 32%, var(--bg)) 0%, color-mix(in srgb, var(--accent) 12%, var(--bg)) 100%)",
-        border: "1px solid var(--glass-border)",
-        boxShadow: "var(--poster-shadow)",
-        color: "var(--text)",
-      }}
+      className={`made-cover ${small ? "small" : ""} ${className}`}
+      style={{ ...dims, padding: small ? 4 : 12 }}
     >
-      <BookOpen size={size === "mini" ? 14 : size === "thumb" ? 18 : 28} style={{ opacity: 0.7 }} />
-      {size !== "thumb" && size !== "mini" && (
+      {small ? (
+        <span aria-hidden="true">{title.trim().charAt(0).toUpperCase()}</span>
+      ) : (
         <>
-          <div
-            style={{
-              fontSize: 13,
-              fontWeight: 700,
-              lineHeight: 1.25,
-              display: "-webkit-box",
-              WebkitLineClamp: 3,
-              WebkitBoxOrient: "vertical",
-              overflow: "hidden",
-            }}
-          >
-            {title}
-          </div>
-          {author && (
-            <div
-              style={{
-                fontSize: 11,
-                color: "var(--text-secondary)",
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                maxWidth: "100%",
-              }}
-            >
-              {author}
-            </div>
-          )}
+          <div className="made-cover-title">{title}</div>
+          {author && <div className="made-cover-author">{author}</div>}
         </>
       )}
     </div>

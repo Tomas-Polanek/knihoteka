@@ -209,7 +209,6 @@ export default function HomePage() {
 
   return (
     <div className="app-layout">
-      <div className="cinema-ambient-bg" aria-hidden="true" />
 
       <aside className="desktop-sidebar">
         <div className="sidebar-brand" onClick={() => getNav().openTab("library")}>

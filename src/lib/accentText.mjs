@@ -1,5 +1,5 @@
 /** Nejhorší pozadí světlého režimu: podklad stránky pod štítkem zabarveným akcentem. */
-const LIGHT_BG = [0xe9, 0xed, 0xf6];
+const LIGHT_BG = [0xec, 0xef, 0xf4];
 const TINT = 0.2;
 const MIN_CONTRAST = 4.5;
 
