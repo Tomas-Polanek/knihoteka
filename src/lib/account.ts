@@ -61,6 +61,11 @@ export interface Profile {
   book_places: string[] | null;
 }
 
+/** Dárek připravuje správce, na ukázku i účet demo. */
+export function canPrepareGift(profile: Pick<Profile, "username" | "role"> | null | undefined): boolean {
+  return profile?.role === "admin" || profile?.username === "demo";
+}
+
 export const DEFAULT_PLACES = [
   "Domácí knihovna",
   "Veřejná knihovna",

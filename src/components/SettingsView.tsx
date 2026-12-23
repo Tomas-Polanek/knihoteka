@@ -30,6 +30,7 @@ import {
   Role,
   roleLabel,
   USERNAME_HINT,
+  canPrepareGift,
 } from "@/lib/account";
 import { ACCENTS, AccentOption, formatDayCzech, ThemeOption } from "@/lib/models";
 import { AdminAPI, AdminUser } from "@/lib/admin";
@@ -232,7 +233,7 @@ export function SettingsView({
     );
   }
 
-  if (sub.type === "gift" && profile?.role === "admin") {
+  if (sub.type === "gift" && canPrepareGift(profile)) {
     return <GiftPrepareScreen onBack={() => setSub({ type: "root" })} />;
   }
 
@@ -392,6 +393,14 @@ export function SettingsView({
               <span>Uživatelé</span>
               <ChevronRight size={18} className="chevron-icon" />
             </button>
+          </div>
+        </div>
+      )}
+
+      {canPrepareGift(profile) && (
+        <div className="ios-section">
+          <div className="ios-section-header">Dárek</div>
+          <div className="ios-card">
             <button
               type="button"
               className="ios-row ios-button-row space-between"

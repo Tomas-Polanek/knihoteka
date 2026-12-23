@@ -128,7 +128,8 @@ export function GiftPrepareScreen({ onBack }: { onBack: () => void }) {
           <div className="ios-section-header">Dárek je připravený</div>
           <div className="card-preview">
             <CoverFace toName={card.toName} />
-            <CodeFace {...faces} />
+            <OwlFace id="owl" />
+            <CodeFace {...faces} id="code" />
           </div>
           <div className="ios-section-footer">
             Vytiskni na jeden list A4 na výšku, ve 100% velikosti. Horní půlku přelož dozadu a pak
@@ -368,10 +369,28 @@ function CoverFace({ toName, id = "cover", wrap = false }: { toName: string; id?
   );
 }
 
-function CodeFace({ username, password, qr, showLogin }: Card & { showLogin: boolean }) {
+/** Vnitřní strana: balicí papír jako rám u vnějších krajů, u hřbetu rám není. */
+function InsideFace({ id, side, children }: { id: string; side: "left" | "right"; children: React.ReactNode }) {
   return (
     <div className="card-face">
-      <div className="card-inside">
+      <svg
+        className="card-art"
+        viewBox={`${side === "left" ? 0 : 285} 0 285 402`}
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
+      >
+        <WrapDefs id={id} />
+        <rect width="570" height="402" fill={`url(#${id}-red)`} />
+        <rect width="570" height="402" fill={`url(#${id}-paper)`} />
+      </svg>
+      <div className={`card-inside ${side}`}>{children}</div>
+    </div>
+  );
+}
+
+function CodeFace({ username, password, qr, showLogin, id }: Card & { showLogin: boolean; id: string }) {
+  return (
+    <InsideFace id={id} side="right">
         <h3>Krásné Vánoce</h3>
         <svg
           className="card-qr"
@@ -380,7 +399,7 @@ function CodeFace({ username, password, qr, showLogin }: Card & { showLogin: boo
           role="img"
           aria-label="QR kód dárku"
         >
-          <rect width={qr.size} height={qr.size} fill="#fff" />
+          <rect width={qr.size} height={qr.size} fill="#fcf6e8" />
           <path d={qr.path} fill="#000" />
         </svg>
         {showLogin && (
@@ -394,23 +413,34 @@ function CodeFace({ username, password, qr, showLogin }: Card & { showLogin: boo
             </dl>
           </div>
         )}
-      </div>
-    </div>
+    </InsideFace>
   );
 }
 
-function StepsFace() {
+/** Hvězdy kolem sovy: x, y, velikost. */
+const STARS = [
+  [46, 48, 1], [104, 30, 0.45], [172, 58, 0.6], [222, 34, 0.95], [28, 112, 0.5], [236, 104, 0.45],
+  [38, 206, 0.55], [240, 182, 0.7], [60, 284, 0.9], [118, 318, 0.5], [166, 280, 0.45], [214, 302, 1.05],
+  [24, 334, 0.45], [140, 78, 0.35], [84, 250, 0.35], [238, 250, 0.4],
+];
+
+/** Levá vnitřní strana: sova na noční obloze. */
+function OwlFace({ id }: { id: string }) {
   return (
-    <div className="card-face">
-      <div className="card-inside">
-        <h3>Uvnitř je dárek</h3>
-        <ol className="card-steps">
-          <li>Otevři v telefonu fotoaparát.</li>
-          <li>Namiř ho na kód vedle a klepni na odkaz.</li>
-          <li>Klepni na dárek a dívej se.</li>
-        </ol>
-      </div>
-    </div>
+    <InsideFace id={id} side="left">
+        <svg className="card-stars" viewBox="0 0 263 358" aria-hidden="true">
+          {STARS.map(([x, y, r]) => (
+            <path
+              key={`${x}-${y}`}
+              transform={`translate(${x} ${y}) scale(${r})`}
+              d="M0-10Q1.2-1.2 10 0 1.2 1.2 0 10-1.2 1.2-10 0-1.2-1.2 0-10Z"
+              fill="#f7dc92"
+            />
+          ))}
+        </svg>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="card-icon" src="/icon.svg" alt="" />
+    </InsideFace>
   );
 }
 
@@ -420,8 +450,8 @@ function PrintSheet(card: Card & { showLogin: boolean }) {
     <div className="card-print" aria-hidden="true">
       <style>{"@page { size: A4 portrait; margin: 0; }"}</style>
       <div className="card-half flipped">
-        <StepsFace />
-        <CodeFace {...card} />
+        <OwlFace id="print-owl" />
+        <CodeFace {...card} id="print-code" />
       </div>
       <div className="card-half">
         <div className="card-face" />

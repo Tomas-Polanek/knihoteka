@@ -706,7 +706,9 @@
 
 .card-inside {
   position: absolute;
-  inset: 8cqw;
+  inset: 8cqw 0;
+  padding: 0 6cqw;
+  text-wrap: balance;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -714,6 +716,31 @@
   text-align: center;
   font-size: 4.4cqw;
   line-height: 1.4;
+}
+
+.card-inside.left {
+  left: 8cqw;
+  color: #fdf6e3;
+  background: #1a2456;
+}
+
+.card-inside.right {
+  right: 8cqw;
+  background: #fcf6e8;
+}
+
+.card-stars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.card-icon {
+  position: relative;
+  width: 42cqw;
+  height: 42cqw;
+  border-radius: 9.5cqw;
 }
 
 .card-inside h3 {
@@ -732,38 +759,6 @@
   width: 62cqw;
   height: 62cqw;
   margin: 2cqw 0 1cqw;
-}
-
-.card-steps {
-  list-style: none;
-  counter-reset: krok;
-  margin: 7cqw 0 0;
-  padding: 0;
-  display: grid;
-  gap: 5cqw;
-  text-align: left;
-  font-size: 5cqw;
-}
-
-.card-steps li {
-  counter-increment: krok;
-  display: flex;
-  align-items: center;
-  gap: 4cqw;
-}
-
-.card-steps li::before {
-  content: counter(krok);
-  flex-shrink: 0;
-  width: 10cqw;
-  height: 10cqw;
-  display: grid;
-  place-items: center;
-  border: 0.6cqw solid #b3243a;
-  border-radius: 50%;
-  color: #b3243a;
-  font-family: Georgia, serif;
-  font-size: 5.6cqw;
 }
 
 .card-login {
@@ -796,7 +791,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
   gap: 14px;
-  max-width: 620px;
+  max-width: 940px;
 }
 
 .card-preview .card-face {
