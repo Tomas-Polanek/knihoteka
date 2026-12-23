@@ -2,9 +2,8 @@
 
 import React, { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { CZECH_MONTHS_STANDALONE, formatDayCzech, todayIsoString } from "@/lib/models";
-
-const WEEKDAYS = ["Po", "Út", "St", "Čt", "Pá", "So", "Ne"];
+import { formatDay, monthName, todayIsoString } from "@/lib/models";
+import { t, weekdays } from "@/lib/i18n.mjs";
 
 function iso(y: number, m0: number, d: number): string {
   return `${y}-${String(m0 + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
@@ -51,7 +50,7 @@ export interface DatePickerProps {
 }
 
 /**
- * Český iOS/Liquid Glass výběr data (Po–Ne, omezení `min`/`max`).
+ * iOS/Liquid Glass výběr data (Po–Ne, omezení `min`/`max`).
  */
 export function DatePicker({ label, value, min, max, onChange }: DatePickerProps) {
   const [open, setOpen] = useState(false);
@@ -106,7 +105,7 @@ export function DatePicker({ label, value, min, max, onChange }: DatePickerProps
             setOpen((o) => !o);
           }}
         >
-          {valParsed ? formatDayCzech(value) : "Vybrat datum"}
+          {valParsed ? formatDay(value) : t("Vybrat datum", "Pick a date")}
         </button>
       </div>
       {open && (
@@ -117,25 +116,25 @@ export function DatePicker({ label, value, min, max, onChange }: DatePickerProps
               className="icon-subtle-btn"
               onClick={() => shift(-1)}
               disabled={atMinMonth}
-              aria-label="Předchozí měsíc"
+              aria-label={t("Předchozí měsíc", "Previous month")}
             >
               <ChevronLeft size={20} />
             </button>
             <span className="date-picker-month">
-              {CZECH_MONTHS_STANDALONE[view.m0]} {view.y}
+              {monthName(view.m0 + 1)} {view.y}
             </span>
             <button
               type="button"
               className="icon-subtle-btn"
               onClick={() => shift(1)}
               disabled={atMaxMonth}
-              aria-label="Další měsíc"
+              aria-label={t("Další měsíc", "Next month")}
             >
               <ChevronRight size={20} />
             </button>
           </div>
           <div className="date-picker-grid">
-            {WEEKDAYS.map((w) => (
+            {weekdays().map((w) => (
               <span key={w} className="date-picker-weekday">
                 {w}
               </span>

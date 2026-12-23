@@ -1,5 +1,7 @@
 import { Role } from "./account";
 import { supabase } from "./supabase";
+import { t } from "./i18n.mjs";
+import { serverMessage } from "./lang";
 
 export interface AdminUser {
   user_id: string;
@@ -12,7 +14,7 @@ async function postAdmin<T>(body: Record<string, string>): Promise<T> {
   const {
     data: { session },
   } = await supabase.auth.getSession();
-  if (!session) throw new Error("Nejsi přihlášen.");
+  if (!session) throw new Error(t("Nejsi přihlášen.", "You’re not signed in."));
 
   const res = await fetch("/api/admin", {
     method: "POST",
@@ -25,7 +27,10 @@ async function postAdmin<T>(body: Record<string, string>): Promise<T> {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data?.error || `Chyba serveru (${res.status})`);
+    throw new Error(serverMessage(data?.error, t(
+      `Chyba serveru (${res.status})`,
+      `Server error (${res.status})`
+    )));
   }
   return data as T;
 }

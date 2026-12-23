@@ -6,17 +6,18 @@ import { errorText } from "@/lib/errorText.mjs";
 import {
   deleteFeedback,
   FEEDBACK_MAX_LENGTH,
-  FEEDBACK_PAGES,
+  feedbackPages,
   FeedbackEntry,
   FeedbackPage,
   feedbackPageLabel,
   listFeedback,
   sendFeedback,
 } from "@/lib/feedback";
-import { formatDayCzech } from "@/lib/models";
+import { formatDay } from "@/lib/models";
 import { supabase } from "@/lib/supabase";
 import { ConfirmDialog, Modal } from "./Modal";
 import { Select } from "./Select";
+import { t } from "@/lib/i18n.mjs";
 
 export function FeedbackModal({
   initialPage,
@@ -42,7 +43,10 @@ export function FeedbackModal({
       await sendFeedback({ doDifferently, changeRequest, rating, page });
       setSent(true);
     } catch (e) {
-      setError(errorText(e, "Zpětnou vazbu se nepodařilo odeslat."));
+      setError(errorText(e, t(
+        "Zpětnou vazbu se nepodařilo odeslat.",
+        "Couldn’t send your feedback."
+      )));
     } finally {
       setBusy(false);
     }
@@ -50,12 +54,17 @@ export function FeedbackModal({
 
   if (sent) {
     return (
-      <Modal title="Zpětná vazba" closeLabel="Hotovo" closeOnRight onClose={onClose}>
+      <Modal title={t("Zpětná vazba", "Feedback")} closeLabel={t("Hotovo", "Done")} closeOnRight onClose={onClose}>
         <div className="ios-section">
           <div className="ios-card">
             <div role="status" className="ios-row row-with-icon">
               <CheckCircle2 size={20} style={{ color: "var(--success)", flexShrink: 0 }} />
-              <span>Děkujeme, zpětná vazba je odeslaná.</span>
+              <span>
+                {t(
+                  "Děkujeme, zpětná vazba je odeslaná.",
+                  "Thanks, your feedback has been sent."
+                )}
+              </span>
             </div>
           </div>
         </div>
@@ -65,7 +74,7 @@ export function FeedbackModal({
 
   return (
     <Modal
-      title="Zpětná vazba"
+      title={t("Zpětná vazba", "Feedback")}
       busy={busy}
       changed={!empty || rating !== null}
       error={error}
@@ -77,25 +86,35 @@ export function FeedbackModal({
           disabled={busy || empty}
           onClick={() => void submit()}
         >
-          {busy ? "Odesílám…" : "Odeslat"}
+          {busy ? t("Odesílám…", "Sending…") : t("Odeslat", "Send")}
         </button>
       }
     >
       <div className="ios-section">
         <div className="ios-section-footer">
-          Napiš, co ti nesedí nebo co by šlo udělat líp. Stačí vyplnit jedno pole. Vzkaz uvidí jen
-          správce, spolu s verzí aplikace a typem prohlížeče.
+          {t(
+            "Napiš, co ti nesedí nebo co by šlo udělat líp. Stačí vyplnit jedno pole. Vzkaz uvidí jen správce, spolu s verzí aplikace a typem prohlížeče.",
+            "Tell us what bothers you or what could be better. Filling in one field is enough. Only the admin will see your message, along with the app version and browser type."
+          )}
         </div>
       </div>
 
       <div className="ios-section">
-        <div className="ios-section-header">Co bys udělal(a) jinak?</div>
+        <div className="ios-section-header">
+          {t(
+            "Co bys udělal(a) jinak?",
+            "What would you do differently?"
+          )}
+        </div>
         <div className="ios-card">
           <div className="ios-row">
             <textarea
               className="ios-textarea"
-              aria-label="Co bys udělal(a) jinak?"
-              placeholder="Např. „Kalendář bych dal jako první záložku.“"
+              aria-label={t("Co bys udělal(a) jinak?", "What would you do differently?")}
+              placeholder={t(
+                "Např. „Kalendář bych dal jako první záložku.“",
+                "E.g. “I’d make Calendar the first tab.”"
+              )}
               rows={4}
               maxLength={FEEDBACK_MAX_LENGTH}
               value={doDifferently}
@@ -106,13 +125,18 @@ export function FeedbackModal({
       </div>
 
       <div className="ios-section">
-        <div className="ios-section-header">Co upravit nebo opravit?</div>
+        <div className="ios-section-header">
+          {t(
+            "Co upravit nebo opravit?",
+            "What should we change or fix?"
+          )}
+        </div>
         <div className="ios-card">
           <div className="ios-row">
             <textarea
               className="ios-textarea"
-              aria-label="Co upravit nebo opravit?"
-              placeholder="Chyby, nejasnosti, co chybí…"
+              aria-label={t("Co upravit nebo opravit?", "What should we change or fix?")}
+              placeholder={t("Chyby, nejasnosti, co chybí…", "Bugs, unclear bits, what’s missing…")}
               rows={4}
               maxLength={FEEDBACK_MAX_LENGTH}
               value={changeRequest}
@@ -123,26 +147,26 @@ export function FeedbackModal({
       </div>
 
       <div className="ios-section">
-        <div className="ios-section-header">Nepovinné</div>
+        <div className="ios-section-header">{t("Nepovinné", "Optional")}</div>
         <div className="ios-card">
           <div className="ios-row space-between">
-            <span>Týká se</span>
+            <span>{t("Týká se", "About")}</span>
             <Select<FeedbackPage>
               value={page}
-              options={[...FEEDBACK_PAGES]}
+              options={feedbackPages()}
               onChange={setPage}
-              ariaLabel="Čeho se vzkaz týká"
+              ariaLabel={t("Čeho se vzkaz týká", "What the message is about")}
             />
           </div>
           <div className="ios-row space-between">
-            <span>Celkový dojem</span>
-            <span className="feedback-stars" role="group" aria-label="Celkový dojem">
+            <span>{t("Celkový dojem", "Rating")}</span>
+            <span className="feedback-stars" role="group" aria-label={t("Celkový dojem", "Rating")}>
               {[1, 2, 3, 4, 5].map((n) => (
                 <button
                   key={n}
                   type="button"
                   aria-pressed={rating === n}
-                  aria-label={`${n} z 5`}
+                  aria-label={t(`${n} z 5`, `${n} out of 5`)}
                   className={`feedback-star ${rating !== null && n <= rating ? "on" : ""}`}
                   onClick={() => setRating(rating === n ? null : n)}
                 >
@@ -160,7 +184,7 @@ export function FeedbackModal({
 function formatDateTime(iso: string): string {
   const d = new Date(iso);
   const two = (n: number) => String(n).padStart(2, "0");
-  const day = formatDayCzech(`${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`);
+  const day = formatDay(`${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`);
   return `${day} ${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
@@ -182,7 +206,10 @@ export function FeedbackListScreen({ isAdmin, onBack }: { isAdmin: boolean; onBa
       }
       setItems(list);
     } catch (e) {
-      setError(errorText(e, "Zpětnou vazbu se nepodařilo načíst."));
+      setError(errorText(e, t(
+        "Zpětnou vazbu se nepodařilo načíst.",
+        "Couldn’t load the feedback."
+      )));
     }
   }, [isAdmin]);
 
@@ -197,7 +224,7 @@ export function FeedbackListScreen({ isAdmin, onBack }: { isAdmin: boolean; onBa
       await deleteFeedback(entry.id);
       setItems((prev) => prev && prev.filter((i) => i.id !== entry.id));
     } catch (e) {
-      setError(errorText(e, "Vzkaz se nepodařilo smazat."));
+      setError(errorText(e, t("Vzkaz se nepodařilo smazat.", "Couldn’t delete the message.")));
     } finally {
       setBusy(false);
       setRemoving(null);
@@ -209,9 +236,9 @@ export function FeedbackListScreen({ isAdmin, onBack }: { isAdmin: boolean; onBa
       <div className="top-navbar">
         <button type="button" className="nav-back-btn" onClick={onBack}>
           <ChevronLeft size={22} />
-          <span>Nastavení</span>
+          <span>{t("Nastavení", "Settings")}</span>
         </button>
-        <div className="nav-inline-title">{isAdmin ? "Vzkazy uživatelů" : "Moje vzkazy"}</div>
+        <div className="nav-inline-title">{isAdmin ? t("Vzkazy uživatelů", "Messages from users") : t("Moje vzkazy", "My messages")}</div>
         <span className="nav-btn-placeholder" />
       </div>
 
@@ -227,7 +254,7 @@ export function FeedbackListScreen({ isAdmin, onBack }: { isAdmin: boolean; onBa
                 className="ios-row ios-button-row accent-text"
                 onClick={() => void load()}
               >
-                Zkusit znovu
+                {t("Zkusit znovu", "Try again")}
               </button>
             )}
           </div>
@@ -238,7 +265,7 @@ export function FeedbackListScreen({ isAdmin, onBack }: { isAdmin: boolean; onBa
         <div className="ios-section">
           <div className="ios-card">
             <div className="ios-row secondary-text">
-              {items ? "Zatím tu nic není." : "Načítám…"}
+              {items ? t("Zatím tu nic není.", "Nothing here yet.") : t("Načítám…", "Loading…")}
             </div>
           </div>
         </div>
@@ -250,20 +277,20 @@ export function FeedbackListScreen({ isAdmin, onBack }: { isAdmin: boolean; onBa
             <span>
               {isAdmin && `${names[item.user_id] ?? "?"} · `}
               {feedbackPageLabel(item.page)}
-              {item.rating !== null && ` · ${item.rating} z 5`}
+              {item.rating !== null && t(` · ${item.rating} z 5`, ` · ${item.rating} out of 5`)}
             </span>
             <span>{formatDateTime(item.created_at)}</span>
           </div>
           <div className="ios-card">
             {item.do_differently && (
               <div className="ios-row feedback-text">
-                <span className="secondary-text">Jinak: </span>
+                <span className="secondary-text">{t("Jinak:", "Differently:")} </span>
                 {item.do_differently}
               </div>
             )}
             {item.change_request && (
               <div className="ios-row feedback-text">
-                <span className="secondary-text">Upravit: </span>
+                <span className="secondary-text">{t("Upravit:", "Change:")} </span>
                 {item.change_request}
               </div>
             )}
@@ -273,18 +300,18 @@ export function FeedbackListScreen({ isAdmin, onBack }: { isAdmin: boolean; onBa
               onClick={() => setRemoving(item)}
             >
               <Trash2 size={16} />
-              <span>Smazat</span>
+              <span>{t("Smazat", "Delete")}</span>
             </button>
           </div>
-          {item.app_version && <div className="ios-section-footer">Verze {item.app_version}</div>}
+          {item.app_version && <div className="ios-section-footer">{t("Verze", "Version")} {item.app_version}</div>}
         </div>
       ))}
 
       {removing && (
         <ConfirmDialog
-          title="Smazat vzkaz?"
-          text="Smazaný vzkaz nejde vrátit."
-          confirmLabel="Smazat"
+          title={t("Smazat vzkaz?", "Delete this message?")}
+          text={t("Smazaný vzkaz nejde vrátit.", "You can’t undo this.")}
+          confirmLabel={t("Smazat", "Delete")}
           busy={busy}
           onCancel={() => setRemoving(null)}
           onConfirm={() => void remove(removing)}

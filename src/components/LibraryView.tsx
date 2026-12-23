@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { loadLibraryRows } from "@/lib/libraryData";
 import { getMyUserId } from "@/lib/supabase";
-import { Book, czechPlural, formatLabel, Reading } from "@/lib/models";
+import { Book, formatLabel, Reading } from "@/lib/models";
 import {
   aggregateLibraryBooks,
   booksOnList,
@@ -43,36 +43,37 @@ import { AddBookModal } from "./AddBookModal";
 import { BookDetailView } from "./BookDetailView";
 import { ReadingNow } from "./ReadingNow";
 import { SeriesList } from "./SeriesList";
+import { formatDecimal, formatPercent, plural, t } from "@/lib/i18n.mjs";
 
 type ViewMode = "grid" | "list";
 
 const SORT_STORAGE_KEY = "knihoteka_librarySort";
 const VIEW_MODE_STORAGE_KEY = "knihoteka_viewMode";
 
-const SORT_OPTIONS: { value: LibrarySortType; label: string }[] = [
-  { value: "newest", label: "Nejnovější" },
-  { value: "lastFinished", label: "Naposledy dočteno" },
-  { value: "rating", label: "Hodnocení" },
-  { value: "finishedCount", label: "Počet dočtení" },
-  { value: "title", label: "Podle názvu" },
-  { value: "year", label: "Rok vydání" },
-  { value: "pages", label: "Počet stran" },
+const sortOptions = (): { value: LibrarySortType; label: string }[] => [
+  { value: "newest", label: t("Nejnovější", "Newest") },
+  { value: "lastFinished", label: t("Naposledy dočteno", "Last finished") },
+  { value: "rating", label: t("Hodnocení", "Rating") },
+  { value: "finishedCount", label: t("Počet dočtení", "Times finished") },
+  { value: "title", label: t("Podle názvu", "By title") },
+  { value: "year", label: t("Rok vydání", "Year published") },
+  { value: "pages", label: t("Počet stran", "Pages") },
 ];
 
-const FILTER_OPTIONS: [LibraryFilterType, string][] = [
-  ["all", "Vše"],
-  ["reading", "Rozečteno"],
-  ["finished", "Dočteno"],
-  ["abandoned", "Odloženo"],
-  ["want", "Chci číst"],
-  ["series", "Série"],
+const filterOptions = (): [LibraryFilterType, string][] => [
+  ["all", t("Vše", "All")],
+  ["reading", t("Rozečteno", "Reading")],
+  ["finished", t("Dočteno", "Finished")],
+  ["abandoned", t("Odloženo", "Set aside")],
+  ["want", t("Chci číst", "Want to read")],
+  ["series", t("Série", "Series")],
 ];
 
 function formatBookListSub(b: BookWithSummary): string {
   const parts: string[] = [];
   if (b.authors?.length) parts.push(b.authors.join(", "));
   if (b.publish_year) parts.push(String(b.publish_year));
-  if (b.pages) parts.push(`${b.pages} s.`);
+  if (b.pages) parts.push(t(`${b.pages} s.`, `${b.pages} p.`));
   parts.push(formatLabel(b.format));
   return parts.join(" · ");
 }
@@ -80,20 +81,26 @@ function formatBookListSub(b: BookWithSummary): string {
 function formatBookReadingStatusLine(b: BookWithSummary): string | null {
   const s = b.summary;
   if (s.is_reading) {
-    const progressParts: string[] = ["Rozečteno"];
+    const progressParts: string[] = [t("Rozečteno", "Reading")];
     if (s.current_page != null) {
-      progressParts.push(b.pages ? `str. ${s.current_page}/${b.pages}` : `str. ${s.current_page}`);
+      progressParts.push(b.pages ? t(
+        `str. ${s.current_page}/${b.pages}`,
+        `p. ${s.current_page}/${b.pages}`
+      ) : t(`str. ${s.current_page}`, `p. ${s.current_page}`));
     }
     if (s.current_pct != null) {
-      progressParts.push(`${s.current_pct} %`);
+      progressParts.push(formatPercent(s.current_pct));
     }
     return progressParts.join(" · ");
   }
   if (s.finished_count > 0) {
-    return s.finished_count > 1 ? `Dočteno ×${s.finished_count}` : "Dočteno";
+    return s.finished_count > 1 ? t(
+      `Dočteno ×${s.finished_count}`,
+      `Finished ×${s.finished_count}`
+    ) : t("Dočteno", "Finished");
   }
   if (s.is_abandoned) {
-    return "Odloženo";
+    return t("Odloženo", "Set aside");
   }
   return null;
 }
@@ -137,7 +144,7 @@ export function LibraryView({
   useEffect(() => {
     try {
       const savedSort = localStorage.getItem(SORT_STORAGE_KEY) as LibrarySortType | null;
-      if (savedSort && SORT_OPTIONS.some((s) => s.value === savedSort)) {
+      if (savedSort && sortOptions().some((s) => s.value === savedSort)) {
         setSort(savedSort);
       }
       const savedView = localStorage.getItem(VIEW_MODE_STORAGE_KEY) as ViewMode | null;
@@ -204,7 +211,10 @@ export function LibraryView({
         const uid = await resolveUid();
         const usedCache = applyOfflineFallback(uid);
         if (!usedCache && mountedRef.current && reqId === reqIdRef.current) {
-          setError("Jste offline a v zařízení zatím nejsou uložená data knihovny.");
+          setError(t(
+            "Jste offline a v zařízení zatím nejsou uložená data knihovny.",
+            "You’re offline and there’s no saved library data on this device yet."
+          ));
         }
         return;
       }
@@ -225,10 +235,13 @@ export function LibraryView({
       if ((typeof navigator !== "undefined" && navigator.onLine === false) || isNetworkLikeError(e)) {
         const uid = await resolveUid();
         if (applyOfflineFallback(uid)) return;
-        setError("Jste offline a v zařízení zatím nejsou uložená data knihovny.");
+        setError(t(
+          "Jste offline a v zařízení zatím nejsou uložená data knihovny.",
+          "You’re offline and there’s no saved library data on this device yet."
+        ));
         return;
       }
-      setError(errorText(e, "Chyba při načítání knihovny."));
+      setError(errorText(e, t("Chyba při načítání knihovny.", "Couldn’t load the library.")));
     } finally {
       if (mountedRef.current && reqId === reqIdRef.current) {
         setLoaded(true);
@@ -292,7 +305,7 @@ export function LibraryView({
         allBooks={books}
         places={places}
         userId={userId}
-        backLabel={mode === "want" ? "Zpět na Chci číst" : undefined}
+        backLabel={mode === "want" ? t("Zpět na Chci číst", "Back to Want to read") : undefined}
         onBack={() => getNav().closeBook()}
         onChanged={() => void load()}
         onSelectBook={(nextBook) => getNav().openBook(nextBook.id)}
@@ -304,23 +317,23 @@ export function LibraryView({
     <div className="screen-container">
       <div className="top-header-row">
         <div>
-          <h1 className="large-title">{mode === "want" ? "Chci číst" : "Knihovna"}</h1>
+          <h1 className="large-title">{mode === "want" ? t("Chci číst", "Want to read") : t("Knihovna", "Library")}</h1>
           <div className="header-subtitle">
             {seriesMode
-              ? `${series.length} ${czechPlural(series.length, "série", "série", "sérií")}`
-              : `${shown.length} ${czechPlural(shown.length, "kniha", "knihy", "knih")}`}
+              ? `${series.length} ${plural(series.length, "série", "série", "sérií", "series", "series")}`
+              : `${shown.length} ${plural(shown.length, "kniha", "knihy", "knih", "book", "books")}`}
           </div>
         </div>
 
         <div className="toolbar-actions">
-          <div className="view-toggle" role="group" aria-label="Zobrazení">
+          <div className="view-toggle" role="group" aria-label={t("Zobrazení", "View")}>
             <button
               type="button"
               aria-pressed={viewMode === "grid"}
               className={`view-toggle-btn ${viewMode === "grid" ? "active" : ""}`}
               onClick={() => changeViewMode("grid")}
-              title="Mřížka"
-              aria-label="Mřížka"
+              title={t("Mřížka", "Grid")}
+              aria-label={t("Mřížka", "Grid")}
             >
               <LayoutGrid size={17} />
             </button>
@@ -329,32 +342,32 @@ export function LibraryView({
               aria-pressed={viewMode === "list"}
               className={`view-toggle-btn ${viewMode === "list" ? "active" : ""}`}
               onClick={() => changeViewMode("list")}
-              title="Seznam"
-              aria-label="Seznam"
+              title={t("Seznam", "List")}
+              aria-label={t("Seznam", "List")}
             >
               <List size={17} />
             </button>
           </div>
 
-          <div className="sort-select-wrap" title="Řadit podle">
+          <div className="sort-select-wrap" title={t("Řadit podle", "Sort by")}>
             <ArrowUpDown size={15} className="accent-text" />
             <Select<LibrarySortType>
               className="toolbar-select"
               value={sort}
-              options={SORT_OPTIONS}
+              options={sortOptions()}
               onChange={changeSort}
-              ariaLabel="Řadit podle"
+              ariaLabel={t("Řadit podle", "Sort by")}
             />
           </div>
 
           <button
             type="button"
             className="primary-action-btn"
-            aria-label="Přidat knihu"
+            aria-label={t("Přidat knihu", "Add book")}
             onClick={() => setAdding(true)}
           >
             <Plus size={19} />
-            <span className="hide-on-mobile">Přidat knihu</span>
+            <span className="hide-on-mobile">{t("Přidat knihu", "Add book")}</span>
           </button>
         </div>
       </div>
@@ -364,8 +377,8 @@ export function LibraryView({
           <Search size={17} className="search-icon" />
           <input
             type="text"
-            aria-label="Hledat v knihách"
-            placeholder="Hledat knihu"
+            aria-label={t("Hledat v knihách", "Search your books")}
+            placeholder={t("Hledat knihu", "Search books")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -374,7 +387,7 @@ export function LibraryView({
               type="button"
               className="clear-btn"
               onClick={() => setSearch("")}
-              aria-label="Vymazat hledání"
+              aria-label={t("Vymazat hledání", "Clear search")}
             >
               <X size={16} />
             </button>
@@ -384,7 +397,7 @@ export function LibraryView({
 
       {mode === "library" && (
         <div className="segmented-control library-filter-segments" style={{ marginBottom: allTags.length > 0 ? 12 : 16 }}>
-          {FILTER_OPTIONS.map(([id, label]) => (
+          {filterOptions().map(([id, label]) => (
             <button
               key={id}
               type="button"
@@ -414,7 +427,7 @@ export function LibraryView({
             className="secondary-pill-btn tag-filter-btn"
             onClick={() => setSelectedTag(null)}
           >
-            Všechny štítky
+            {t("Všechny štítky", "All tags")}
           </button>
           {allTags.map(({ tag, count }) => (
             <button
@@ -433,7 +446,7 @@ export function LibraryView({
       {isOffline && (
         <div className="offline-banner" role="status">
           <WifiOff size={16} className="shrink-0" />
-          <span>{OFFLINE_BANNER_TEXT}</span>
+          <span>{t(OFFLINE_BANNER_TEXT, "Offline mode — showing saved data")}</span>
         </div>
       )}
 
@@ -448,7 +461,7 @@ export function LibraryView({
       )}
 
       {!loaded && !error && (
-        <div className="center-pad secondary-text">Načítám knihovnu…</div>
+        <div className="center-pad secondary-text">{t("Načítám knihovnu…", "Loading library…")}</div>
       )}
 
       {loaded && !error && shown.length === 0 && (
@@ -456,17 +469,26 @@ export function LibraryView({
           <BookOpen size={44} className="secondary-text" />
           <h3>
             {listBooks.length > 0
-              ? "Žádná kniha neodpovídá filtru"
+              ? t("Žádná kniha neodpovídá filtru", "No books match the filter")
               : mode === "want"
-              ? "Seznam „Chci číst“ je zatím prázdný"
-              : "Knihovna je zatím prázdná"}
+              ? t("Seznam „Chci číst“ je zatím prázdný", "Your “Want to read” list is empty")
+              : t("Knihovna je zatím prázdná", "Your library is empty")}
           </h3>
           <p className="secondary-text" style={{ maxWidth: 380 }}>
             {listBooks.length > 0
               ? seriesMode && !search && !selectedTag
-                ? "Žádná kniha nemá vyplněnou sérii. Doplníš ji v úpravě knihy."
-                : "Zkus změnit hledaný výraz, filtr nebo štítek."
-              : "Přidej první knihu vyhledáním podle názvu, autora, skenem čárového kódu nebo ručně."}
+                ? t(
+                  "Žádná kniha nemá vyplněnou sérii. Doplníš ji v úpravě knihy.",
+                  "None of your books has a series filled in. You can add one when editing a book."
+                )
+                : t(
+                  "Zkus změnit hledaný výraz, filtr nebo štítek.",
+                  "Try a different search, filter or tag."
+                )
+              : t(
+                "Přidej první knihu vyhledáním podle názvu, autora, skenem čárového kódu nebo ručně.",
+                "Add your first book by title, author, barcode scan or by hand."
+              )}
           </p>
           {listBooks.length > 0 ? (
             <button
@@ -479,7 +501,7 @@ export function LibraryView({
                 if (mode === "library") setFilter("all");
               }}
             >
-              Zrušit filtry
+              {t("Zrušit filtry", "Clear filters")}
             </button>
           ) : (
             <button
@@ -489,7 +511,7 @@ export function LibraryView({
               onClick={() => setAdding(true)}
             >
               <Plus size={17} />
-              <span>Přidat první knihu</span>
+              <span>{t("Přidat první knihu", "Add your first book")}</span>
             </button>
           )}
         </div>
@@ -537,24 +559,35 @@ export function LibraryView({
                 <div className="poster-card-sub">
                   {b.summary.is_reading && b.summary.current_page != null
                     ? b.pages
-                      ? `str. ${b.summary.current_page}/${b.pages}`
-                      : `str. ${b.summary.current_page}`
+                      ? t(
+                        `str. ${b.summary.current_page}/${b.pages}`,
+                        `p. ${b.summary.current_page}/${b.pages}`
+                      )
+                      : t(`str. ${b.summary.current_page}`, `p. ${b.summary.current_page}`)
                     : b.authors?.join(", ") || b.publish_year || formatLabel(b.format)}
                 </div>
                 <div className="poster-card-facts">
                   {b.summary.avg_rating != null && (
                     <span className="rating">
-                      ★ {b.summary.avg_rating.toString().replace(".", ",")}
+                      ★ {formatDecimal(b.summary.avg_rating)}
                     </span>
                   )}
                   {b.summary.is_reading ? (
                     <span className="reading">
-                      {b.summary.current_pct != null ? `Čtu · ${b.summary.current_pct} %` : "Čtu"}
+                      {b.summary.current_pct != null ? t(
+                        `Čtu · ${b.summary.current_pct} %`,
+                        `Reading · ${b.summary.current_pct}%`
+                      ) : t("Čtu", "Reading")}
                     </span>
                   ) : b.summary.is_abandoned ? (
-                    <span>Odloženo</span>
+                    <span>{t("Odloženo", "Set aside")}</span>
                   ) : b.summary.finished_count > 1 ? (
-                    <span>{b.summary.finished_count}× přečteno</span>
+                    <span>
+                      {t(
+                        `${b.summary.finished_count}× přečteno`,
+                        `read ${b.summary.finished_count}×`
+                      )}
+                    </span>
                   ) : null}
                 </div>
               </div>
@@ -594,7 +627,7 @@ export function LibraryView({
                     )}
                     {b.summary.avg_rating != null && (
                       <div className="media-rating">
-                        ★ {b.summary.avg_rating.toString().replace(".", ",")}
+                        ★ {formatDecimal(b.summary.avg_rating)}
                       </div>
                     )}
                   </div>

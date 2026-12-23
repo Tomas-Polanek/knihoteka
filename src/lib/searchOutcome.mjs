@@ -1,3 +1,5 @@
+import { t } from "./i18n.mjs";
+
 const SOURCE_LABELS = {
   knihovny: "Knihovny.cz",
   apple: "Apple Books",
@@ -5,7 +7,6 @@ const SOURCE_LABELS = {
   openlibrary: "Open Library",
   openLibrary: "Open Library",
   hardcover: "Hardcover",
-  manual: "Ruční zadání",
 };
 
 // Google Books a Hardcover jsou volitelné (vyžadují klíč), tyhle katalogy se ptáme vždy.
@@ -16,6 +17,7 @@ const ALWAYS_QUERIED = ["knihovny", "apple", "openLibrary"];
  * @returns {string}
  */
 export function sourceLabel(source) {
+  if (source === "manual") return t("Ruční zadání", "entered manually");
   return SOURCE_LABELS[source] ?? source;
 }
 

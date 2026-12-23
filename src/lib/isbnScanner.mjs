@@ -1,4 +1,5 @@
 import { normalizeIsbn, toIsbn13 } from "../../prototype/src/isbn.mjs";
+import { t } from "./i18n.mjs";
 
 const UNICODE_DASHES_RE = /[\u2010-\u2015\u2212]/g;
 const ISBN_PREFIX_RE = /^\s*ISBN(?:-1[03])?:?\s*/i;
@@ -58,7 +59,7 @@ export function parseManualIsbnInput(raw) {
     return {
       valid: false,
       isbn13: null,
-      error: "Zadej ISBN-10 nebo ISBN-13.",
+      error: t("Zadej ISBN-10 nebo ISBN-13.", "Enter an ISBN-10 or ISBN-13."),
     };
   }
 
@@ -69,7 +70,7 @@ export function parseManualIsbnInput(raw) {
     return {
       valid: false,
       isbn13: null,
-      error: "Zadej ISBN-10 nebo ISBN-13.",
+      error: t("Zadej ISBN-10 nebo ISBN-13.", "Enter an ISBN-10 or ISBN-13."),
     };
   }
 
@@ -86,7 +87,10 @@ export function parseManualIsbnInput(raw) {
     return {
       valid: false,
       isbn13: null,
-      error: "ISBN-13 musí začínat číslem 978 nebo 979.",
+      error: t(
+        "ISBN-13 musí začínat číslem 978 nebo 979.",
+        "An ISBN-13 must start with 978 or 979."
+      ),
     };
   }
 
@@ -94,14 +98,20 @@ export function parseManualIsbnInput(raw) {
     return {
       valid: false,
       isbn13: null,
-      error: "Neplatná kontrolní číslice ISBN — zkontroluj prosím zadané číslice.",
+      error: t(
+        "Neplatná kontrolní číslice ISBN — zkontroluj prosím zadané číslice.",
+        "The ISBN check digit doesn’t match — please check the digits."
+      ),
     };
   }
 
   return {
     valid: false,
     isbn13: null,
-    error: "Neplatný formát ISBN. Zadej 10 nebo 13 číslic (ISBN-10 může končit X).",
+    error: t(
+      "Neplatný formát ISBN. Zadej 10 nebo 13 číslic (ISBN-10 může končit X).",
+      "Invalid ISBN format. Enter 10 or 13 digits (an ISBN-10 can end in X)."
+    ),
   };
 }
 
@@ -126,10 +136,16 @@ export function resolveManualFallbackPrefill(prefill) {
  */
 export function getCameraUnavailableReason(env) {
   if (!env || env.isSecureContext === false) {
-    return "Kamerový skener vyžaduje zabezpečené připojení (HTTPS). Zadej prosím ISBN ručně.";
+    return t(
+      "Kamerový skener vyžaduje zabezpečené připojení (HTTPS). Zadej prosím ISBN ručně.",
+      "The camera scanner needs a secure connection (HTTPS). Please enter the ISBN manually."
+    );
   }
   if (!env.hasMediaDevices) {
-    return "Tento prohlížeč nepodporuje přístup ke kameře. Zadej prosím ISBN ručně.";
+    return t(
+      "Tento prohlížeč nepodporuje přístup ke kameře. Zadej prosím ISBN ručně.",
+      "This browser can’t access the camera. Please enter the ISBN manually."
+    );
   }
   return null;
 }
@@ -146,13 +162,25 @@ export function mapCameraErrorMessage(err) {
       : "";
 
   if (name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError") {
-    return "Přístup ke kameře byl zamítnut. Povol kameru v nastavení prohlížeče nebo iOS (Nastavení → Safari / Knihotéka → Kamera), případně zadej ISBN ručně.";
+    return t(
+      "Přístup ke kameře byl zamítnut. Povol kameru v nastavení prohlížeče nebo iOS (Nastavení → Safari / Knihotéka → Kamera), případně zadej ISBN ručně.",
+      "Camera access was denied. Allow it in your browser or iOS settings (Settings → Safari / Knihotéka → Camera), or enter the ISBN manually."
+    );
   }
   if (name === "NotFoundError" || name === "DevicesNotFoundError" || name === "OverconstrainedError") {
-    return "Nebyla nalezena žádná použitelná zadní kamera. Můžeš zadat ISBN ručně.";
+    return t(
+      "Nebyla nalezena žádná použitelná zadní kamera. Můžeš zadat ISBN ručně.",
+      "No usable rear camera found. You can enter the ISBN manually."
+    );
   }
   if (name === "NotReadableError" || name === "TrackStartError" || name === "AbortError") {
-    return "Kameru právě používá jiná aplikace nebo ji nelze spustit. Zkus to znovu nebo zadej ISBN ručně.";
+    return t(
+      "Kameru právě používá jiná aplikace nebo ji nelze spustit. Zkus to znovu nebo zadej ISBN ručně.",
+      "Another app is using the camera or it can’t be started. Try again or enter the ISBN manually."
+    );
   }
-  return "Nepodařilo se spustit kamerový skener. Zadej prosím ISBN ručně.";
+  return t(
+    "Nepodařilo se spustit kamerový skener. Zadej prosím ISBN ručně.",
+    "Couldn’t start the camera scanner. Please enter the ISBN manually."
+  );
 }

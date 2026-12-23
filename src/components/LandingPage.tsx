@@ -17,7 +17,9 @@ import {
   Tag,
 } from "lucide-react";
 import { APP_VERSION } from "@/lib/changelog";
+import { t } from "@/lib/i18n.mjs";
 import { AuthView } from "@/components/AuthView";
+import { LanguageButton } from "@/components/LanguageButton";
 
 type DeviceMode = "desktop" | "iphone";
 
@@ -28,96 +30,141 @@ interface DemoSlide {
   caption: string;
 }
 
-const DESKTOP_SLIDES: DemoSlide[] = [
+const desktopSlides = (): DemoSlide[] => [
   {
     id: "knihovna",
-    label: "Knihovna",
+    label: t("Knihovna", "Library"),
     src: "/demo/desktop-knihovna.webp",
-    caption: "Přehledná mřížka i seznam knih s rychlým vyhledáváním, štítky a filtry stavu čtení.",
+    caption: t(
+      "Přehledná mřížka i seznam knih s rychlým vyhledáváním, štítky a filtry stavu čtení.",
+      "Your books as a grid or a list, with quick search, tags and reading status filters."
+    ),
   },
   {
     id: "detail",
-    label: "Detail knihy",
+    label: t("Detail knihy", "Book details"),
     src: "/demo/desktop-detail.webp",
-    caption: "Kompletní metadata, ostré obálky, historie všech přečtení, poznámky a knihy ze série.",
+    caption: t(
+      "Kompletní metadata, ostré obálky, historie všech přečtení, poznámky a knihy ze série.",
+      "Full details, sharp covers, every time you read it, notes and other books in the series."
+    ),
   },
   {
     id: "chci-cist",
-    label: "Chci číst",
+    label: t("Chci číst", "Want to read"),
     src: "/demo/desktop-chci-cist.webp",
-    caption: "Seznam knih v pořadníku připravený k okamžitému zahájení čtení jedním kliknutím.",
+    caption: t(
+      "Seznam knih v pořadníku připravený k okamžitému zahájení čtení jedním kliknutím.",
+      "The books you have lined up, ready to start with one click."
+    ),
   },
   {
     id: "kalendar",
-    label: "Kalendář",
+    label: t("Kalendář", "Calendar"),
     src: "/demo/desktop-kalendar.webp",
-    caption: "Měsíční kalendář dočtených knih, časová osa a rozšířené statistiky Rok v knihách.",
+    caption: t(
+      "Měsíční kalendář dočtených knih, časová osa a rozšířené statistiky Rok v knihách.",
+      "A monthly calendar of finished books, a timeline and detailed Year in books stats."
+    ),
   },
 ];
 
-const IPHONE_SLIDES: DemoSlide[] = [
+const iphoneSlides = (): DemoSlide[] => [
   {
     id: "knihovna",
-    label: "Knihovna",
+    label: t("Knihovna", "Library"),
     src: "/demo/iphone-knihovna.webp",
-    caption: "PWA rozhraní pro iPhone se spodní navigací pro pohodlné ovládání jednou rukou.",
+    caption: t(
+      "PWA rozhraní pro iPhone se spodní navigací pro pohodlné ovládání jednou rukou.",
+      "Made for iPhone as a PWA, with navigation at the bottom for one-handed use."
+    ),
   },
   {
     id: "detail",
-    label: "Detail knihy",
+    label: t("Detail knihy", "Book details"),
     src: "/demo/iphone-detail.webp",
-    caption: "Detail knihy, průběh čtení, hodnocení i vlastní obálka nahraná z telefonu.",
+    caption: t(
+      "Detail knihy, průběh čtení, hodnocení i vlastní obálka nahraná z telefonu.",
+      "Book details, reading progress, rating and your own cover uploaded from your phone."
+    ),
   },
   {
     id: "pridat",
-    label: "Přidat knihu",
+    label: t("Přidat knihu", "Add book"),
     src: "/demo/iphone-pridat.webp",
-    caption: "Vyhledávání v českých katalozích i skenování čárového kódu ISBN zadní kamerou.",
+    caption: t(
+      "Vyhledávání v českých katalozích i skenování čárového kódu ISBN zadní kamerou.",
+      "Search Czech catalogues or scan the ISBN barcode with your camera."
+    ),
   },
   {
     id: "chci-cist",
-    label: "Chci číst",
+    label: t("Chci číst", "Want to read"),
     src: "/demo/iphone-chci-cist.webp",
-    caption: "Tvůj seznam Chci číst vždy po ruce v knihkupectví nebo v knihovně.",
+    caption: t(
+      "Tvůj seznam Chci číst vždy po ruce v knihkupectví nebo v knihovně.",
+      "Your Want to read list, always at hand in a bookshop or library."
+    ),
   },
   {
     id: "kalendar",
-    label: "Kalendář",
+    label: t("Kalendář", "Calendar"),
     src: "/demo/iphone-kalendar.webp",
-    caption: "Přehled přečtených knih a stran po měsících i celém roce na jedné obrazovce.",
+    caption: t(
+      "Přehled přečtených knih a stran po měsících i celém roce na jedné obrazovce.",
+      "Books and pages read by month and by year, all on one screen."
+    ),
   },
 ];
 
-const FEATURES = [
+const features = () => [
   {
     icon: ScanBarcode,
-    title: "Skenování ISBN kamerou",
-    desc: "Namiř telefon na čárový kód na zadní straně knihy (EAN-13) a Knihotéka sama doplní název, autora, anotaci i počet stran.",
+    title: t("Skenování ISBN kamerou", "ISBN scanning"),
+    desc: t(
+      "Namiř telefon na čárový kód na zadní straně knihy (EAN-13) a Knihotéka sama doplní název, autora, anotaci i počet stran.",
+      "Point your phone at the barcode on the back of a book (EAN-13) and Knihotéka fills in the title, author, description and page count."
+    ),
   },
   {
     icon: BookOpen,
-    title: "České katalogy a ostré obálky",
-    desc: "Kombinuje Knihovny.cz, Apple Books (Retina 600×900 obálky), Google Books a Open Library. Vlastní obálku lze i vyfotit.",
+    title: t("České katalogy a ostré obálky", "Czech catalogues and sharp covers"),
+    desc: t(
+      "Kombinuje Knihovny.cz, Apple Books (Retina 600×900 obálky), Google Books a Open Library. Vlastní obálku lze i vyfotit.",
+      "Combines Knihovny.cz, Apple Books (600×900 Retina covers), Google Books and Open Library. You can also take a photo of your own cover."
+    ),
   },
   {
     icon: Sparkles,
-    title: "Čtenářský deník a re-ready",
-    desc: "Sleduj stav čtení, aktuální stránku, hodnocení 1–10, formát (papír, e-kniha, audiokniha), místo čtení i opakovaná čtení.",
+    title: t("Čtenářský deník a re-ready", "Reading diary and rereads"),
+    desc: t(
+      "Sleduj stav čtení, aktuální stránku, hodnocení 1–10, formát (papír, e-kniha, audiokniha), místo čtení i opakovaná čtení.",
+      "Track reading status, current page, a 1–10 rating, format (print, e-book, audiobook), where you read and every reread."
+    ),
   },
   {
     icon: Calendar,
-    title: "Kalendář a „Rok v knihách“",
-    desc: "Měsíční kalendář, časová osa, sloupcový graf po měsících, top autoři, top žánry, nejdelší kniha a rychlost stran za den.",
+    title: t("Kalendář a „Rok v knihách“", "Calendar and “Year in books”"),
+    desc: t(
+      "Měsíční kalendář, časová osa, sloupcový graf po měsících, top autoři, top žánry, nejdelší kniha a rychlost stran za den.",
+      "A monthly calendar, a timeline, a chart by month, top authors, top genres, your longest book and pages per day."
+    ),
   },
   {
     icon: Download,
-    title: "Import z Kindle & export dat",
-    desc: "Jednorázový import z Goodreads CSV, Amazon Kindle i My Clippings.txt. Kdykoliv si stáhneš zálohu v JSON nebo Excel CSV.",
+    title: t("Import z Kindle & export dat", "Kindle import & data export"),
+    desc: t(
+      "Jednorázový import z Goodreads CSV, Amazon Kindle i My Clippings.txt. Kdykoliv si stáhneš zálohu v JSON nebo Excel CSV.",
+      "Import from Goodreads CSV, Amazon Kindle or My Clippings.txt. Download a backup as JSON or a CSV for Excel at any time."
+    ),
   },
   {
     icon: Tag,
-    title: "Vlastní štítky a offline PWA",
-    desc: "Roztřiď knihovnu vlastními štítky (půjčeno, oblíbené, série). Nainstaluj na plochu iPhonu s bezpečnou offline cache.",
+    title: t("Vlastní štítky a offline PWA", "Your own tags and an offline PWA"),
+    desc: t(
+      "Roztřiď knihovnu vlastními štítky (půjčeno, oblíbené, série). Nainstaluj na plochu iPhonu s bezpečnou offline cache.",
+      "Sort your library with your own tags (borrowed, favourites, series). Install it on your iPhone home screen and open it offline too."
+    ),
   },
 ];
 
@@ -149,7 +196,7 @@ export function LandingPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [showLogin]);
 
-  const slides = device === "desktop" ? DESKTOP_SLIDES : IPHONE_SLIDES;
+  const slides = device === "desktop" ? desktopSlides() : iphoneSlides();
   const activeSlide = slides[slideIdx] ?? slides[0];
 
   function handleDeviceChange(next: DeviceMode) {
@@ -172,6 +219,7 @@ export function LandingPage() {
           </div>
 
           <div className="landing-header-actions">
+            <LanguageButton className="landing-ghost-btn landing-lang-btn" short />
             <a
               href={GITHUB_URL}
               target="_blank"
@@ -187,7 +235,7 @@ export function LandingPage() {
               onClick={() => setShowLogin(true)}
             >
               <LogIn size={16} />
-              <span>Přihlásit se</span>
+              <span>{t("Přihlásit se", "Sign in")}</span>
             </button>
           </div>
         </div>
@@ -197,16 +245,26 @@ export function LandingPage() {
         <section className="landing-hero">
           <div className="landing-badge">
             <ShieldCheck size={14} />
-            <span>Soukromý čtenářský deník, open source (MIT)</span>
+            <span>
+              {t(
+                "Soukromý čtenářský deník, open source (MIT)",
+                "Private reading diary, open source (MIT)"
+              )}
+            </span>
           </div>
 
           <h1 className="landing-title">
-            Tvůj osobní čtenářský deník a seznam Chci číst
+            {t(
+              "Tvůj osobní čtenářský deník a seznam Chci číst",
+              "Your personal reading diary and Want to read list"
+            )}
           </h1>
 
           <p className="landing-subtitle">
-            Rychlá česká PWA aplikace pro evidenci přečtených knih, skenování ISBN kamerou,
-            roční statistiky i import z Kindle, bez reklam, bez sledování a s ostrými obálkami.
+            {t(
+              "Rychlá česká PWA aplikace pro evidenci přečtených knih, skenování ISBN kamerou, roční statistiky i import z Kindle, bez reklam, bez sledování a s ostrými obálkami.",
+              "A fast Czech-made PWA for keeping track of the books you read, with ISBN scanning, yearly stats and Kindle import. No ads, no tracking, sharp covers."
+            )}
           </p>
 
           <div className="landing-cta-row">
@@ -216,7 +274,7 @@ export function LandingPage() {
               onClick={() => setShowLogin(true)}
             >
               <LogIn size={18} />
-              <span>Přihlásit se do účtu</span>
+              <span>{t("Přihlásit se do účtu", "Sign in to your account")}</span>
             </button>
             <a
               href={GITHUB_URL}
@@ -225,21 +283,21 @@ export function LandingPage() {
               className="landing-cta-secondary"
             >
               <Github size={18} />
-              <span>Zdrojový kód na GitHubu</span>
+              <span>{t("Zdrojový kód na GitHubu", "Source code on GitHub")}</span>
               <ExternalLink size={14} />
             </a>
           </div>
 
           <div className="landing-pills">
-            <span>PWA pro iPhone i PC</span>
+            <span>{t("PWA pro iPhone i PC", "PWA for iPhone and PC")}</span>
             <span>Knihovny.cz + Apple Books</span>
             <span>Export JSON / CSV</span>
           </div>
         </section>
 
-        <section className="landing-showcase" aria-label="Ukázka rozhraní">
+        <section className="landing-showcase" aria-label={t("Ukázka rozhraní", "App preview")}>
           <div className="landing-showcase-bar">
-            <div className="landing-segmented" role="tablist" aria-label="Zařízení">
+            <div className="landing-segmented" role="tablist" aria-label={t("Zařízení", "Device")}>
               <button
                 type="button"
                 role="tab"
@@ -262,7 +320,7 @@ export function LandingPage() {
               </button>
             </div>
 
-            <div className="landing-slide-tabs" role="tablist" aria-label="Obrazovky">
+            <div className="landing-slide-tabs" role="tablist" aria-label={t("Obrazovky", "Screens")}>
               {slides.map((s, idx) => (
                 <button
                   key={s.id}
@@ -294,12 +352,17 @@ export function LandingPage() {
 
         <section className="landing-section">
           <div className="landing-section-head">
-            <h2>Co všechno Knihotéka umí</h2>
-            <p>Navržená pro každodenní používání na telefonu i počítači.</p>
+            <h2>{t("Co všechno Knihotéka umí", "What Knihotéka can do")}</h2>
+            <p>
+              {t(
+                "Navržená pro každodenní používání na telefonu i počítači.",
+                "Designed for everyday use on your phone and computer."
+              )}
+            </p>
           </div>
 
           <div className="landing-bento">
-            {FEATURES.map((f) => {
+            {features().map((f) => {
               const Icon = f.icon;
               return (
                 <article key={f.title} className="landing-feature-card">
@@ -320,12 +383,27 @@ export function LandingPage() {
               <Lock size={22} />
             </div>
             <div className="landing-private-body">
-              <h2>Soukromý provoz bez veřejné registrace</h2>
+              <h2>
+                {t(
+                  "Soukromý provoz bez veřejné registrace",
+                  "Private, with no public sign-up"
+                )}
+              </h2>
               <p>
-                Tato instance slouží pro soukromé použití — <strong>veřejná registrace je vypnutá</strong>{" "}
-                a nové účty zakládá výhradně administrátor. Celý projekt je ale open-source pod{" "}
-                <strong>MIT licencí</strong>, takže si vlastní Knihotéku zdarma nasadíš během pár
-                minut na Vercel a Supabase.
+                {t(
+                  <>
+                    Tato instance slouží pro soukromé použití —{" "}
+                    <strong>veřejná registrace je vypnutá</strong> a nové účty zakládá výhradně
+                    administrátor. Celý projekt je ale open-source pod <strong>MIT licencí</strong>,
+                    takže si vlastní Knihotéku zdarma nasadíš během pár minut na Vercel a Supabase.
+                  </>,
+                  <>
+                    This instance is for private use — <strong>public sign-up is turned off</strong>{" "}
+                    and only the administrator creates new accounts. The whole project is open source
+                    under the <strong>MIT licence</strong> though, so you can host your own Knihotéka
+                    for free on Vercel and Supabase in a few minutes.
+                  </>
+                )}
               </p>
               <div className="landing-private-actions">
                 <button
@@ -334,7 +412,7 @@ export function LandingPage() {
                   onClick={() => setShowLogin(true)}
                 >
                   <LogIn size={16} />
-                  <span>Mám účet — přihlásit se</span>
+                  <span>{t("Mám účet — přihlásit se", "I have an account — sign in")}</span>
                 </button>
                 <a
                   href={`${GITHUB_URL}#rychl%C3%A9-spu%C5%A1t%C4%9Bn%C3%AD-lok%C3%A1ln%C4%9B`}
@@ -343,7 +421,7 @@ export function LandingPage() {
                   className="landing-cta-secondary"
                 >
                   <Github size={16} />
-                  <span>Návod k vlastnímu nasazení</span>
+                  <span>{t("Návod k vlastnímu nasazení", "How to host your own")}</span>
                 </a>
               </div>
             </div>

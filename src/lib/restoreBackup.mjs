@@ -2,6 +2,7 @@
 import { errorText } from './errorText.mjs';
 import { normalizeBookKey } from './kindleImport.mjs';
 import { isNetworkLikeError } from './offlineCache.mjs';
+import { t } from './i18n.mjs';
 
 export const MAX_BACKUP_BYTES = 50 * 1024 * 1024;
 const CHUNK = 100;
@@ -17,13 +18,22 @@ export function parseBackup(text) {
   try {
     data = JSON.parse(text.replace(/^\uFEFF/, ''));
   } catch {
-    throw new Error('Soubor není platná záloha. Vyber soubor JSON stažený z Knihotéky.');
+    throw new Error(t(
+      'Soubor není platná záloha. Vyber soubor JSON stažený z Knihotéky.',
+      'This file isn’t a valid backup. Choose a JSON file downloaded from Knihotéka.'
+    ));
   }
   if (data?.app !== 'knihoteka' || !Array.isArray(data.books) || !Array.isArray(data.readings)) {
-    throw new Error('Tohle není záloha Knihotéky. Vyber soubor JSON stažený v Nastavení.');
+    throw new Error(t(
+      'Tohle není záloha Knihotéky. Vyber soubor JSON stažený v Nastavení.',
+      'This isn’t a Knihotéka backup. Choose the JSON file you downloaded in Settings.'
+    ));
   }
   if (data.schemaVersion !== 1) {
-    throw new Error('Záloha je z novější verze Knihotéky. Obnov stránku a zkus to znovu.');
+    throw new Error(t(
+      'Záloha je z novější verze Knihotéky. Obnov stránku a zkus to znovu.',
+      'The backup is from a newer version of Knihotéka. Reload the page and try again.'
+    ));
   }
   const { books, readings } = data;
   // Zálohy do verze 1.5.0 citáty ani cíle nemají.
@@ -41,7 +51,7 @@ export function parseBackup(text) {
     (data.counts && (data.counts.books !== books.length || data.counts.readings !== readings.length ||
         (data.counts.quotes ?? 0) !== quotes.length))
   ) {
-    throw new Error('Záloha je poškozená nebo neúplná.');
+    throw new Error(t('Záloha je poškozená nebo neúplná.', 'The backup is damaged or incomplete.'));
   }
   return {
     username: typeof data.username === 'string' ? data.username : null,
@@ -204,7 +214,10 @@ export async function runRestore(items, save, onProgress = () => {}) {
     const code = /** @type {any} */ (error).code;
     if (isNetworkLikeError(error) || !/^2[23]/.test(code ?? '')) throw error;
     if (part.length === 1) {
-      result.problems.push({ title: part[0].title, error: errorText(error, 'Záznam se nepodařilo uložit.') });
+      result.problems.push({ title: part[0].title, error: errorText(error, t(
+        'Záznam se nepodařilo uložit.',
+        'Couldn’t save the record.'
+      )) });
       return;
     }
     const half = Math.ceil(part.length / 2);
@@ -218,7 +231,10 @@ export async function runRestore(items, save, onProgress = () => {}) {
       onProgress(Math.min(items.length, i + CHUNK));
     }
   } catch (error) {
-    return { ...result, stopped: errorText(error, 'Obnova se zastavila.') };
+    return { ...result, stopped: errorText(error, t(
+      'Obnova se zastavila.',
+      'The restore stopped.'
+    )) };
   }
   return { ...result, stopped: null };
 }

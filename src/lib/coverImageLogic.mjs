@@ -1,3 +1,5 @@
+import { t } from "./i18n.mjs";
+
 export const COVER_BUCKET_NAME = "covers";
 export const COVER_PUBLIC_PATH_PREFIX = "/storage/v1/object/public/covers/";
 export const MAX_COVER_INPUT_BYTES = 15 * 1024 * 1024;
@@ -44,18 +46,21 @@ function inferMimeFromFilename(name) {
  */
 export function validateCoverFile(fileMeta) {
   if (!fileMeta || typeof fileMeta !== "object") {
-    return { ok: false, error: "Nebyl vybrán žádný soubor." };
+    return { ok: false, error: t("Nebyl vybrán žádný soubor.", "No file selected.") };
   }
 
   const size = fileMeta.size;
   if (typeof size !== "number" || !Number.isFinite(size) || size <= 0) {
-    return { ok: false, error: "Vybraný soubor je prázdný." };
+    return { ok: false, error: t("Vybraný soubor je prázdný.", "The selected file is empty.") };
   }
 
   if (size > MAX_COVER_INPUT_BYTES) {
     return {
       ok: false,
-      error: "Obrázek je příliš velký (maximum je 15 MB před kompresí).",
+      error: t(
+        "Obrázek je příliš velký (maximum je 15 MB před kompresí).",
+        "The image is too big (the maximum is 15 MB before compression)."
+      ),
     };
   }
 
@@ -72,7 +77,10 @@ export function validateCoverFile(fileMeta) {
   if (!ALLOWED_COVER_MIME_TYPES.includes(mimeType)) {
     return {
       ok: false,
-      error: "Nepodporovaný formát obrázku. Použij JPEG, PNG, WebP nebo HEIC/HEIF.",
+      error: t(
+        "Nepodporovaný formát obrázku. Použij JPEG, PNG, WebP nebo HEIC/HEIF.",
+        "Unsupported image format. Use JPEG, PNG, WebP or HEIC/HEIF."
+      ),
     };
   }
 
@@ -106,7 +114,7 @@ export function computeCoverTargetDimensions(
     maxWidth <= 0 ||
     maxHeight <= 0
   ) {
-    throw new RangeError("Neplatné rozměry obrázku.");
+    throw new RangeError(t("Neplatné rozměry obrázku.", "Invalid image dimensions."));
   }
 
   const boundedMaxWidth = Math.max(1, Math.floor(maxWidth));
@@ -133,7 +141,10 @@ export function computeCoverTargetDimensions(
  */
 export function resolveCoverExtension(contentTypeOrExt) {
   if (typeof contentTypeOrExt !== "string") {
-    throw new RangeError("Nepodporovaný výstupní formát obálky.");
+    throw new RangeError(t(
+      "Nepodporovaný výstupní formát obálky.",
+      "Unsupported cover output format."
+    ));
   }
   const normalized = contentTypeOrExt.split(";")[0].trim().toLowerCase();
   if (normalized === "image/webp" || normalized === "webp" || normalized === ".webp") {
@@ -152,7 +163,10 @@ export function resolveCoverExtension(contentTypeOrExt) {
   if (normalized === "image/png" || normalized === "png" || normalized === ".png") {
     return "png";
   }
-  throw new RangeError("Nepodporovaný výstupní formát obálky.");
+  throw new RangeError(t(
+    "Nepodporovaný výstupní formát obálky.",
+    "Unsupported cover output format."
+  ));
 }
 
 /**
@@ -160,7 +174,10 @@ export function resolveCoverExtension(contentTypeOrExt) {
  */
 export function buildCoverStoragePath(userId, bookKey, contentTypeOrExt = "image/webp") {
   if (typeof userId !== "string" || !/^[a-zA-Z0-9_-]{1,128}$/.test(userId)) {
-    throw new RangeError("Neplatný identifikátor uživatele pro cestu obálky.");
+    throw new RangeError(t(
+      "Neplatný identifikátor uživatele pro cestu obálky.",
+      "Invalid user ID for the cover path."
+    ));
   }
 
   const rawKey =

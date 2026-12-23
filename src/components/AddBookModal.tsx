@@ -31,6 +31,7 @@ import { BarcodeScannerModal } from "./BarcodeScannerModal";
 import { BookCover } from "./BookCover";
 import { Modal, useFormChanged } from "./Modal";
 import { Select } from "./Select";
+import { t } from "@/lib/i18n.mjs";
 
 type ModalMode = "search" | "form";
 
@@ -204,7 +205,10 @@ export function AddBookModal({
     } catch (err) {
       if (!mountedRef.current || seq !== coverSeqRef.current) return;
       setCoverError(
-        err instanceof Error ? err.message : "Obrázek obálky se nepodařilo zpracovat."
+        err instanceof Error ? err.message : t(
+          "Obrázek obálky se nepodařilo zpracovat.",
+          "Couldn’t process the cover image."
+        )
       );
     } finally {
       if (mountedRef.current && seq === coverSeqRef.current) {
@@ -229,15 +233,21 @@ export function AddBookModal({
       setOutcome(nextOutcome);
       if (nextOutcome.kind === "found" && nextOutcome.failedSources) {
         setSearchNotice(
-          `Část zdrojů neodpověděla (${nextOutcome.failedSources}), zobrazeny dostupné výsledky.`
+          t(
+            `Část zdrojů neodpověděla (${nextOutcome.failedSources}), zobrazeny dostupné výsledky.`,
+            `Some sources didn’t respond (${nextOutcome.failedSources}), showing what we found.`
+          )
         );
       } else if (nextOutcome.kind === "failed") {
-        setSearchError("Katalogy knih teď neodpovídají. Zkus hledání za chvíli zopakovat.");
+        setSearchError(t(
+          "Katalogy knih teď neodpovídají. Zkus hledání za chvíli zopakovat.",
+          "The book catalogues aren’t responding. Try searching again in a moment."
+        ));
       }
     } catch (err) {
       if (seq !== searchSeqRef.current) return;
       setResults([]);
-      setSearchError(errorText(err, "Vyhledávání se nepovedlo."));
+      setSearchError(errorText(err, t("Vyhledávání se nepovedlo.", "The search didn’t work.")));
     } finally {
       if (seq === searchSeqRef.current) {
         setSearching(false);
@@ -343,20 +353,26 @@ export function AddBookModal({
     const rawIsbn = isbnText.trim();
     const parsedIsbn = rawIsbn ? parseManualIsbnInput(rawIsbn) : null;
     if (parsedIsbn && !parsedIsbn.valid) {
-      setSaveError(parsedIsbn.error || "Neplatné ISBN.");
+      setSaveError(parsedIsbn.error || t("Neplatné ISBN.", "Invalid ISBN."));
       return;
     }
     const isbn13 = parsedIsbn?.isbn13 ?? null;
 
     const publishYear = publishYearText.trim() ? Number(publishYearText.trim()) : null;
     if (publishYear !== null && (!Number.isInteger(publishYear) || publishYear < 1400 || publishYear > 2100)) {
-      setSaveError("Rok vydání musí být celé číslo mezi 1400 a 2100.");
+      setSaveError(t(
+        "Rok vydání musí být celé číslo mezi 1400 a 2100.",
+        "The year published must be a whole number between 1400 and 2100."
+      ));
       return;
     }
 
     const pages = pagesText.trim() ? Number(pagesText.trim()) : null;
     if (pages !== null && (!Number.isInteger(pages) || pages <= 0)) {
-      setSaveError("Počet stran musí být kladné celé číslo.");
+      setSaveError(t(
+        "Počet stran musí být kladné celé číslo.",
+        "The number of pages must be a positive whole number."
+      ));
       return;
     }
 
@@ -367,7 +383,10 @@ export function AddBookModal({
       seriesIndex !== null &&
       (!Number.isFinite(seriesIndex) || seriesIndex < 0 || seriesIndex > 9999.99)
     ) {
-      setSaveError("Pořadí v sérii musí být číslo od 0 do 9999,99.");
+      setSaveError(t(
+        "Pořadí v sérii musí být číslo od 0 do 9999,99.",
+        "The part number must be between 0 and 9999.99."
+      ));
       return;
     }
 
@@ -436,7 +455,10 @@ export function AddBookModal({
 
         if (error) {
           if (error.code === "23505") {
-            throw new Error("Knihu s tímto ISBN-13 už v knihovně máš.");
+            throw new Error(t(
+              "Knihu s tímto ISBN-13 už v knihovně máš.",
+              "You already have a book with this ISBN-13 in your library."
+            ));
           }
           throw error;
         }
@@ -452,7 +474,10 @@ export function AddBookModal({
 
         if (error) {
           if ((error as { code?: string }).code === "23505") {
-            throw new Error("Knihu s tímto ISBN-13 už v knihovně máš.");
+            throw new Error(t(
+              "Knihu s tímto ISBN-13 už v knihovně máš.",
+              "You already have a book with this ISBN-13 in your library."
+            ));
           }
           throw error;
         }
@@ -472,7 +497,7 @@ export function AddBookModal({
           () => {}
         );
       }
-      setSaveError(errorText(e, "Nepodařilo se uložit knihu."));
+      setSaveError(errorText(e, t("Nepodařilo se uložit knihu.", "Couldn’t save the book.")));
     } finally {
       setSaving(false);
     }
@@ -487,11 +512,11 @@ export function AddBookModal({
         onClick={() => void executeSearch(query)}
       >
         <RotateCw size={17} />
-        <span>{searching ? "Hledám…" : "Zkusit znovu"}</span>
+        <span>{searching ? t("Hledám…", "Searching…") : t("Zkusit znovu", "Try again")}</span>
       </button>
       <button type="button" className="btn-secondary" onClick={startManualFromQuery}>
         <BookPlus size={17} />
-        <span>Zadat ručně</span>
+        <span>{t("Zadat ručně", "Enter manually")}</span>
       </button>
     </>
   );
@@ -499,7 +524,7 @@ export function AddBookModal({
   return (
     <>
       <Modal
-        title={isEditing ? "Upravit knihu" : "Přidat knihu"}
+        title={isEditing ? t("Upravit knihu", "Edit book") : t("Přidat knihu", "Add book")}
         style={{ maxWidth: 640 }}
         busy={saving}
         changed={changed}
@@ -513,7 +538,7 @@ export function AddBookModal({
               disabled={!title.trim() || saving || coverBusy}
               onClick={() => void saveBook()}
             >
-              {saving ? "Ukládám…" : isEditing ? "Uložit změny" : "Uložit"}
+              {saving ? t("Ukládám…", "Saving…") : isEditing ? t("Uložit změny", "Save changes") : t("Uložit", "Save")}
             </button>
           )
         }
@@ -528,7 +553,7 @@ export function AddBookModal({
               onClick={() => setMode("search")}
             >
               <Search size={15} style={{ marginRight: 6, verticalAlign: "-2px" }} />
-              Vyhledat knihu
+              {t("Vyhledat knihu", "Search")}
             </button>
             <button
               type="button"
@@ -537,7 +562,7 @@ export function AddBookModal({
               onClick={openFormTab}
             >
               <Edit3 size={15} style={{ marginRight: 6, verticalAlign: "-2px" }} />
-              Ruční zadání
+              {t("Ruční zadání", "Enter manually")}
             </button>
           </div>
         )}
@@ -549,8 +574,8 @@ export function AddBookModal({
                 <Search size={17} className="search-icon" />
                 <input
                   type="text"
-                  aria-label="Název, autor nebo ISBN"
-                  placeholder="Název, autor nebo ISBN…"
+                  aria-label={t("Název, autor nebo ISBN", "Title, author or ISBN")}
+                  placeholder={t("Název, autor nebo ISBN…", "Title, author or ISBN…")}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                 />
@@ -561,7 +586,7 @@ export function AddBookModal({
                 style={{ width: "auto", padding: "0 18px" }}
                 disabled={query.trim().length < 2 || searching}
               >
-                {searching ? "Hledám…" : "Hledat"}
+                {searching ? t("Hledám…", "Searching…") : t("Hledat", "Search")}
               </button>
             </form>
 
@@ -572,7 +597,7 @@ export function AddBookModal({
                 onClick={() => openScanner("camera")}
               >
                 <ScanBarcode size={17} className="shrink-0" />
-                <span>Skenovat kód</span>
+                <span>{t("Skenovat kód", "Scan code")}</span>
               </button>
               <button
                 type="button"
@@ -580,7 +605,7 @@ export function AddBookModal({
                 onClick={() => openScanner("manual")}
               >
                 <Keyboard size={17} className="shrink-0" />
-                <span>Zadat ISBN</span>
+                <span>{t("Zadat ISBN", "Enter ISBN")}</span>
               </button>
             </div>
 
@@ -606,7 +631,10 @@ export function AddBookModal({
             {results.length > 0 && (
               <div className="ios-section">
                 <div className="ios-section-header">
-                  Nalezené knihy ({results.length}) — kliknutím předvyplníš formulář
+                  {t(
+                    `Nalezené knihy (${results.length}) — kliknutím předvyplníš formulář`,
+                    `Books found (${results.length}) — click one to fill in the form`
+                  )}
                 </div>
                 <div className="ios-card">
                   {results.map((c, idx) => (
@@ -629,7 +657,7 @@ export function AddBookModal({
                           {[
                             c.authors?.join(", "),
                             c.publishYear,
-                            c.pages ? `${c.pages} s.` : null,
+                            c.pages ? t(`${c.pages} s.`, `${c.pages} p.`) : null,
                           ]
                             .filter(Boolean)
                             .join(" · ")}
@@ -667,15 +695,21 @@ export function AddBookModal({
                   <div className="ios-row column-stretch">
                     <span className="secondary-text">
                       {outcome.kind === "notFound"
-                        ? "Kniha nebyla nalezena v katalozích. Můžeš ji zadat ručně."
-                        : `Kniha se nenašla, ale část katalogů neodpověděla (${outcome.failedSources}). Zkus hledání zopakovat, nebo ji zadej ručně.`}
+                        ? t(
+                          "Kniha nebyla nalezena v katalozích. Můžeš ji zadat ručně.",
+                          "The book isn’t in the catalogues. You can enter it manually."
+                        )
+                        : t(
+                            `Kniha se nenašla, ale část katalogů neodpověděla (${outcome.failedSources}). Zkus hledání zopakovat, nebo ji zadej ručně.`,
+                            `We didn’t find the book, but some catalogues didn’t respond (${outcome.failedSources}). Try again or enter it manually.`
+                          )}
                     </span>
                     {outcome.kind === "partial" ? (
                       searchFallbackButtons
                     ) : (
                       <button type="button" className="btn-primary" onClick={startManualFromQuery}>
                         <BookPlus size={17} />
-                        <span>Zadat ručně</span>
+                        <span>{t("Zadat ručně", "Enter manually")}</span>
                       </button>
                     )}
                   </div>
@@ -693,8 +727,10 @@ export function AddBookModal({
                   <div className="ios-row" style={{ gap: 8, color: "var(--warning)" }}>
                     <AlertTriangle size={16} />
                     <span style={{ fontSize: 13 }}>
-                      Open Library hlásí nekonzistentní záznam pro toto ISBN — zkontroluj prosím
-                      údaje před uložením.
+                      {t(
+                        "Open Library hlásí nekonzistentní záznam pro toto ISBN — zkontroluj prosím údaje před uložením.",
+                        "Open Library has an inconsistent record for this ISBN — please check the details before saving."
+                      )}
                     </span>
                   </div>
                 </div>
@@ -704,16 +740,16 @@ export function AddBookModal({
             <div className="cover-upload-header">
               <BookCover
                 coverUrl={pendingCover?.previewUrl || coverUrl.trim() || null}
-                title={title.trim() || "Nová kniha"}
+                title={title.trim() || t("Nová kniha", "New book")}
                 author={authorsText.split(",")[0]?.trim()}
                 size="thumb"
               />
               <div className="cover-upload-info">
                 <div style={{ fontWeight: 600, fontSize: 15 }}>
-                  {title.trim() || "Nová kniha"}
+                  {title.trim() || t("Nová kniha", "New book")}
                 </div>
                 <div className="secondary-text" style={{ fontSize: 13 }}>
-                  Zdroj: {sourceText}
+                  {t("Zdroj:", "Source:")} {sourceText}
                 </div>
                 <input
                   ref={fileInputRef}
@@ -731,7 +767,9 @@ export function AddBookModal({
                   >
                     <Camera size={15} />
                     <span>
-                      {coverBusy ? "Zpracovávám…" : "Nahrát / vyfotit obálku"}
+                      {coverBusy
+                        ? t("Zpracovávám…", "Processing…")
+                        : t("Nahrát / vyfotit obálku", "Upload cover / take a photo")}
                     </span>
                   </button>
                   {pendingCover ? (
@@ -742,7 +780,7 @@ export function AddBookModal({
                       onClick={clearPendingCover}
                     >
                       <X size={14} />
-                      <span>Zrušit vybranou fotku</span>
+                      <span>{t("Zrušit vybranou fotku", "Remove selected photo")}</span>
                     </button>
                   ) : (
                     coverUrl.trim() && (
@@ -756,14 +794,14 @@ export function AddBookModal({
                         }}
                       >
                         <X size={14} />
-                        <span>Odebrat obálku</span>
+                        <span>{t("Odebrat obálku", "Remove cover")}</span>
                       </button>
                     )
                   )}
                 </div>
                 {pendingCover && (
                   <div className="cover-upload-meta">
-                    Připraveno k uložení: {pendingCover.width}×{pendingCover.height} px ·{" "}
+                    {t("Připraveno k uložení:", "Ready to save:")} {pendingCover.width}×{pendingCover.height} px ·{" "}
                     {Math.max(1, Math.round(pendingCover.compressedSize / 1024))} kB{" "}
                     {pendingCover.contentType === "image/webp" ? "WebP" : "JPEG"}
                   </div>
@@ -777,10 +815,10 @@ export function AddBookModal({
             </div>
 
             <div className="ios-section">
-              <div className="ios-section-header">Základní údaje</div>
+              <div className="ios-section-header">{t("Základní údaje", "Basic details")}</div>
               <div className="ios-card">
                 <div className="ios-row">
-                  <Field label="Název knihy (povinné)">
+                  <Field label={t("Název knihy (povinné)", "Book title (required)")}>
                     <input
                       type="text"
                       className="ios-input"
@@ -790,25 +828,25 @@ export function AddBookModal({
                   </Field>
                 </div>
                 <div className="ios-row">
-                  <Field label="Autoři">
+                  <Field label={t("Autoři", "Authors")}>
                     <input
                       type="text"
                       className="ios-input"
-                      placeholder="Oddělení čárkou"
+                      placeholder={t("Oddělení čárkou", "Separated by commas")}
                       value={authorsText}
                       onChange={(e) => setAuthorsText(e.target.value)}
                     />
                   </Field>
                 </div>
                 <div className="ios-row space-between">
-                  <span>Formát</span>
+                  <span>{t("Formát", "Format")}</span>
                   <Select<BookFormat>
-                    ariaLabel="Formát"
+                    ariaLabel={t("Formát", "Format")}
                     value={format}
                     options={[
-                      { value: "print", label: "Tištěná" },
-                      { value: "ebook", label: "E-kniha" },
-                      { value: "audio", label: "Audiokniha" },
+                      { value: "print", label: t("Tištěná", "Print") },
+                      { value: "ebook", label: t("E-kniha", "E-book") },
+                      { value: "audio", label: t("Audiokniha", "Audiobook") },
                     ]}
                     onChange={setFormat}
                   />
@@ -818,7 +856,7 @@ export function AddBookModal({
                     <input
                       type="text"
                       className="ios-input"
-                      placeholder="Např. 9788027508112"
+                      placeholder={t("Např. 9788027508112", "E.g. 9788027508112")}
                       value={isbnText}
                       onChange={(e) => setIsbnText(e.target.value)}
                     />
@@ -828,19 +866,24 @@ export function AddBookModal({
             </div>
 
             <div className="ios-section">
-              <div className="ios-section-header">Vydání a zařazení</div>
+              <div className="ios-section-header">
+                {t(
+                  "Vydání a zařazení",
+                  "Edition and categories"
+                )}
+              </div>
               <div className="ios-card">
                 <div className="ios-row space-between">
-                  <span>Jazyk</span>
+                  <span>{t("Jazyk", "Language")}</span>
                   <Select
-                    ariaLabel="Jazyk"
+                    ariaLabel={t("Jazyk", "Language")}
                     value={language ?? ""}
                     options={languageOptions(language)}
                     onChange={(value) => setLanguage(value || null)}
                   />
                 </div>
                 <div className="ios-row" style={{ gap: 10 }}>
-                  <Field label="Rok vydání">
+                  <Field label={t("Rok vydání", "Year published")}>
                     <input
                       type="number"
                       className="ios-input"
@@ -848,7 +891,7 @@ export function AddBookModal({
                       onChange={(e) => setPublishYearText(e.target.value)}
                     />
                   </Field>
-                  <Field label="Počet stran">
+                  <Field label={t("Počet stran", "Pages")}>
                     <input
                       type="number"
                       className="ios-input"
@@ -858,7 +901,7 @@ export function AddBookModal({
                   </Field>
                 </div>
                 <div className="ios-row">
-                  <Field label="Nakladatel">
+                  <Field label={t("Nakladatel", "Publisher")}>
                     <input
                       type="text"
                       className="ios-input"
@@ -868,7 +911,7 @@ export function AddBookModal({
                   </Field>
                 </div>
                 <div className="ios-row">
-                  <Field label="Překladatel">
+                  <Field label={t("Překladatel", "Translator")}>
                     <input
                       type="text"
                       className="ios-input"
@@ -878,49 +921,52 @@ export function AddBookModal({
                   </Field>
                 </div>
                 <div className="ios-row" style={{ gap: 10 }}>
-                  <Field label="Série">
+                  <Field label={t("Série", "Series")}>
                     <input
                       type="text"
                       className="ios-input"
-                      placeholder="Např. Zaklínač"
+                      placeholder={t("Např. Zaklínač", "E.g. The Witcher")}
                       value={series}
                       onChange={(e) => setSeries(e.target.value)}
                     />
                   </Field>
-                  <Field label="Díl" className="form-field-short">
+                  <Field label={t("Díl", "Part")} className="form-field-short">
                     <input
                       type="text"
                       className="ios-input"
-                      placeholder="1 nebo 2,5"
+                      placeholder={t("1 nebo 2,5", "1 or 2.5")}
                       value={seriesIndexText}
                       onChange={(e) => setSeriesIndexText(e.target.value)}
                     />
                   </Field>
                 </div>
                 <div className="ios-row">
-                  <Field label="Žánry">
+                  <Field label={t("Žánry", "Genres")}>
                     <input
                       type="text"
                       className="ios-input"
-                      placeholder="Oddělené čárkou"
+                      placeholder={t("Oddělené čárkou", "Separated by commas")}
                       value={genresText}
                       onChange={(e) => setGenresText(e.target.value)}
                     />
                   </Field>
                 </div>
                 <div className="ios-row">
-                  <Field label="Štítky (vlastní poličky)">
+                  <Field label={t("Štítky (vlastní poličky)", "Tags (your own shelves)")}>
                     <input
                       type="text"
                       className="ios-input"
-                      placeholder="Např. Oblíbené, Na dovolenou"
+                      placeholder={t(
+                        "Např. Oblíbené, Na dovolenou",
+                        "E.g. Favourites, For holidays"
+                      )}
                       value={tagsText}
                       onChange={(e) => setTagsText(e.target.value)}
                     />
                   </Field>
                 </div>
                 <div className="ios-row">
-                  <Field label="Adresa obálky na webu">
+                  <Field label={t("Adresa obálky na webu", "Cover web address")}>
                     <input
                       type="url"
                       className="ios-input"
@@ -938,10 +984,15 @@ export function AddBookModal({
             </div>
 
             <div className="ios-section">
-              <div className="ios-section-header">Stav v knihovně</div>
+              <div className="ios-section-header">
+                {t(
+                  "Stav v knihovně",
+                  "Status in your library"
+                )}
+              </div>
               <div className="ios-card">
                 <label className="ios-row space-between">
-                  <span>Zařadit do „Chci číst“</span>
+                  <span>{t("Zařadit do „Chci číst“", "Add to “Want to read”")}</span>
                   <input
                     type="checkbox"
                     className="ios-switch"
@@ -952,7 +1003,7 @@ export function AddBookModal({
                 </label>
                 {!isEditing && (
                   <label className="ios-row space-between">
-                    <span>Rovnou začít číst dnes</span>
+                    <span>{t("Rovnou začít číst dnes", "Start reading today")}</span>
                     <input
                       type="checkbox"
                       className="ios-switch"
@@ -968,10 +1019,15 @@ export function AddBookModal({
             </div>
 
             <div className="ios-section">
-              <div className="ios-section-header">Anotace a poznámka</div>
+              <div className="ios-section-header">
+                {t(
+                  "Anotace a poznámka",
+                  "Description and note"
+                )}
+              </div>
               <div className="ios-card">
                 <div className="ios-row">
-                  <Field label="Anotace">
+                  <Field label={t("Anotace", "Description")}>
                     <textarea
                       className="ios-textarea"
                       rows={3}
@@ -981,7 +1037,7 @@ export function AddBookModal({
                   </Field>
                 </div>
                 <div className="ios-row">
-                  <Field label="Vlastní poznámka">
+                  <Field label={t("Vlastní poznámka", "Your note")}>
                     <textarea
                       className="ios-textarea"
                       rows={2}

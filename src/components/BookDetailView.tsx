@@ -19,9 +19,8 @@ import {
 import { SUPABASE_URL, getMyUserId, supabase } from "@/lib/supabase";
 import {
   Book,
-  czechPlural,
   formatLabel,
-  formatReadingDateCzech,
+  formatReadingDate,
   Reading,
   ReadingStatus,
   statusLabel,
@@ -46,6 +45,7 @@ import {
 } from "@/lib/offlineCache.mjs";
 import { languageLabel } from "@/lib/bookLanguage.mjs";
 import { errorText } from "@/lib/errorText.mjs";
+import { placeLabel } from "@/lib/account";
 import { createLatestSaver, LatestSaver } from "@/lib/latestSaver.mjs";
 import { searchOutcome, sourceLabel } from "@/lib/searchOutcome.mjs";
 import { deleteBookCoverByUrl, uploadBookCover } from "@/lib/coverUpload";
@@ -56,6 +56,7 @@ import { ReadingModal } from "./ReadingModal";
 import { QuotesSection } from "./QuotesSection";
 import { seriesCountText, seriesNextText } from "./SeriesList";
 import { AddBookModal } from "./AddBookModal";
+import { formatDecimal, formatPercent, getLang, plural, t } from "@/lib/i18n.mjs";
 
 export interface BookDetailViewProps {
   book: Book;
@@ -73,7 +74,7 @@ export function BookDetailView({
   allBooks = [],
   places,
   userId = null,
-  backLabel = "Zpět do knihovny",
+  backLabel = t("Zpět do knihovny", "Back to library"),
   onBack,
   onChanged,
   onSelectBook,
@@ -218,7 +219,10 @@ export function BookDetailView({
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
         const usedCache = await tryOfflineReadings();
         if (!usedCache && reqId === readingsReqIdRef.current && activeBookIdRef.current === targetBookId) {
-          setError("Jste offline a pro tuto knihu zatím nejsou uložená data čtení.");
+          setError(t(
+            "Jste offline a pro tuto knihu zatím nejsou uložená data čtení.",
+            "You’re offline and there’s no saved reading data for this book yet."
+          ));
         }
         return;
       }
@@ -244,10 +248,16 @@ export function BookDetailView({
       if ((typeof navigator !== "undefined" && navigator.onLine === false) || isNetworkLikeError(e)) {
         const usedCache = await tryOfflineReadings();
         if (usedCache) return;
-        setError("Jste offline a pro tuto knihu zatím nejsou uložená data čtení.");
+        setError(t(
+          "Jste offline a pro tuto knihu zatím nejsou uložená data čtení.",
+          "You’re offline and there’s no saved reading data for this book yet."
+        ));
         return;
       }
-      setError(e instanceof Error ? e.message : "Chyba při načítání historie čtení.");
+      setError(e instanceof Error ? e.message : t(
+        "Chyba při načítání historie čtení.",
+        "Couldn’t load the reading history."
+      ));
     } finally {
       if (reqId === readingsReqIdRef.current && activeBookIdRef.current === targetBookId) {
         setLoadingReadings(false);
@@ -306,18 +316,19 @@ export function BookDetailView({
     return summarizeSeries([{ ...bookDetail, summary }, ...others]);
   }, [allBooks, bookDetail]);
 
+  const lang = getLang();
   const facts = useMemo(() => {
     const parts: string[] = [];
     if (bookDetail.publish_year) parts.push(String(bookDetail.publish_year));
     if (bookDetail.pages) {
       parts.push(
-        `${bookDetail.pages} ${czechPlural(bookDetail.pages, "strana", "strany", "stran")}`
+        `${bookDetail.pages} ${plural(bookDetail.pages, "strana", "strany", "stran", "page", "pages")}`
       );
     }
     parts.push(formatLabel(bookDetail.format));
     if (bookDetail.language) parts.push(languageLabel(bookDetail.language));
     return parts.join(" · ");
-  }, [bookDetail]);
+  }, [bookDetail, lang]);
 
   function handleQuickPagesChange(val: string) {
     quickPagesRef.current = val;
@@ -375,10 +386,13 @@ export function BookDetailView({
       onChanged();
     }
     if (err) {
-      setProgressError(`Postup se neuložil. ${mapReadingDbError(err)}`);
+      setProgressError(t(
+        `Postup se neuložil. ${mapReadingDbError(err)}`,
+        `Your progress wasn’t saved. ${mapReadingDbError(err)}`
+      ));
       if (last.revertOnError) showStoredProgress(stored);
     } else {
-      setProgressMsg("Průběh uložen.");
+      setProgressMsg(t("Průběh uložen.", "Progress saved."));
     }
   }
   const progressSettledRef = useRef(progressSettled);
@@ -448,7 +462,7 @@ export function BookDetailView({
     if (err) {
       if (mountedRef.current && activeBookIdRef.current === targetBookId) {
         setBookDetail((prev) => ({ ...prev, want_to_read: !next }));
-        setError(errorText(err, "Změnu se nepodařilo uložit."));
+        setError(errorText(err, t("Změnu se nepodařilo uložit.", "Couldn’t save the change.")));
       }
       return;
     }
@@ -503,7 +517,10 @@ export function BookDetailView({
         await deleteBookCoverByUrl(uploadedUrl, uid).catch(() => {});
         uploadedUrl = null;
         if (updateErr) throw updateErr;
-        throw new Error("Knihu se nepodařilo najít pro uložení obálky.");
+        throw new Error(t(
+          "Knihu se nepodařilo najít pro uložení obálky.",
+          "Couldn’t find the book to save the cover."
+        ));
       }
 
       if (previousCoverUrl && previousCoverUrl !== uploadedUrl) {
@@ -526,7 +543,10 @@ export function BookDetailView({
         activeBookIdRef.current === targetBookId &&
         seq === coverOpSeqRef.current
       ) {
-        setCoverActionError(errorText(err, "Nepodařilo se nahrát vlastní obálku."));
+        setCoverActionError(errorText(err, t(
+          "Nepodařilo se nahrát vlastní obálku.",
+          "Couldn’t upload your cover."
+        )));
       }
     } finally {
       if (
@@ -557,7 +577,10 @@ export function BookDetailView({
         .maybeSingle();
       if (updateErr) throw updateErr;
       if (!updatedRow) {
-        throw new Error("Knihu se nepodařilo najít pro odstranění obálky.");
+        throw new Error(t(
+          "Knihu se nepodařilo najít pro odstranění obálky.",
+          "Couldn’t find the book to remove the cover."
+        ));
       }
 
       if (previousCoverUrl) {
@@ -577,7 +600,10 @@ export function BookDetailView({
         activeBookIdRef.current === targetBookId &&
         seq === coverOpSeqRef.current
       ) {
-        setCoverActionError(errorText(err, "Nepodařilo se odstranit vlastní obálku."));
+        setCoverActionError(errorText(err, t(
+          "Nepodařilo se odstranit vlastní obálku.",
+          "Couldn’t remove your cover."
+        )));
       }
     } finally {
       if (
@@ -614,12 +640,21 @@ export function BookDetailView({
       if (list.length === 0) {
         setCoverPickerError(
           searchOutcome(res).kind === "failed"
-            ? "Katalogy knih teď neodpovídají. Zkus to za chvíli znovu."
-            : "Pro tuto knihu nebyly nalezeny žádné online obálky."
+            ? t(
+              "Katalogy knih teď neodpovídají. Zkus to za chvíli znovu.",
+              "The book catalogues aren’t responding. Try again in a moment."
+            )
+            : t(
+              "Pro tuto knihu nebyly nalezeny žádné online obálky.",
+              "No covers found online for this book."
+            )
         );
       }
     } catch (e) {
-      setCoverPickerError(errorText(e, "Nepodařilo se vyhledat obálky."));
+      setCoverPickerError(errorText(e, t(
+        "Nepodařilo se vyhledat obálky.",
+        "Couldn’t search for covers."
+      )));
     } finally {
       setCoverPickerLoading(false);
     }
@@ -644,7 +679,10 @@ export function BookDetailView({
       setCoverPickerOpen(false);
       onChanged();
     } catch (e) {
-      setCoverActionError(errorText(e, "Nepodařilo se uložit obálku."));
+      setCoverActionError(errorText(e, t(
+        "Nepodařilo se uložit obálku.",
+        "Couldn’t save the cover."
+      )));
     } finally {
       setUploadingCover(false);
     }
@@ -664,7 +702,7 @@ export function BookDetailView({
       onChanged();
       onBack();
     } catch (e) {
-      setError(errorText(e, "Nepodařilo se smazat knihu."));
+      setError(errorText(e, t("Nepodařilo se smazat knihu.", "Couldn’t delete the book.")));
       setConfirmDeleteBook(false);
     } finally {
       setDeletingBook(false);
@@ -673,10 +711,10 @@ export function BookDetailView({
 
   function formatReadingTimelineLabel(r: Reading): string {
     if (r.status === "finished" && r.finished_on) {
-      return formatReadingDateCzech(r.finished_on, r.date_precision ?? "day");
+      return formatReadingDate(r.finished_on, r.date_precision ?? "day");
     }
     if (r.started_on) {
-      return `Od ${formatReadingDateCzech(r.started_on, "day")}`;
+      return `${t("Od", "Since")} ${formatReadingDate(r.started_on, "day")}`;
     }
     return statusLabel(r.status);
   }
@@ -687,19 +725,19 @@ export function BookDetailView({
         <button type="button" className="nav-back-btn" onClick={onBack}>
           <ChevronLeft size={22} />
           <span className="label-wide">{backLabel}</span>
-          <span className="label-narrow">Zpět</span>
+          <span className="label-narrow">{t("Zpět", "Back")}</span>
         </button>
         <div className="nav-inline-title">{bookDetail.title}</div>
         <div className="nav-actions">
           <button
             type="button"
             className="nav-action-btn"
-            title="Upravit knihu"
-            aria-label="Upravit knihu"
+            title={t("Upravit knihu", "Edit book")}
+            aria-label={t("Upravit knihu", "Edit book")}
             onClick={() => setEditingBookOpen(true)}
           >
             <Pencil size={16} />
-            <span className="label-wide">Upravit</span>
+            <span className="label-wide">{t("Upravit", "Edit")}</span>
           </button>
           <button
             type="button"
@@ -713,8 +751,8 @@ export function BookDetailView({
             }
           >
             <Plus size={17} />
-            <span className="label-wide">Přidat čtení</span>
-            <span className="label-narrow">Čtení</span>
+            <span className="label-wide">{t("Přidat čtení", "Add reading")}</span>
+            <span className="label-narrow">{t("Čtení", "Reading")}</span>
           </button>
         </div>
       </div>
@@ -785,7 +823,10 @@ export function BookDetailView({
                 >
                   {bookDetail.want_to_read ? <Check size={15} /> : <Bookmark size={15} />}
                   <span>
-                    {bookDetail.want_to_read ? "V seznamu Chci číst" : "Chci číst"}
+                    {bookDetail.want_to_read ? t(
+                      "V seznamu Chci číst",
+                      "On your Want to read list"
+                    ) : t("Chci číst", "Want to read")}
                   </span>
                 </button>
               </div>
@@ -797,7 +838,7 @@ export function BookDetailView({
       {isOffline && (
         <div className="offline-banner" role="status">
           <WifiOff size={16} className="shrink-0" />
-          <span>{OFFLINE_BANNER_TEXT}</span>
+          <span>{t(OFFLINE_BANNER_TEXT, "Offline mode — showing saved data")}</span>
         </div>
       )}
 
@@ -816,29 +857,29 @@ export function BookDetailView({
         <div className="detail-col-main">
           {activeReading && (
             <div className="ios-section">
-              <div className="ios-section-header">Právě čtu</div>
+              <div className="ios-section-header">{t("Právě čtu", "Reading now")}</div>
               <div className="ios-card">
                 <div className="ios-row space-between">
                   <div>
                     <div style={{ fontWeight: 600 }}>
                       {activeReading.started_on
-                        ? `Začato ${formatReadingDateCzech(activeReading.started_on, "day")}`
-                        : "Aktivní čtení"}
+                        ? `${t("Začato", "Started")} ${formatReadingDate(activeReading.started_on, "day")}`
+                        : t("Aktivní čtení", "Current reading")}
                     </div>
                     {activeReading.place && (
                       <div className="secondary-text" style={{ fontSize: 13 }}>
-                        {activeReading.place}
+                        {placeLabel(activeReading.place)}
                       </div>
                     )}
                   </div>
-                  <span className="reading-status-pill reading">{activeProgressPct} %</span>
+                  <span className="reading-status-pill reading">{formatPercent(activeProgressPct)}</span>
                 </div>
 
                 <div className="ios-row column-start">
                   <div
                     className="reading-progress-track"
                     role="progressbar"
-                    aria-label="Postup čtení"
+                    aria-label={t("Postup čtení", "Reading progress")}
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={activeProgressPct}
@@ -851,16 +892,22 @@ export function BookDetailView({
                   <div className="secondary-text" style={{ fontSize: 13, marginTop: 6 }}>
                     {activeReading.progress_pages != null
                       ? bookDetail.pages
-                        ? `Strana ${activeReading.progress_pages} z ${bookDetail.pages} (${activeProgressPct} %)`
-                        : `Strana ${activeReading.progress_pages}`
-                      : `Průběh: ${activeProgressPct} %`}
+                        ? t(
+                            `Strana ${activeReading.progress_pages} z ${bookDetail.pages} (${activeProgressPct} %)`,
+                            `Page ${activeReading.progress_pages} of ${bookDetail.pages} (${activeProgressPct}%)`
+                          )
+                        : t(
+                          `Strana ${activeReading.progress_pages}`,
+                          `Page ${activeReading.progress_pages}`
+                        )
+                      : `${t("Průběh:", "Progress:")} ${formatPercent(activeProgressPct)}`}
                   </div>
                 </div>
 
                 <div className="ios-row quick-progress-row">
                   <div style={{ flex: 1, minWidth: 90 }}>
                     <label htmlFor="progress-pages" className="field-label">
-                      Strana
+                      {t("Strana", "Page")}
                     </label>
                     <input
                       id="progress-pages"
@@ -868,14 +915,14 @@ export function BookDetailView({
                       min={0}
                       max={bookDetail.pages ?? undefined}
                       className="ios-input"
-                      placeholder={bookDetail.pages ? `0–${bookDetail.pages}` : "Strana"}
+                      placeholder={bookDetail.pages ? `0–${bookDetail.pages}` : t("Strana", "Page")}
                       value={quickPagesText}
                       onChange={(e) => handleQuickPagesChange(e.target.value)}
                     />
                   </div>
                   <div style={{ width: 92 }}>
                     <label htmlFor="progress-pct" className="field-label">
-                      Procenta
+                      {t("Procenta", "Percent")}
                     </label>
                     <input
                       id="progress-pct"
@@ -894,7 +941,7 @@ export function BookDetailView({
                     disabled={savingProgress}
                     onClick={() => saveProgress(quickPagesText, quickPctText, false)}
                   >
-                    {savingProgress ? "Ukládám…" : "Uložit postup"}
+                    {savingProgress ? t("Ukládám…", "Saving…") : t("Uložit postup", "Save progress")}
                   </button>
                 </div>
 
@@ -904,14 +951,14 @@ export function BookDetailView({
                     className="quick-step-btn"
                     onClick={() => bumpQuickPages(10)}
                   >
-                    +10 str.
+                    {t("+10 str.", "+10 p.")}
                   </button>
                   <button
                     type="button"
                     className="quick-step-btn"
                     onClick={() => bumpQuickPages(25)}
                   >
-                    +25 str.
+                    {t("+25 str.", "+25 p.")}
                   </button>
                   <span className="flex-spacer" />
                   <button
@@ -926,7 +973,7 @@ export function BookDetailView({
                     }
                   >
                     <Check size={14} />
-                    <span>Dočíst</span>
+                    <span>{t("Dočíst", "Finish")}</span>
                   </button>
                   <button
                     type="button"
@@ -940,7 +987,7 @@ export function BookDetailView({
                     }
                   >
                     <PauseCircle size={14} />
-                    <span>Odložit</span>
+                    <span>{t("Odložit", "Set aside")}</span>
                   </button>
                 </div>
 
@@ -963,7 +1010,7 @@ export function BookDetailView({
 
           {bookDetail.description && (
             <div className="ios-section">
-              <div className="ios-section-header">Anotace</div>
+              <div className="ios-section-header">{t("Anotace", "Description")}</div>
               <div className="ios-card">
                 <div className="ios-row column-start">
                   <p className={expandedDesc ? "overview-text" : "overview-text clamped"}>
@@ -975,7 +1022,7 @@ export function BookDetailView({
                       className="text-toggle-btn accent-text"
                       onClick={() => setExpandedDesc((e) => !e)}
                     >
-                      {expandedDesc ? "Méně" : "Více"}
+                      {expandedDesc ? t("Méně", "Less") : t("Více", "More")}
                     </button>
                   )}
                 </div>
@@ -986,11 +1033,11 @@ export function BookDetailView({
           <QuotesSection bookId={book.id} />
 
           <div className="ios-section">
-            <div className="ios-section-header">Podrobnosti o vydání</div>
+            <div className="ios-section-header">{t("Podrobnosti o vydání", "Edition details")}</div>
             <div className="ios-card">
               {bookDetail.authors?.length > 0 && (
                 <div className="ios-row space-between">
-                  <span>Autoři</span>
+                  <span>{t("Autoři", "Authors")}</span>
                   <span className="secondary-text right-align">
                     {bookDetail.authors.join(", ")}
                   </span>
@@ -998,36 +1045,36 @@ export function BookDetailView({
               )}
               {bookDetail.translator && (
                 <div className="ios-row space-between">
-                  <span>Překladatel</span>
+                  <span>{t("Překladatel", "Translator")}</span>
                   <span className="secondary-text right-align">{bookDetail.translator}</span>
                 </div>
               )}
               {bookDetail.publisher && (
                 <div className="ios-row space-between">
-                  <span>Nakladatel</span>
+                  <span>{t("Nakladatel", "Publisher")}</span>
                   <span className="secondary-text right-align">{bookDetail.publisher}</span>
                 </div>
               )}
               {bookDetail.publish_year && (
                 <div className="ios-row space-between">
-                  <span>Rok vydání</span>
+                  <span>{t("Rok vydání", "Year published")}</span>
                   <span className="secondary-text">{bookDetail.publish_year}</span>
                 </div>
               )}
               {bookDetail.pages && (
                 <div className="ios-row space-between">
-                  <span>Počet stran</span>
+                  <span>{t("Počet stran", "Pages")}</span>
                   <span className="secondary-text">{bookDetail.pages}</span>
                 </div>
               )}
               {bookDetail.language && (
                 <div className="ios-row space-between">
-                  <span>Jazyk</span>
+                  <span>{t("Jazyk", "Language")}</span>
                   <span className="secondary-text">{languageLabel(bookDetail.language)}</span>
                 </div>
               )}
               <div className="ios-row space-between">
-                <span>Formát</span>
+                <span>{t("Formát", "Format")}</span>
                 <span className="secondary-text">{formatLabel(bookDetail.format)}</span>
               </div>
               {bookDetail.isbn13 && (
@@ -1038,14 +1085,14 @@ export function BookDetailView({
               )}
               {bookDetail.cnb && (
                 <div className="ios-row space-between">
-                  <span>ČNB</span>
+                  <span>{t("ČNB", "Czech National Bibliography no.")}</span>
                   <span className="secondary-text">{bookDetail.cnb}</span>
                 </div>
               )}
               {bookDetail.note && (
                 <div className="ios-row column-start">
                   <span className="secondary-text" style={{ fontSize: 12, marginBottom: 4 }}>
-                    Poznámka ke knize
+                    {t("Poznámka ke knize", "Note about the book")}
                   </span>
                   <span>{bookDetail.note}</span>
                 </div>
@@ -1055,7 +1102,7 @@ export function BookDetailView({
 
           {series && (
             <div className="ios-section">
-              <div className="ios-section-header">Série: {series.name}</div>
+              <div className="ios-section-header">{t("Série:", "Series:")} {series.name}</div>
               <div className="ios-card">
                 <div className="ios-row column-start">
                   <div style={{ fontWeight: 600 }}>{seriesCountText(series)}</div>
@@ -1090,9 +1137,12 @@ export function BookDetailView({
                           {sb.title}
                         </div>
                         <div className="media-sub">
-                          {[sb.publish_year, sb.pages ? `${sb.pages} s.` : null]
+                          {[sb.publish_year, sb.pages ? t(`${sb.pages} s.`, `${sb.pages} p.`) : null]
                             .filter(Boolean)
-                            .join(" · ") || (isCurrent ? "Právě zobrazeno" : "Díl série")}
+                            .join(" · ") || (isCurrent ? t(
+                              "Právě zobrazeno",
+                              "You’re viewing this one"
+                            ) : t("Díl série", "Part of the series"))}
                         </div>
                       </div>
                       {status && (
@@ -1101,7 +1151,7 @@ export function BookDetailView({
                         </span>
                       )}
                       {isCurrent ? (
-                        <span className="role-badge">Aktuální</span>
+                        <span className="role-badge">{t("Aktuální", "Current")}</span>
                       ) : (
                         onSelectBook && <ChevronRight size={18} className="chevron-icon" />
                       )}
@@ -1117,23 +1167,23 @@ export function BookDetailView({
         <div className="detail-col-side">
           {readings.length > 0 && (
             <div className="ios-section">
-              <div className="ios-section-header">Statistiky</div>
+              <div className="ios-section-header">{t("Statistiky", "Stats")}</div>
               <div className="ios-card">
                 <div className="ios-row space-between">
-                  <span>Počet dočtení</span>
+                  <span>{t("Počet dočtení", "Times finished")}</span>
                   <span className="bold">{stats.finishedCount}×</span>
                 </div>
                 {stats.abandonedCount > 0 && (
                   <div className="ios-row space-between">
-                    <span>Odloženo</span>
+                    <span>{t("Odloženo", "Set aside")}</span>
                     <span className="secondary-text">{stats.abandonedCount}×</span>
                   </div>
                 )}
                 {stats.firstFinished && (
                   <div className="ios-row space-between">
-                    <span>První dočtení</span>
+                    <span>{t("První dočtení", "First finished")}</span>
                     <span className="secondary-text">
-                      {formatReadingDateCzech(
+                      {formatReadingDate(
                         stats.firstFinished.finished_on,
                         stats.firstFinished.date_precision
                       )}
@@ -1142,9 +1192,9 @@ export function BookDetailView({
                 )}
                 {stats.lastFinished && (
                   <div className="ios-row space-between">
-                    <span>Poslední dočtení</span>
+                    <span>{t("Poslední dočtení", "Last finished")}</span>
                     <span className="secondary-text">
-                      {formatReadingDateCzech(
+                      {formatReadingDate(
                         stats.lastFinished.finished_on,
                         stats.lastFinished.date_precision
                       )}
@@ -1153,9 +1203,9 @@ export function BookDetailView({
                 )}
                 {stats.avgRating != null && (
                   <div className="ios-row space-between">
-                    <span>Průměrné hodnocení</span>
+                    <span>{t("Průměrné hodnocení", "Average rating")}</span>
                     <span className="bold accent-text">
-                      ★ {stats.avgRating.toString().replace(".", ",")} / 10
+                      ★ {formatDecimal(stats.avgRating)} / 10
                     </span>
                   </div>
                 )}
@@ -1164,10 +1214,15 @@ export function BookDetailView({
           )}
 
           <div className="ios-section">
-            <div className="ios-section-header">Historie čtení</div>
+            <div className="ios-section-header">{t("Historie čtení", "Reading history")}</div>
             <div className="ios-card">
               {loadingReadings && readings.length === 0 ? (
-                <div className="ios-row secondary-text">Načítám historii čtení…</div>
+                <div className="ios-row secondary-text">
+                  {t(
+                    "Načítám historii čtení…",
+                    "Loading reading history…"
+                  )}
+                </div>
               ) : readings.length === 0 ? (
                 <div
                   className="ios-row"
@@ -1181,7 +1236,10 @@ export function BookDetailView({
                 >
                   <BookOpen size={28} style={{ opacity: 0.45 }} />
                   <div className="secondary-text" style={{ fontSize: 14 }}>
-                    Tato kniha zatím nemá žádný záznam čtení.
+                    {t(
+                      "Tato kniha zatím nemá žádný záznam čtení.",
+                      "You haven’t logged any reading of this book yet."
+                    )}
                   </div>
                   <button
                     type="button"
@@ -1194,7 +1252,7 @@ export function BookDetailView({
                       })
                     }
                   >
-                    Začít číst nebo zapsat dočtení
+                    {t("Začít číst nebo zapsat dočtení", "Start reading or log a finish")}
                   </button>
                 </div>
               ) : (
@@ -1224,15 +1282,15 @@ export function BookDetailView({
                           (r.progress_pages != null || r.progress_pct != null))) && (
                         <div className="secondary-text" style={{ fontSize: 13, marginTop: 4 }}>
                           {[
-                            r.place,
+                            r.place && placeLabel(r.place),
                             r.status !== "finished" && r.progress_pages != null
                               ? bookDetail.pages
-                                ? `str. ${r.progress_pages}/${bookDetail.pages}`
-                                : `str. ${r.progress_pages}`
+                                ? `${t("str.", "p.")} ${r.progress_pages}/${bookDetail.pages}`
+                                : `${t("str.", "p.")} ${r.progress_pages}`
                               : null,
                             r.status !== "finished" &&
                             computeProgressPct(r, bookDetail.pages) != null
-                              ? `${computeProgressPct(r, bookDetail.pages)} %`
+                              ? formatPercent(computeProgressPct(r, bookDetail.pages)!)
                               : null,
                           ]
                             .filter(Boolean)
@@ -1244,8 +1302,8 @@ export function BookDetailView({
                     <button
                       type="button"
                       className="icon-subtle-btn edit-btn"
-                      title="Upravit čtení"
-                      aria-label="Upravit čtení"
+                      title={t("Upravit čtení", "Edit reading")}
+                      aria-label={t("Upravit čtení", "Edit reading")}
                       onClick={() => setReadingModal({ open: true, editing: r })}
                     >
                       <Pencil size={17} />
@@ -1253,8 +1311,8 @@ export function BookDetailView({
                     <button
                       type="button"
                       className="icon-danger-btn"
-                      title="Smazat čtení"
-                      aria-label="Smazat čtení"
+                      title={t("Smazat čtení", "Delete reading")}
+                      aria-label={t("Smazat čtení", "Delete reading")}
                       onClick={() => setToDeleteReading(r)}
                     >
                       <Trash2 size={17} />
@@ -1266,7 +1324,7 @@ export function BookDetailView({
           </div>
 
           <div className="ios-section">
-            <div className="ios-section-header">Správa knihy</div>
+            <div className="ios-section-header">{t("Správa knihy", "Manage book")}</div>
             <div className="ios-card">
               <input
                 ref={coverFileInputRef}
@@ -1283,10 +1341,10 @@ export function BookDetailView({
               >
                 <Camera size={16} style={{ marginRight: 8 }} />
                 {uploadingCover
-                  ? "Nahrávám obálku…"
+                  ? t("Nahrávám obálku…", "Uploading cover…")
                   : bookDetail.cover_url
-                  ? "Změnit / vyfotit obálku"
-                  : "Nahrát vlastní obálku"}
+                  ? t("Změnit / vyfotit obálku", "Change cover / take a photo")
+                  : t("Nahrát vlastní obálku", "Upload your own cover")}
               </button>
               <button
                 type="button"
@@ -1295,7 +1353,7 @@ export function BookDetailView({
                 onClick={() => void openCoverPicker()}
               >
                 <Search size={16} style={{ marginRight: 8 }} />
-                Vyhledat obálku online
+                {t("Vyhledat obálku online", "Find a cover online")}
               </button>
               {hasOwnStorageCover && (
                 <button
@@ -1305,7 +1363,7 @@ export function BookDetailView({
                   onClick={() => void handleRemoveOwnCover()}
                 >
                   <ImageOff size={16} style={{ marginRight: 8 }} />
-                  Odstranit vlastní obálku
+                  {t("Odstranit vlastní obálku", "Remove your cover")}
                 </button>
               )}
               {coverActionError && (
@@ -1319,7 +1377,7 @@ export function BookDetailView({
                 onClick={() => setEditingBookOpen(true)}
               >
                 <Pencil size={16} style={{ marginRight: 8 }} />
-                Upravit údaje knihy
+                {t("Upravit údaje knihy", "Edit book details")}
               </button>
               <button
                 type="button"
@@ -1328,7 +1386,7 @@ export function BookDetailView({
                 onClick={() => setConfirmDeleteBook(true)}
               >
                 <Trash2 size={16} style={{ marginRight: 8 }} />
-                Smazat knihu
+                {t("Smazat knihu", "Delete book")}
               </button>
             </div>
           </div>
@@ -1364,9 +1422,9 @@ export function BookDetailView({
 
       {toDeleteReading && (
         <ConfirmDialog
-          title="Smazat čtení?"
+          title={t("Smazat čtení?", "Delete this reading?")}
           text={formatReadingTimelineLabel(toDeleteReading)}
-          confirmLabel="Smazat"
+          confirmLabel={t("Smazat", "Delete")}
           onCancel={() => setToDeleteReading(null)}
           onConfirm={() => void confirmDeleteReading(toDeleteReading)}
         />
@@ -1374,15 +1432,20 @@ export function BookDetailView({
 
       {coverPickerOpen && (
         <Modal
-          title="Vybrat obálku"
-          closeLabel="Zavřít"
+          title={t("Vybrat obálku", "Choose a cover")}
+          closeLabel={t("Zavřít", "Close")}
           style={{ maxWidth: 560 }}
           busy={uploadingCover}
           error={coverActionError}
           onClose={() => setCoverPickerOpen(false)}
         >
           {coverPickerLoading && (
-            <div className="center-pad secondary-text">Hledám obálky v Apple Books a Google…</div>
+            <div className="center-pad secondary-text">
+              {t(
+                "Hledám obálky v Apple Books a Google…",
+                "Looking for covers in Apple Books and Google…"
+              )}
+            </div>
           )}
           {coverPickerError && (
             <div className="ios-section">
@@ -1435,9 +1498,12 @@ export function BookDetailView({
 
       {confirmDeleteBook && (
         <ConfirmDialog
-          title={`Smazat „${bookDetail.title}“?`}
-          text="Smaže se kniha i celá její historie čtení."
-          confirmLabel={deletingBook ? "Mažu…" : "Smazat"}
+          title={t(`Smazat „${bookDetail.title}“?`, `Delete “${bookDetail.title}”?`)}
+          text={t(
+            "Smaže se kniha i celá její historie čtení.",
+            "The book and its whole reading history will be deleted."
+          )}
+          confirmLabel={deletingBook ? t("Mažu…", "Deleting…") : t("Smazat", "Delete")}
           busy={deletingBook || uploadingCover}
           onCancel={() => setConfirmDeleteBook(false)}
           onConfirm={() => void handleDeleteBook()}

@@ -5,7 +5,7 @@ import {
   computeBookReadingStats,
   computeProgressPct,
   formatMonthFromIso,
-  formatReadingDateCzech,
+  formatReadingDate,
   isValidIsoDate,
   mapReadingDbError,
   normalizeReadingPayload,
@@ -17,14 +17,14 @@ import {
   bumpProgress,
 } from "./readingLogic.mjs";
 
-test("formatReadingDateCzech formátuje přesnost day, month i year", () => {
-  assert.equal(formatReadingDateCzech("2024-06-15", "day"), "15. června 2024");
-  assert.equal(formatReadingDateCzech("2024-06-15", "month"), "červen 2024");
-  assert.equal(formatReadingDateCzech("2024-06-15", "year"), "2024");
-  assert.equal(formatReadingDateCzech("2026-11-28"), "28. listopadu 2026");
-  assert.equal(formatReadingDateCzech(null, "day"), "");
-  assert.equal(formatReadingDateCzech("", "month"), "");
-  assert.equal(formatReadingDateCzech("neplatne", "day"), "neplatne");
+test("formatReadingDate formátuje přesnost day, month i year", () => {
+  assert.equal(formatReadingDate("2024-06-15", "day"), "15. června 2024");
+  assert.equal(formatReadingDate("2024-06-15", "month"), "červen 2024");
+  assert.equal(formatReadingDate("2024-06-15", "year"), "2024");
+  assert.equal(formatReadingDate("2026-11-28"), "28. listopadu 2026");
+  assert.equal(formatReadingDate(null, "day"), "");
+  assert.equal(formatReadingDate("", "month"), "");
+  assert.equal(formatReadingDate("neplatne", "day"), "neplatne");
 });
 
 test("formatMonthFromIso převádí YYYY-MM i YYYY-MM-DD na český měsíc s rokem", () => {

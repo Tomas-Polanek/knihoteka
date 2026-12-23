@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { BowKnot, BowLoop, BowTail, WrapDefs } from "./GiftArt";
 import "./gift.css";
+import { t } from "@/lib/i18n.mjs";
 
 /**
  * Po klepnutí se dárek rozbalí sám až k obálce: 1 rozvázaná stuha, 2 otevřené víko a obálka.
@@ -38,7 +39,7 @@ export function GiftScene({
   letter,
   ready = true,
   problem,
-  finishLabel = "Otevřít Knihotéku",
+  finishLabel = t("Otevřít Knihotéku", "Open Knihotéka"),
   onOpened,
   onFinish,
 }: {
@@ -86,11 +87,11 @@ export function GiftScene({
   }, [opened]);
 
   const hint = waiting
-    ? "Ještě chvilku, dopis je na cestě…"
+    ? t("Ještě chvilku, dopis je na cestě…", "Just a moment, the letter is on its way…")
     : step === 0
-      ? "Klepni na dárek"
+      ? t("Klepni na dárek", "Tap the gift")
       : envelopeOut
-        ? "Klepni na obálku"
+        ? t("Klepni na obálku", "Tap the envelope")
         : null;
 
   return (
@@ -102,15 +103,25 @@ export function GiftScene({
       </div>
 
       <p className="sr-only" aria-live="polite">
-        {opened ? "Obálka je otevřená, tady je dopis." : hint ?? "Dárek se rozbaluje."}
+        {opened
+          ? t("Obálka je otevřená, tady je dopis.", "The envelope is open, here’s the letter.")
+          : hint ?? t("Dárek se rozbaluje.", "The gift is unwrapping.")}
       </p>
 
       <div className="gift-stage" inert={opened}>
-        <h1 className={`gift-title ${(toName?.length ?? 0) > 22 ? "long" : ""}`}>{toName ? `Pro ${toName}` : "Dárek pro tebe"}</h1>
+        <h1 className={`gift-title ${(toName?.length ?? 0) > 22 ? "long" : ""}`}>
+          {toName ? t(`Pro ${toName}`, `For ${toName}`) : t("Dárek pro tebe", "A gift for you")}
+        </h1>
         <button
           type="button"
           className="gift-box-btn"
-          aria-label={step === 0 ? "Zabalený dárek. Rozbalit" : envelopeOut ? "Obálka s dopisem. Otevřít" : "Dárek se rozbaluje"}
+          aria-label={
+            step === 0
+              ? t("Zabalený dárek. Rozbalit", "Wrapped gift. Unwrap")
+              : envelopeOut
+              ? t("Obálka s dopisem. Otevřít", "Envelope with a letter. Open")
+              : t("Dárek se rozbaluje", "The gift is unwrapping")
+          }
           aria-disabled={step > 0 && !envelopeOut}
           onClick={() => {
             if (blocked) return;
@@ -132,7 +143,7 @@ export function GiftScene({
           </span>
           {!problem && (
             <span className={`gift-hint ${hint ? "" : "hidden"}`} key={hint} aria-hidden="true">
-              {hint ?? "Klepni na dárek"}
+              {hint ?? t("Klepni na dárek", "Tap the gift")}
             </span>
           )}
         </button>
@@ -145,7 +156,7 @@ export function GiftScene({
             ref={letterRef}
             className="gift-paper"
             role="region"
-            aria-label="Dopis"
+            aria-label={t("Dopis", "Letter")}
             tabIndex={0}
           >
             <LetterText letter={letter} fromName={fromName} />

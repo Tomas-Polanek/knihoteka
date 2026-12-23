@@ -1,24 +1,25 @@
 import { APP_VERSION } from "./changelog";
 import { supabase } from "./supabase";
+import { t } from "./i18n.mjs";
 
 /** Čeho se vzkaz týká; do databáze se ukládá `value`. */
-export const FEEDBACK_PAGES = [
-  { value: "general", label: "Celkově" },
-  { value: "library", label: "Knihovna" },
-  { value: "add", label: "Hledání a přidání knihy" },
-  { value: "detail", label: "Detail knihy" },
-  { value: "want", label: "Chci číst" },
-  { value: "calendar", label: "Kalendář" },
-  { value: "import", label: "Import a zálohy" },
-  { value: "settings", label: "Nastavení" },
-] as const;
+export const feedbackPages = () => [
+  { value: "general", label: t("Celkově", "Overall") },
+  { value: "library", label: t("Knihovna", "Library") },
+  { value: "add", label: t("Hledání a přidání knihy", "Finding and adding a book") },
+  { value: "detail", label: t("Detail knihy", "Book details") },
+  { value: "want", label: t("Chci číst", "Want to read") },
+  { value: "calendar", label: t("Kalendář", "Calendar") },
+  { value: "import", label: t("Import a zálohy", "Import and backups") },
+  { value: "settings", label: t("Nastavení", "Settings") },
+] as const satisfies { value: string; label: string }[];
 
-export type FeedbackPage = (typeof FEEDBACK_PAGES)[number]["value"];
+export type FeedbackPage = ReturnType<typeof feedbackPages>[number]["value"];
 
 export const FEEDBACK_MAX_LENGTH = 4000;
 
 export function feedbackPageLabel(page: string | null): string {
-  return FEEDBACK_PAGES.find((p) => p.value === page)?.label ?? page ?? "Celkově";
+  return feedbackPages().find((p) => p.value === page)?.label ?? page ?? t("Celkově", "Overall");
 }
 
 export interface FeedbackEntry {

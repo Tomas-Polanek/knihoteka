@@ -4,10 +4,11 @@ import React, { useEffect, useState } from "react";
 import { Target } from "lucide-react";
 import { errorText } from "@/lib/errorText.mjs";
 import { loadGoals } from "@/lib/libraryData";
-import { czechPlural, todayIsoString } from "@/lib/models";
+import { todayIsoString } from "@/lib/models";
 import { goalProgress, parseGoal } from "@/lib/readingGoal.mjs";
 import { getMyUserId, supabase } from "@/lib/supabase";
 import { Modal, useFormChanged } from "./Modal";
+import { plural, t } from "@/lib/i18n.mjs";
 
 /** Roční čtenářský cíl u statistik v Kalendáři. */
 export function GoalCard({
@@ -48,18 +49,18 @@ export function GoalCard({
       {progress ? (
         <>
           <div className="goal-head">
-            <span className="stat-label">Cíl na rok {year}</span>
+            <span className="stat-label">{t("Cíl na rok", "Goal for")} {year}</span>
             <button type="button" className="text-nav-btn accent-text" onClick={() => setEditing(true)}>
-              Upravit cíl
+              {t("Upravit cíl", "Edit goal")}
             </button>
           </div>
           <div className="goal-count">
-            {finished} z {target} {czechPlural(target, "knihy", "knih", "knih")}
+            {finished} {t("z", "of")} {target} {plural(target, "knihy", "knih", "knih", "book", "books")}
           </div>
           <div
             className="reading-progress-track"
             role="progressbar"
-            aria-label={`Cíl na rok ${year}`}
+            aria-label={t(`Cíl na rok ${year}`, `Goal for ${year}`)}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={progress.pct}
@@ -73,7 +74,7 @@ export function GoalCard({
       ) : (
         <button type="button" className="secondary-pill-btn" onClick={() => setEditing(true)}>
           <Target size={15} />
-          <span>Nastavit cíl na rok {year}</span>
+          <span>{t("Nastavit cíl na rok", "Set a goal for")} {year}</span>
         </button>
       )}
       {editing && (
@@ -124,7 +125,7 @@ function GoalModal({
       if (err) throw err;
       onSaved(next);
     } catch (e) {
-      setError(errorText(e, "Cíl se nepodařilo uložit."));
+      setError(errorText(e, t("Cíl se nepodařilo uložit.", "Couldn’t save the goal.")));
       setBusy(false);
     }
   }
@@ -133,27 +134,35 @@ function GoalModal({
     e.preventDefault();
     if (busy) return;
     const next = parseGoal(text);
-    if (next === null) setError("Zadej počet knih od 1 do 1 000.");
+    if (next === null) setError(t(
+      "Zadej počet knih od 1 do 1 000.",
+      "Enter a number of books from 1 to 1,000."
+    ));
     else void save(next);
   }
 
   return (
     <Modal
-      title={`Cíl na rok ${year}`}
+      title={t(`Cíl na rok ${year}`, `Goal for ${year}`)}
       busy={busy}
       changed={changed}
       error={error}
       onClose={onClose}
       action={
         <button type="submit" form="goal-form" className="nav-btn bold" disabled={busy}>
-          {busy ? "Ukládám…" : "Uložit"}
+          {busy ? t("Ukládám…", "Saving…") : t("Uložit", "Save")}
         </button>
       }
     >
       <form id="goal-form" className="ios-section" onSubmit={submit} noValidate>
         <div className="ios-card">
           <div className="ios-row space-between">
-            <label htmlFor="goal-target">Kolik knih chceš dočíst</label>
+            <label htmlFor="goal-target">
+              {t(
+                "Kolik knih chceš dočíst",
+                "How many books to finish"
+              )}
+            </label>
             <input
               id="goal-target"
               type="number"
@@ -169,7 +178,12 @@ function GoalModal({
             />
           </div>
         </div>
-        <div className="ios-section-footer">Počítá se každé dočtení, i když knihu čteš znovu.</div>
+        <div className="ios-section-footer">
+          {t(
+            "Počítá se každé dočtení, i když knihu čteš znovu.",
+            "Every finish counts, even when you reread a book."
+          )}
+        </div>
       </form>
       {target !== undefined && (
         <div className="ios-section">
@@ -180,7 +194,7 @@ function GoalModal({
               disabled={busy}
               onClick={() => void save(null)}
             >
-              Zrušit cíl
+              {t("Zrušit cíl", "Remove goal")}
             </button>
           </div>
         </div>

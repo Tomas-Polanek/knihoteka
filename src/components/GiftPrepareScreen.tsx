@@ -3,13 +3,14 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, Play, Printer } from "lucide-react";
-import { normalizeUsername, USERNAME_HINT } from "@/lib/account";
+import { normalizeUsername, usernameHint } from "@/lib/account";
 import { errorText } from "@/lib/errorText.mjs";
 import { GIFT_DRAFT_KEY, GIFT_LETTER_MAX, GIFT_NAME_MAX, isMissingTable, saveGift } from "@/lib/gift";
 import { encodeGiftCode, qrPath } from "@/lib/giftCode.mjs";
 import { BowKnot, BowLoop, BowTail, WrapDefs } from "./GiftArt";
 import { GiftScene } from "./GiftScene";
 import { Dialog } from "./Modal";
+import { formatNumber, t } from "@/lib/i18n.mjs";
 
 interface Card {
   toName: string;
@@ -20,12 +21,18 @@ interface Card {
 
 function prepareError(e: unknown): string {
   if (isMissingTable(e)) {
-    return "V databázi chybí tabulka pro dárky. V Supabase → SQL Editor spusť skript supabase/migrations/0009_gifts.sql a zkus to znovu.";
+    return t(
+      "V databázi chybí tabulka pro dárky. V Supabase → SQL Editor spusť skript supabase/migrations/0009_gifts.sql a zkus to znovu.",
+      "The database has no table for gifts. In Supabase → SQL Editor run supabase/migrations/0009_gifts.sql and try again."
+    );
   }
   if ((e as { code?: string } | null)?.code === "invalid_credentials") {
-    return "S tímhle jménem a heslem se nejde přihlásit. Pokud účet ještě není, založ ho v Nastavení → Uživatelé.";
+    return t(
+      "S tímhle jménem a heslem se nejde přihlásit. Pokud účet ještě není, založ ho v Nastavení → Uživatelé.",
+      "Can’t sign in with this username and password. If the account doesn’t exist yet, create it in Settings → Users."
+    );
   }
-  return errorText(e, "Dárek se nepodařilo uložit.");
+  return errorText(e, t("Dárek se nepodařilo uložit.", "Couldn’t save the gift."));
 }
 
 /** Příprava dárku: ověří účet příjemce, uloží mu dopis a vytvoří kartičku s QR kódem. */
@@ -68,7 +75,7 @@ export function GiftPrepareScreen({ onBack }: { onBack: () => void }) {
     if (!canSubmit) return;
     const name = normalizeUsername(username);
     if (!name) {
-      setError(USERNAME_HINT);
+      setError(usernameHint());
       return;
     }
     setBusy(true);
@@ -94,17 +101,17 @@ export function GiftPrepareScreen({ onBack }: { onBack: () => void }) {
       {({ titleId, requestClose }) => (
         <>
           <h2 id={titleId} className="sr-only">
-            Zkouška dárku
+            {t("Zkouška dárku", "Gift preview")}
           </h2>
           <GiftScene
             toName={toName.trim() || null}
             fromName={fromName.trim() || null}
-            letter={letter.trim() || "Tady bude tvůj dopis."}
-            finishLabel="Konec zkoušky"
+            letter={letter.trim() || t("Tady bude tvůj dopis.", "Your letter will be here.")}
+            finishLabel={t("Konec zkoušky", "End preview")}
             onFinish={requestClose}
           />
           <button type="button" className="gift-preview-close" onClick={requestClose}>
-            Zavřít
+            {t("Zavřít", "Close")}
           </button>
         </>
       )}
@@ -118,40 +125,42 @@ export function GiftPrepareScreen({ onBack }: { onBack: () => void }) {
         <div className="top-navbar">
           <button type="button" className="nav-back-btn" onClick={() => setCard(null)}>
             <ChevronLeft size={22} />
-            <span>Upravit</span>
+            <span>{t("Upravit", "Edit")}</span>
           </button>
-          <div className="nav-inline-title">Kartička</div>
+          <div className="nav-inline-title">{t("Kartička", "Card")}</div>
           <span className="nav-btn-placeholder" />
         </div>
 
         <div className="ios-section">
-          <div className="ios-section-header">Dárek je připravený</div>
+          <div className="ios-section-header">{t("Dárek je připravený", "The gift is ready")}</div>
           <div className="card-preview">
             <CoverFace toName={card.toName} />
             <OwlFace id="owl" />
             <CodeFace {...faces} id="code" />
           </div>
           <div className="ios-section-footer">
-            Vytiskni na jeden list A4 na výšku, ve 100% velikosti. Horní půlku přelož dozadu a pak
-            list ještě jednou napůl, titulní strana zůstane vepředu.
+            {t(
+              "Vytiskni na jeden list A4 na výšku, ve 100% velikosti. Horní půlku přelož dozadu a pak list ještě jednou napůl, titulní strana zůstane vepředu.",
+              "Print on one A4 sheet, portrait, at 100% size. Fold the top half to the back, then fold the sheet in half again so the cover stays in front."
+            )}
           </div>
         </div>
 
         <div className="ios-section gift-actions">
           <button type="button" className="btn-primary" onClick={() => window.print()}>
             <Printer size={18} />
-            <span>Vytisknout</span>
+            <span>{t("Vytisknout", "Print")}</span>
           </button>
           <button type="button" className="btn-secondary" onClick={() => setPreviewing(true)}>
             <Play size={18} />
-            <span>Vyzkoušet</span>
+            <span>{t("Vyzkoušet", "Try it out")}</span>
           </button>
         </div>
 
         <div className="ios-section">
           <div className="ios-card">
             <label className="ios-row space-between">
-              <span>Vytisknout i jméno a heslo</span>
+              <span>{t("Vytisknout i jméno a heslo", "Print the username and password too")}</span>
               <input
                 type="checkbox"
                 className="ios-switch"
@@ -161,8 +170,10 @@ export function GiftPrepareScreen({ onBack }: { onBack: () => void }) {
             </label>
           </div>
           <div className="ios-section-footer">
-            Kdo kartičku naskenuje, může se do účtu přihlásit. Heslo si jde potom změnit v
-            Nastavení, QR kód tím přestane platit.
+            {t(
+              "Kdo kartičku naskenuje, může se do účtu přihlásit. Heslo si jde potom změnit v Nastavení, QR kód tím přestane platit.",
+              "Anyone who scans the card can sign in to the account. The password can be changed later in Settings, which makes the QR code stop working."
+            )}
           </div>
         </div>
 
@@ -177,32 +188,34 @@ export function GiftPrepareScreen({ onBack }: { onBack: () => void }) {
       <div className="top-navbar">
         <button type="button" className="nav-back-btn" onClick={onBack}>
           <ChevronLeft size={22} />
-          <span>Nastavení</span>
+          <span>{t("Nastavení", "Settings")}</span>
         </button>
-        <div className="nav-inline-title">Připravit dárek</div>
+        <div className="nav-inline-title">{t("Připravit dárek", "Prepare a gift")}</div>
         <span className="nav-btn-placeholder" />
       </div>
 
       <div className="ios-section">
         <div className="ios-section-footer">
-          Vznikne kartička s QR kódem. Po naskenování se rozbalí dárek s dopisem, otevře se
-          Knihotéka a ukáže krátkého průvodce.
+          {t(
+            "Vznikne kartička s QR kódem. Po naskenování se rozbalí dárek s dopisem, otevře se Knihotéka a ukáže krátkého průvodce.",
+            "You’ll get a card with a QR code. Scanning it unwraps a gift with a letter, then opens Knihotéka with a short tour."
+          )}
         </div>
       </div>
 
       <div className="ios-section">
-        <div className="ios-section-header">Věnování</div>
+        <div className="ios-section-header">{t("Věnování", "Dedication")}</div>
         <div className="ios-card">
           <div className="ios-row">
             <div className="form-field">
               <label className="field-label" htmlFor="gift-to">
-                Pro koho
+                {t("Pro koho", "Who it’s for")}
               </label>
               <input
                 id="gift-to"
                 type="text"
                 className="ios-input"
-                placeholder="Např. Janu"
+                placeholder={t("Např. Janu", "E.g. Jana")}
                 maxLength={GIFT_NAME_MAX}
                 value={toName}
                 onChange={(e) => {
@@ -215,13 +228,13 @@ export function GiftPrepareScreen({ onBack }: { onBack: () => void }) {
           <div className="ios-row">
             <div className="form-field">
               <label className="field-label" htmlFor="gift-from">
-                Podpis pod dopisem
+                {t("Podpis pod dopisem", "Signature under the letter")}
               </label>
               <input
                 id="gift-from"
                 type="text"
                 className="ios-input"
-                placeholder="Např. Tvůj Petr"
+                placeholder={t("Např. Tvůj Petr", "E.g. Yours, Petr")}
                 maxLength={GIFT_NAME_MAX}
                 value={fromName}
                 onChange={(e) => {
@@ -234,7 +247,7 @@ export function GiftPrepareScreen({ onBack }: { onBack: () => void }) {
           <div className="ios-row">
             <div className="form-field">
               <label className="field-label" htmlFor="gift-letter">
-                Dopis
+                {t("Dopis", "Letter")}
               </label>
               <textarea
                 id="gift-letter"
@@ -251,20 +264,30 @@ export function GiftPrepareScreen({ onBack }: { onBack: () => void }) {
           </div>
         </div>
         <div className="ios-section-footer space-between" style={{ display: "flex", gap: 12 }}>
-          <span>Na kartičce bude „Pro {toName.trim() || "…"}“.</span>
           <span>
-            {letter.length.toLocaleString("cs")} / {GIFT_LETTER_MAX.toLocaleString("cs")}
+            {t(
+              `Na kartičce bude „Pro ${toName.trim() || "…"}“.`,
+              `The card will say “Pro ${toName.trim() || "…"}”.`
+            )}
+          </span>
+          <span>
+            {formatNumber(letter.length)} / {formatNumber(GIFT_LETTER_MAX)}
           </span>
         </div>
       </div>
 
       <div className="ios-section">
-        <div className="ios-section-header">Účet, který dáváš</div>
+        <div className="ios-section-header">
+          {t(
+            "Účet, který dáváš",
+            "The account you’re giving"
+          )}
+        </div>
         <div className="ios-card">
           <div className="ios-row">
             <div className="form-field">
               <label className="field-label" htmlFor="gift-username">
-                Uživatelské jméno
+                {t("Uživatelské jméno", "Username")}
               </label>
               <input
                 id="gift-username"
@@ -282,7 +305,7 @@ export function GiftPrepareScreen({ onBack }: { onBack: () => void }) {
           <div className="ios-row">
             <div className="form-field">
               <label className="field-label" htmlFor="gift-password">
-                Heslo
+                {t("Heslo", "Password")}
               </label>
               <input
                 id="gift-password"
@@ -299,8 +322,10 @@ export function GiftPrepareScreen({ onBack }: { onBack: () => void }) {
           </div>
         </div>
         <div className="ios-section-footer">
-          Účet už musí existovat, založíš ho v Nastavení → Uživatelé. Heslo je tu vidět schválně,
-          aby v něm nebyl překlep.
+          {t(
+            "Účet už musí existovat, založíš ho v Nastavení → Uživatelé. Heslo je tu vidět schválně, aby v něm nebyl překlep.",
+            "The account must already exist; create it in Settings → Users. The password is visible on purpose, so you can spot typos."
+          )}
         </div>
       </div>
 
@@ -316,11 +341,15 @@ export function GiftPrepareScreen({ onBack }: { onBack: () => void }) {
 
       <div className="ios-section gift-actions">
         <button type="submit" className="btn-primary" disabled={!canSubmit}>
-          <span>{busy ? "Ověřuji účet…" : "Uložit a vytvořit kartičku"}</span>
+          <span>
+            {busy
+              ? t("Ověřuji účet…", "Checking the account…")
+              : t("Uložit a vytvořit kartičku", "Save and create the card")}
+          </span>
         </button>
         <button type="button" className="btn-secondary" onClick={() => setPreviewing(true)}>
           <Play size={18} />
-          <span>Vyzkoušet</span>
+          <span>{t("Vyzkoušet", "Try it out")}</span>
         </button>
       </div>
       {preview}

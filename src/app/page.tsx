@@ -6,7 +6,7 @@ import { getStoredUserId, isSupabaseConfigured, supabase } from "@/lib/supabase"
 import { DEFAULT_PLACES, Profile, roleLabel } from "@/lib/account";
 import { accentTextOnLight } from "@/lib/accentText.mjs";
 import { getNav, useNavEntry } from "@/lib/nav";
-import { ACCENTS, AccentOption, formatDayCzech, ThemeOption } from "@/lib/models";
+import { ACCENTS, AccentOption, formatDay, ThemeOption } from "@/lib/models";
 import { APP_VERSION, IS_BETA, RELEASES } from "@/lib/changelog";
 import { LandingPage } from "@/components/LandingPage";
 import { SettingsView } from "@/components/SettingsView";
@@ -18,6 +18,8 @@ import { Tutorial } from "@/components/Tutorial";
 import { START_TUTORIAL_KEY } from "@/lib/gift";
 import type { FeedbackPage } from "@/lib/feedback";
 import type { TabId } from "@/lib/navHistory.mjs";
+import { t } from "@/lib/i18n.mjs";
+import { useLang } from "@/lib/lang";
 
 const SESSION_CACHE_KEYS = [
   "knihoteka_cached_library",
@@ -61,6 +63,7 @@ export default function HomePage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
   const { tab } = useNavEntry();
+  useLang();
 
   const [theme, setTheme] = useState<ThemeOption>("system");
   const [accent, setAccent] = useState<AccentOption>("blue");
@@ -142,7 +145,10 @@ export default function HomePage() {
       setProfile(data as Profile);
       setProfileError(null);
     } catch (e) {
-      setProfileError(e instanceof Error ? e.message : "Chyba při načítání profilu.");
+      setProfileError(e instanceof Error ? e.message : t(
+        "Chyba při načítání profilu.",
+        "Couldn’t load your profile."
+      ));
     }
   }, [userId]);
 
@@ -175,7 +181,7 @@ export default function HomePage() {
   }, [signedIn]);
 
   async function savePlaces(places: string[] | null) {
-    if (!userId) throw new Error("Nejsi přihlášen.");
+    if (!userId) throw new Error(t("Nejsi přihlášen.", "You’re not signed in."));
     const { data, error } = await supabase
       .from("profiles")
       .update({ book_places: places })
@@ -201,10 +207,10 @@ export default function HomePage() {
   const currentRelease = RELEASES.find((r) => r.version === APP_VERSION);
 
   const navItems: { id: TabId; label: string; icon: React.ReactNode }[] = [
-    { id: "library", label: "Knihovna", icon: <BookOpen size={20} /> },
-    { id: "want", label: "Chci číst", icon: <Bookmark size={20} /> },
-    { id: "calendar", label: "Kalendář", icon: <Calendar size={20} /> },
-    { id: "settings", label: "Nastavení", icon: <Settings size={20} /> },
+    { id: "library", label: t("Knihovna", "Library"), icon: <BookOpen size={20} /> },
+    { id: "want", label: t("Chci číst", "Want to read"), icon: <Bookmark size={20} /> },
+    { id: "calendar", label: t("Kalendář", "Calendar"), icon: <Calendar size={20} /> },
+    { id: "settings", label: t("Nastavení", "Settings"), icon: <Settings size={20} /> },
   ];
 
   return (
@@ -224,7 +230,7 @@ export default function HomePage() {
           </div>
         </div>
 
-        <nav className="sidebar-nav" aria-label="Hlavní navigace">
+        <nav className="sidebar-nav" aria-label={t("Hlavní navigace", "Main navigation")}>
           {navItems.map((item) => (
             <button
               key={item.id}
@@ -245,7 +251,7 @@ export default function HomePage() {
           onClick={() => setFeedbackPage(tab)}
         >
           <MessageSquare size={20} />
-          <span>Zpětná vazba</span>
+          <span>{t("Zpětná vazba", "Feedback")}</span>
         </button>
 
         {profile && (
@@ -310,7 +316,7 @@ export default function HomePage() {
         </main>
       </div>
 
-      <nav className="tab-bar" aria-label="Hlavní navigace">
+      <nav className="tab-bar" aria-label={t("Hlavní navigace", "Main navigation")}>
         {navItems.map((item) => (
           <button
             key={item.id}
@@ -340,16 +346,16 @@ export default function HomePage() {
 
       {showWhatsNew && currentRelease && (
         <Modal
-          title="Co je nového"
-          closeLabel="Hotovo"
+          title={t("Co je nového", "What’s new")}
+          closeLabel={t("Hotovo", "Done")}
           closeOnRight
           onClose={() => setShowWhatsNew(false)}
         >
           <div className="ios-section">
             <div className="ios-section-header space-between">
-              <span>Verze {currentRelease.version}</span>
+              <span>{t("Verze", "Version")} {currentRelease.version}</span>
               {currentRelease.date && (
-                <span>{formatDayCzech(currentRelease.date)}</span>
+                <span>{formatDay(currentRelease.date)}</span>
               )}
             </div>
             <div className="ios-card">

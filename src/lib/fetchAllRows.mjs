@@ -1,3 +1,5 @@
+import { t } from "./i18n.mjs";
+
 /** Výchozí strop Supabase na jednu odpověď. */
 export const PAGE_SIZE = 1000;
 
@@ -15,11 +17,17 @@ export async function fetchAllRows(fetchPage) {
   for (;;) {
     const { data, error, count } = await fetchPage(rows.length, rows.length + PAGE_SIZE - 1);
     if (error) throw error;
-    if (typeof count !== "number") throw new Error("Server nevrátil počet záznamů.");
+    if (typeof count !== "number") throw new Error(t(
+      "Server nevrátil počet záznamů.",
+      "The server didn’t return the number of records."
+    ));
     rows.push(...(data ?? []));
     if (rows.length >= count) return rows;
     if (!data?.length) {
-      throw new Error("Nepodařilo se načíst všechny záznamy. Zkus to znovu.");
+      throw new Error(t(
+        "Nepodařilo se načíst všechny záznamy. Zkus to znovu.",
+        "Couldn’t load all the records. Try again."
+      ));
     }
   }
 }

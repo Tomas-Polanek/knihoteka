@@ -3401,9 +3401,33 @@ body:has(.modal-backdrop) .desktop-sidebar {
   }
 }
 
-/* Na nejužších telefonech zbude v hlavičce jen přihlášení, odkaz na GitHub je i v úvodu stránky */
+/* Na telefonu zbude v hlavičce jen jazyk a přihlášení, odkaz na GitHub je i v úvodu stránky */
+@media (max-width: 640px) {
+  .landing-header a.landing-ghost-btn,
+  .landing-lang-btn svg {
+    display: none;
+  }
+
+  .landing-lang-btn {
+    min-height: 40px;
+    padding: 8px;
+  }
+}
+
 @media (max-width: 350px) {
-  .landing-header .landing-ghost-btn {
+  .landing-header-inner {
+    padding: 12px;
+  }
+
+  .landing-header-actions {
+    gap: 6px;
+  }
+
+  .landing-lang-btn {
+    padding: 8px 5px;
+  }
+
+  .landing-login-btn svg {
     display: none;
   }
 }

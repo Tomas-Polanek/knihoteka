@@ -3,7 +3,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, ChevronLeft, FileUp, Sparkles, Upload } from "lucide-react";
 import { getMyUserId, requireSession, supabase } from "@/lib/supabase";
-import { BookFormat, czechPlural, formatReadingDateCzech } from "@/lib/models";
+import { BookFormat, formatReadingDate } from "@/lib/models";
 import { saveBooks } from "@/lib/saveBooks";
 import { errorText } from "@/lib/errorText.mjs";
 import { fetchAllRows } from "@/lib/fetchAllRows.mjs";
@@ -17,6 +17,7 @@ import {
   validateImportFile,
 } from "@/lib/kindleImport.mjs";
 import { Select } from "./Select";
+import { formatPercent, plural, t } from "@/lib/i18n.mjs";
 
 function formatBadge(fmt: ImportFormat): string {
   switch (fmt) {
@@ -27,18 +28,21 @@ function formatBadge(fmt: ImportFormat): string {
     case "amazon-kindle-csv":
       return "Amazon Kindle CSV";
     default:
-      return "Neznámý formát";
+      return t("Neznámý formát", "Unknown format");
   }
 }
 
 function statusText(item: ImportedBookItem, options: ReadingPlanOptions): string {
   const plan = planReading(item, options);
   if (plan?.status === "finished") {
-    return `Dočteno (${formatReadingDateCzech(plan.finished_on, plan.date_precision)})`;
+    return `${t("Dočteno", "Finished")} (${formatReadingDate(plan.finished_on, plan.date_precision)})`;
   }
-  if (plan) return "Rozečteno";
-  if (item.wantToRead) return "Chci číst";
-  return item.status === "finished" ? "Bez čtení (chybí datum)" : "Bez čtení";
+  if (plan) return t("Rozečteno", "Reading");
+  if (item.wantToRead) return t("Chci číst", "Want to read");
+  return item.status === "finished" ? t(
+    "Bez čtení (chybí datum)",
+    "No reading (date missing)"
+  ) : t("Bez čtení", "No reading");
 }
 
 /** Kniha už v knihovně je, ze souboru se k ní jen doplní výpisky. */
@@ -84,7 +88,7 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
     setSummary(null);
     const check = validateImportFile({ name: file.name, size: file.size });
     if (!check.ok) {
-      setParseError(check.error || "Neplatný soubor.");
+      setParseError(check.error || t("Neplatný soubor.", "Invalid file."));
       return;
     }
 
@@ -93,7 +97,10 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
       const parsed = parseImportText(text, file.name);
       if (parsed.items.length === 0) {
         setParseError(
-          "V souboru se nepodařilo rozpoznat žádné knihy. Podporovány jsou Goodreads CSV, Amazon Kindle CSV a My Clippings.txt."
+          t(
+            "V souboru se nepodařilo rozpoznat žádné knihy. Podporovány jsou Goodreads CSV, Amazon Kindle CSV a My Clippings.txt.",
+            "No books recognised in the file. Goodreads CSV, Amazon Kindle CSV and My Clippings.txt are supported."
+          )
         );
         setItems([]);
         setSelectedIds(new Set());
@@ -122,7 +129,10 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
       setItems(marked);
       setSelectedIds(new Set(marked.filter(hasNews).map((i) => i.id)));
     } catch (err) {
-      setParseError(err instanceof Error ? err.message : "Soubor se nepodařilo načíst.");
+      setParseError(err instanceof Error ? err.message : t(
+        "Soubor se nepodařilo načíst.",
+        "Couldn’t read the file."
+      ));
     }
   }
 
@@ -177,7 +187,10 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
         if (addsQuotes(item)) {
           const { error: err } = await saveBooks([{ book_id: item.existingId, quotes: item.quotes }]);
           if (err) {
-            problems.push({ id: item.id, title: item.title, error: errorText(err, "Výpisky se neuložily.") });
+            problems.push({ id: item.id, title: item.title, error: errorText(err, t(
+              "Výpisky se neuložily.",
+              "The highlights weren’t saved."
+            )) });
           } else {
             quoted++;
             inLibrary.add(item.id);
@@ -201,7 +214,10 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
       );
       setSelectedIds((prev) => new Set([...prev].filter((id) => !inLibrary.has(id))));
     } catch (err) {
-      setParseError(err instanceof Error ? err.message : "Import se nepodařilo spustit.");
+      setParseError(err instanceof Error ? err.message : t(
+        "Import se nepodařilo spustit.",
+        "Couldn’t start the import."
+      ));
     } finally {
       setProgress(null);
       setImporting(false);
@@ -213,14 +229,19 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
       <div className="top-navbar">
         <button type="button" className="nav-back-btn" onClick={onBack} disabled={importing}>
           <ChevronLeft size={22} />
-          <span>Nastavení</span>
+          <span>{t("Nastavení", "Settings")}</span>
         </button>
-        <div className="nav-inline-title">Import z Kindle</div>
+        <div className="nav-inline-title">{t("Import z Kindle", "Kindle import")}</div>
         <span className="nav-btn-placeholder" />
       </div>
 
       <div className="ios-section">
-        <div className="ios-section-header">Vybrat soubor (max. 10 MB)</div>
+        <div className="ios-section-header">
+          {t(
+            "Vybrat soubor (max. 10 MB)",
+            "Choose a file (max. 10 MB)"
+          )}
+        </div>
         <div className="ios-card">
           <div className="ios-row" style={{ flexDirection: "column", alignItems: "stretch", gap: 10 }}>
             <input
@@ -237,12 +258,21 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
               onClick={() => fileInputRef.current?.click()}
             >
               <FileUp size={18} />
-              <span>{fileName ? `Změnit soubor (${fileName})` : "Vybrat CSV nebo My Clippings.txt"}</span>
+              <span>
+                {fileName
+                  ? t(`Změnit soubor (${fileName})`, `Change file (${fileName})`)
+                  : t("Vybrat CSV nebo My Clippings.txt", "Choose CSV or My Clippings.txt")}
+              </span>
             </button>
             <div className="secondary-text" style={{ fontSize: 13, lineHeight: 1.5 }}>
-              Podporováno: <strong>Goodreads CSV</strong> (export celé Kindle knihovny),{" "}
-              <strong>Amazon Kindle GDPR CSV</strong> i <strong>My Clippings.txt</strong> z Kindle
-              přes USB. Parsování běží lokálně v prohlížeči bez omezení počtu knih.
+              {t("Podporováno:", "Supported:")} <strong>Goodreads CSV</strong>{" "}
+              {t("(export celé Kindle knihovny),", "(export of your whole Kindle library),")}{" "}
+              <strong>Amazon Kindle GDPR CSV</strong> {t("i", "and")}{" "}
+              <strong>My Clippings.txt</strong>{" "}
+              {t(
+                "z Kindle přes USB. Parsování běží lokálně v prohlížeči bez omezení počtu knih.",
+                "from a Kindle over USB. The file is read locally in your browser, with no limit on the number of books."
+              )}
             </div>
           </div>
         </div>
@@ -267,21 +297,32 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
               )}
               <div style={{ fontSize: 14, lineHeight: 1.5 }}>
                 <strong>
-                  {summary.problems.length > 0 ? "Import dokončen s chybami:" : "Import dokončen:"}
-                </strong> přidáno{" "}
+                  {summary.problems.length > 0 ? t(
+                    "Import dokončen s chybami:",
+                    "Import finished with errors:"
+                  ) : t("Import dokončen:", "Import finished:")}
+                </strong> {t("přidáno", "added")}{" "}
                 <strong>
                   {summary.imported}{" "}
-                  {czechPlural(summary.imported, "kniha", "knihy", "knih")}
+                  {plural(summary.imported, "kniha", "knihy", "knih", "book", "books")}
                 </strong>
-                {summary.enriched > 0 && ` (${summary.enriched} s doplněnou obálkou/metadaty)`}
+                {summary.enriched > 0 && t(
+                  ` (${summary.enriched} s doplněnou obálkou/metadaty)`,
+                  ` (${summary.enriched} with cover/details added)`
+                )}
                 {summary.quoted > 0 &&
-                  `, výpisky doplněny u ${summary.quoted} ${czechPlural(
+                  `${t(", výpisky doplněny u", ", highlights added to")} ${summary.quoted} ${plural(
                     summary.quoted,
                     "knihy, kterou už máš",
                     "knih, které už máš",
-                    "knih, které už máš"
+                    "knih, které už máš",
+                    "book you already have",
+                    "books you already have"
                   )}`}
-                {summary.skipped > 0 && `, ${summary.skipped} přeskočeno (duplicita)`}
+                {summary.skipped > 0 && t(
+                  `, ${summary.skipped} přeskočeno (duplicita)`,
+                  `, ${summary.skipped} skipped (duplicates)`
+                )}
                 .
                 {summary.problems.length > 0 && (
                   <ul className="error-text" style={{ margin: "8px 0 0", paddingLeft: 18 }}>
@@ -304,10 +345,10 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
             <div className="ios-row" style={{ flexDirection: "column", alignItems: "stretch", gap: 8 }}>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
                 <span style={{ fontWeight: 600 }}>
-                  Importuji {progress.current} / {progress.total}
+                  {t("Importuji", "Importing")} {progress.current} / {progress.total}
                 </span>
                 <span className="secondary-text">
-                  {Math.round((progress.current / progress.total) * 100)} %
+                  {formatPercent(Math.round((progress.current / progress.total) * 100))}
                 </span>
               </div>
               <div
@@ -341,32 +382,36 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
       {items.length > 0 && (
         <>
           <div className="ios-section">
-            <div className="ios-section-header">Možnosti importu</div>
+            <div className="ios-section-header">{t("Možnosti importu", "Import options")}</div>
             <div className="ios-card">
               <div className="ios-row space-between">
-                <span>Rozpoznaný formát</span>
+                <span>{t("Rozpoznaný formát", "Detected format")}</span>
                 <span className="role-badge">{formatBadge(detectedFormat ?? "unknown")}</span>
               </div>
               <div className="ios-row space-between">
-                <span>Výchozí formát knih</span>
+                <span>{t("Výchozí formát knih", "Default book format")}</span>
                 <Select<BookFormat>
                   value={defaultFormat}
                   options={[
-                    { value: "ebook", label: "E-kniha" },
-                    { value: "print", label: "Tištěná" },
-                    { value: "audio", label: "Audiokniha" },
+                    { value: "ebook", label: t("E-kniha", "E-book") },
+                    { value: "print", label: t("Tištěná", "Print") },
+                    { value: "audio", label: t("Audiokniha", "Audiobook") },
                   ]}
                   onChange={setDefaultFormat}
                 />
               </div>
               {unknownCount > 0 && (
                 <div className="ios-row space-between">
-                  <span>{detectedFormat === "kindle-clippings" ? "Knihy s výpisky" : "Knihy z Amazonu"} uložit jako</span>
+                  <span>
+                    {detectedFormat === "kindle-clippings"
+                      ? t("Knihy s výpisky uložit jako", "Save books with highlights as")
+                      : t("Knihy z Amazonu uložit jako", "Save books from Amazon as")}
+                  </span>
                   <Select<"none" | "finished">
                     value={unknownAs}
                     options={[
-                      { value: "none", label: "Bez čtení" },
-                      { value: "finished", label: "Dočtené" },
+                      { value: "none", label: t("Bez čtení", "No reading") },
+                      { value: "finished", label: t("Dočtené", "Finished") },
                     ]}
                     onChange={setUnknownAs}
                   />
@@ -374,12 +419,12 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
               )}
               {undatedCount > 0 && (
                 <div className="ios-row space-between">
-                  <span>Dočtené bez data ({undatedCount})</span>
+                  <span>{t("Dočtené bez data", "Finished, no date")} ({undatedCount})</span>
                   <Select<number>
                     value={undatedYear}
                     options={[
-                      { value: 0, label: "Uložit bez čtení" },
-                      ...YEARS.map((y) => ({ value: y, label: `Rok ${y}` })),
+                      { value: 0, label: t("Uložit bez čtení", "Save without a reading") },
+                      ...YEARS.map((y) => ({ value: y, label: t(`Rok ${y}`, `Year ${y}`) })),
                     ]}
                     onChange={setUndatedYear}
                   />
@@ -388,7 +433,12 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
               <div className="ios-row space-between">
                 <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
                   <Sparkles size={15} className="accent-text" />
-                  <span>Dohledat obálky a metadata online</span>
+                  <span>
+                    {t(
+                      "Dohledat obálky a metadata online",
+                      "Look up covers and details online"
+                    )}
+                  </span>
                 </span>
                 <input
                   type="checkbox"
@@ -404,9 +454,12 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
           <div className="ios-section">
             <div className="ios-section-header space-between">
               <span>
-                Nalezeno {items.length}{" "}
-                {czechPlural(items.length, "kniha", "knihy", "knih")}
-                {duplicateCount > 0 ? ` (${duplicateCount} už máš)` : ""}
+                {t("Nalezeno", "Found")} {items.length}{" "}
+                {plural(items.length, "kniha", "knihy", "knih", "book", "books")}
+                {duplicateCount > 0 ? t(
+                  ` (${duplicateCount} už máš)`,
+                  ` (${duplicateCount} already yours)`
+                ) : ""}
               </span>
               <span style={{ display: "flex", gap: 10 }}>
                 <button
@@ -416,7 +469,7 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
                   disabled={importing}
                   onClick={selectAllNew}
                 >
-                  Vybrat nové
+                  {t("Vybrat nové", "Select new")}
                 </button>
                 <button
                   type="button"
@@ -425,7 +478,7 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
                   disabled={importing}
                   onClick={clearSelection}
                 >
-                  Zrušit
+                  {t("Zrušit", "Clear")}
                 </button>
               </span>
             </div>
@@ -453,7 +506,7 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
                             className="role-badge"
                             style={{ marginLeft: 8, fontSize: 10, opacity: 0.8 }}
                           >
-                            Už v knihovně
+                            {t("Už v knihovně", "Already in library")}
                           </span>
                         )}
                       </div>
@@ -461,14 +514,19 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
                         {[
                           item.authors.join(", "),
                           addsQuotes(item)
-                            ? "Doplní se jen chybějící výpisky"
+                            ? t(
+                              "Doplní se jen chybějící výpisky",
+                              "Only missing highlights will be added"
+                            )
                             : statusText(item, planOptions),
                           item.quotes?.length
-                            ? `${item.quotes.length} ${czechPlural(
+                            ? `${item.quotes.length} ${plural(
                                 item.quotes.length,
                                 "výpisek",
                                 "výpisky",
-                                "výpisků"
+                                "výpisků",
+                                "highlight",
+                                "highlights"
                               )}`
                             : null,
                           item.rating ? `★ ${item.rating}/10` : null,
@@ -493,12 +551,14 @@ export function ImportScreen({ onBack }: { onBack: () => void }) {
               <Upload size={18} />
               <span>
                 {importing
-                  ? "Importuji…"
-                  : `Importovat vybrané (${selectedCount} ${czechPlural(
+                  ? t("Importuji…", "Importing…")
+                  : `${t("Importovat vybrané", "Import selected")} (${selectedCount} ${plural(
                       selectedCount,
                       "kniha",
                       "knihy",
-                      "knih"
+                      "knih",
+                      "book",
+                      "books"
                     )})`}
               </span>
             </button>

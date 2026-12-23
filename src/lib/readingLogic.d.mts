@@ -1,7 +1,6 @@
 import type { DatePrecision, Reading, ReadingStatus } from "./models";
 
-export const CZECH_MONTHS_STANDALONE: string[];
-export const CZECH_MONTHS_GENITIVE: string[];
+export function monthName(month: number): string;
 
 export interface ReadingInput {
   book_id: number;
@@ -50,7 +49,7 @@ export interface BookReadingStats {
 
 export function isValidIsoDate(isoDate: unknown): isoDate is string;
 export function formatMonthFromIso(isoDateOrMonth: string): string;
-export function formatReadingDateCzech(
+export function formatReadingDate(
   isoDate: string | null | undefined,
   precision?: DatePrecision
 ): string;

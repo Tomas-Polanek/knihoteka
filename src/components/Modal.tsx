@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getNav } from "@/lib/nav";
+import { t } from "@/lib/i18n.mjs";
 
 const FOCUSABLE =
   'button:not(:disabled), a[href], input:not(:disabled):not([type="hidden"]):not([hidden]), textarea:not(:disabled), [tabindex="0"]';
@@ -137,10 +138,10 @@ export function Dialog({
       </div>
       {askDiscard && (
         <ConfirmDialog
-          title="Zahodit změny?"
-          text="Vyplněné údaje se neuloží."
-          cancelLabel="Pokračovat v úpravách"
-          confirmLabel="Zahodit"
+          title={t("Zahodit změny?", "Discard changes?")}
+          text={t("Vyplněné údaje se neuloží.", "What you’ve filled in won’t be saved.")}
+          cancelLabel={t("Pokračovat v úpravách", "Keep editing")}
+          confirmLabel={t("Zahodit", "Discard")}
           onCancel={() => setAskDiscard(false)}
           onConfirm={onClose}
         />
@@ -153,7 +154,7 @@ export function Dialog({
 /** Dialog s lištou nahoře. Chyba se ukazuje hned pod ní, aby byla vidět při každém posunu. */
 export function Modal({
   title,
-  closeLabel = "Zrušit",
+  closeLabel = t("Zrušit", "Cancel"),
   closeOnRight = false,
   action,
   error,
@@ -206,7 +207,7 @@ export function Modal({
 export function ConfirmDialog({
   title,
   text,
-  cancelLabel = "Zrušit",
+  cancelLabel = t("Zrušit", "Cancel"),
   confirmLabel,
   busy = false,
   onCancel,

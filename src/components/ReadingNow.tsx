@@ -15,6 +15,7 @@ import { getNav } from "@/lib/nav";
 import { supabase } from "@/lib/supabase";
 import { BookCover } from "./BookCover";
 import { ReadingModal } from "./ReadingModal";
+import { formatPercent, t } from "@/lib/i18n.mjs";
 
 /** Rozečtené knihy nahoře v Knihovně, postup jde posunout jedním klepnutím. */
 export function ReadingNow({
@@ -30,8 +31,8 @@ export function ReadingNow({
 }) {
   if (books.length === 0) return null;
   return (
-    <section className="ios-section" aria-label="Právě čtu">
-      <div className="ios-section-header">Právě čtu</div>
+    <section className="ios-section" aria-label={t("Právě čtu", "Reading now")}>
+      <div className="ios-section-header">{t("Právě čtu", "Reading now")}</div>
       <div className="reading-now">
         {books.map((b) => (
           <ReadingNowCard
@@ -95,7 +96,10 @@ function ReadingNowCard({
           }
           if (err) {
             show(storedRef.current);
-            setError(`Postup se neuložil. ${mapReadingDbError(err)}`);
+            setError(t(
+              `Postup se neuložil. ${mapReadingDbError(err)}`,
+              `Your progress wasn’t saved. ${mapReadingDbError(err)}`
+            ));
           }
         },
       }
@@ -126,11 +130,11 @@ function ReadingNowCard({
           <span className="media-sub">{book.authors?.join(", ")}</span>
           <span className="reading-now-status" aria-live="polite">
             {progress.progress_pages != null
-              ? `Strana ${progress.progress_pages}${book.pages ? ` z ${book.pages}` : ""}`
+              ? `${t("Strana", "Page")} ${progress.progress_pages}${book.pages ? ` ${t("z", "of")} ${book.pages}` : ""}`
               : pct == null
-              ? "Zatím bez postupu"
+              ? t("Zatím bez postupu", "No progress yet")
               : null}
-            {pct != null && `${progress.progress_pages != null ? " · " : ""}${pct} %`}
+            {pct != null && `${progress.progress_pages != null ? " · " : ""}${formatPercent(pct)}`}
           </span>
         </span>
       </button>
@@ -147,21 +151,24 @@ function ReadingNowCard({
                 key={step}
                 type="button"
                 className="quick-step-btn"
-                aria-label={`${book.title}: přidat ${step} ${inPct ? "procent" : "stran"}`}
+                aria-label={t(
+                  `${book.title}: přidat ${step} ${inPct ? "procent" : "stran"}`,
+                  `${book.title}: add ${step} ${inPct ? "percent" : "pages"}`
+                )}
                 onClick={() => bump(step)}
               >
-                +{step} {inPct ? "%" : "str."}
+                +{step} {inPct ? "%" : t("str.", "p.")}
               </button>
             ))}
           <span className="flex-spacer" />
           <button
             type="button"
             className="pill-action-btn success"
-            aria-label={`${book.title}: dočíst`}
+            aria-label={t(`${book.title}: dočíst`, `${book.title}: finish`)}
             onClick={() => setFinishing(true)}
           >
             <Check size={14} />
-            <span>Dočíst</span>
+            <span>{t("Dočíst", "Finish")}</span>
           </button>
         </div>
       )}

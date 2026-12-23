@@ -25,14 +25,15 @@ import {
   isValidPassword,
   normalizeUsername,
   OTHER_PLACE,
-  PASSWORD_HINT,
+  placeLabel,
+  passwordHint,
   Profile,
   Role,
   roleLabel,
-  USERNAME_HINT,
+  usernameHint,
   canPrepareGift,
 } from "@/lib/account";
-import { ACCENTS, AccentOption, formatDayCzech, ThemeOption } from "@/lib/models";
+import { ACCENTS, AccentOption, formatDay, ThemeOption } from "@/lib/models";
 import { AdminAPI, AdminUser } from "@/lib/admin";
 import { APP_VERSION, BUILD_NUMBER, IS_BETA, RELEASES } from "@/lib/changelog";
 import { Select } from "./Select";
@@ -40,6 +41,8 @@ import { ImportScreen } from "./ImportScreen";
 import { RestoreScreen } from "./RestoreScreen";
 import { FeedbackListScreen } from "./FeedbackView";
 import { LetterModal } from "./LetterModal";
+import { getLang, t } from "@/lib/i18n.mjs";
+import { changeLang, LANGUAGES } from "@/lib/lang";
 
 const GiftPrepareScreen = dynamic(() =>
   import("./GiftPrepareScreen").then((m) => m.GiftPrepareScreen)
@@ -132,13 +135,16 @@ export function SettingsView({
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `knihoteka-zaloha-${datePart}.${kind}`;
+      a.download = `knihoteka-${t("zaloha", "backup")}-${datePart}.${kind}`;
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (e) {
-      setExportError(e instanceof Error ? e.message : "Export se nepodařil.");
+      setExportError(e instanceof Error ? e.message : t(
+        "Export se nepodařil.",
+        "The export didn’t work."
+      ));
     } finally {
       setExporting(null);
     }
@@ -149,14 +155,17 @@ export function SettingsView({
     try {
       await supabase.auth.signOut({ scope: "local" });
     } catch (e) {
-      setSignOutError(e instanceof Error ? e.message : "Nepodařilo se odhlásit.");
+      setSignOutError(e instanceof Error ? e.message : t(
+        "Nepodařilo se odhlásit.",
+        "Couldn’t sign you out."
+      ));
     }
   }
 
   if (sub.type === "password") {
     return (
       <NewPasswordScreen
-        title="Změnit heslo"
+        title={t("Změnit heslo", "Change password")}
         onBack={() => setSub({ type: "root" })}
         onSave={async (password) => {
           const { error } = await supabase.auth.updateUser({ password });
@@ -213,7 +222,7 @@ export function SettingsView({
   if (sub.type === "userPassword") {
     return (
       <NewPasswordScreen
-        title="Nastavit heslo"
+        title={t("Nastavit heslo", "Set password")}
         onBack={() =>
           setSub({ type: "userDetail", user: sub.user, isLastAdmin: false })
         }
@@ -244,20 +253,20 @@ export function SettingsView({
   return (
     <div className="screen-container">
       <div className="top-header-row">
-        <h1 className="large-title">Nastavení</h1>
+        <h1 className="large-title">{t("Nastavení", "Settings")}</h1>
       </div>
 
       <div className="ios-section">
-        <div className="ios-section-header">Účet</div>
+        <div className="ios-section-header">{t("Účet", "Account")}</div>
         <div className="ios-card">
           {profile ? (
             <>
               <div className="ios-row space-between">
-                <span>Uživatelské jméno</span>
+                <span>{t("Uživatelské jméno", "Username")}</span>
                 <span className="secondary-text">{profile.username}</span>
               </div>
               <div className="ios-row space-between">
-                <span>Role</span>
+                <span>{t("Role", "Role")}</span>
                 <span className="secondary-text">{roleLabel(profile.role)}</span>
               </div>
             </>
@@ -269,40 +278,49 @@ export function SettingsView({
                 className="ios-row ios-button-row accent-text"
                 onClick={() => void onReloadProfile()}
               >
-                Zkusit znovu
+                {t("Zkusit znovu", "Try again")}
               </button>
             </>
           ) : (
-            <div className="ios-row secondary-text">Načítám profil…</div>
+            <div className="ios-row secondary-text">{t("Načítám profil…", "Loading profile…")}</div>
           )}
           <button
             type="button"
             className="ios-row ios-button-row space-between"
             onClick={() => setSub({ type: "password" })}
           >
-            <span>Změnit heslo</span>
+            <span>{t("Změnit heslo", "Change password")}</span>
             <ChevronRight size={18} className="chevron-icon" />
           </button>
         </div>
       </div>
 
       <div className="ios-section">
-        <div className="ios-section-header">Vzhled</div>
+        <div className="ios-section-header">{t("Vzhled", "Appearance")}</div>
         <div className="ios-card">
           <div className="ios-row space-between">
-            <span>Motiv</span>
+            <span>{t("Motiv", "Theme")}</span>
             <Select<ThemeOption>
               value={theme}
               options={[
-                { value: "system", label: "Podle systému" },
-                { value: "light", label: "Světlý" },
-                { value: "dark", label: "Tmavý" },
+                { value: "system", label: t("Podle systému", "System") },
+                { value: "light", label: t("Světlý", "Light") },
+                { value: "dark", label: t("Tmavý", "Dark") },
               ]}
               onChange={onChangeTheme}
             />
           </div>
           <div className="ios-row space-between">
-            <span>Barva</span>
+            <span>{t("Jazyk", "Language")}</span>
+            <Select
+              ariaLabel={t("Jazyk", "Language")}
+              value={getLang()}
+              options={LANGUAGES}
+              onChange={changeLang}
+            />
+          </div>
+          <div className="ios-row space-between">
+            <span>{t("Barva", "Colour")}</span>
             <div className="accent-swatches">
               {ACCENTS.map((a) => (
                 <button
@@ -311,8 +329,8 @@ export function SettingsView({
                   className="swatch-btn"
                   style={{ backgroundColor: a.hex }}
                   onClick={() => onChangeAccent(a.id)}
-                  aria-label={a.label}
-                  title={a.label}
+                  aria-label={a.label()}
+                  title={a.label()}
                 >
                   {accent === a.id && <Check size={14} color="#fff" strokeWidth={3} />}
                 </button>
@@ -323,28 +341,28 @@ export function SettingsView({
       </div>
 
       <div className="ios-section">
-        <div className="ios-section-header">Místa čtení</div>
+        <div className="ios-section-header">{t("Místa čtení", "Reading places")}</div>
         <div className="ios-card">
           <button
             type="button"
             className="ios-row ios-button-row space-between"
             onClick={() => setSub({ type: "places" })}
           >
-            <span>Moje místa</span>
+            <span>{t("Moje místa", "My places")}</span>
             <ChevronRight size={18} className="chevron-icon" />
           </button>
         </div>
       </div>
 
       <div className="ios-section">
-        <div className="ios-section-header">Import a export dat</div>
+        <div className="ios-section-header">{t("Import a export dat", "Import and export")}</div>
         <div className="ios-card">
           <button
             type="button"
             className="ios-row ios-button-row space-between"
             onClick={() => setSub({ type: "import" })}
           >
-            <span>Import z Kindle / Goodreads</span>
+            <span>{t("Import z Kindle / Goodreads", "Import from Kindle / Goodreads")}</span>
             <ChevronRight size={18} className="chevron-icon" />
           </button>
           <button
@@ -355,7 +373,11 @@ export function SettingsView({
           >
             <span className="row-with-icon">
               <Download size={17} className="accent-text" />
-              <span>{exporting === "json" ? "Připravuji JSON…" : "Stáhnout zálohu (JSON)"}</span>
+              <span>
+                {exporting === "json"
+                  ? t("Připravuji JSON…", "Preparing JSON…")
+                  : t("Stáhnout zálohu (JSON)", "Download backup (JSON)")}
+              </span>
             </span>
           </button>
           <button
@@ -363,7 +385,7 @@ export function SettingsView({
             className="ios-row ios-button-row space-between"
             onClick={() => setSub({ type: "restore" })}
           >
-            <span>Obnovit ze zálohy</span>
+            <span>{t("Obnovit ze zálohy", "Restore from backup")}</span>
             <ChevronRight size={18} className="chevron-icon" />
           </button>
           <button
@@ -374,7 +396,11 @@ export function SettingsView({
           >
             <span className="row-with-icon">
               <Download size={17} className="accent-text" />
-              <span>{exporting === "csv" ? "Připravuji CSV…" : "Stáhnout tabulku pro Excel (CSV)"}</span>
+              <span>
+                {exporting === "csv"
+                  ? t("Připravuji CSV…", "Preparing CSV…")
+                  : t("Stáhnout tabulku pro Excel (CSV)", "Download Excel table (CSV)")}
+              </span>
             </span>
           </button>
         </div>
@@ -383,14 +409,14 @@ export function SettingsView({
 
       {profile?.role === "admin" && (
         <div className="ios-section">
-          <div className="ios-section-header">Správa uživatelů</div>
+          <div className="ios-section-header">{t("Správa uživatelů", "User management")}</div>
           <div className="ios-card">
             <button
               type="button"
               className="ios-row ios-button-row space-between"
               onClick={() => setSub({ type: "users" })}
             >
-              <span>Uživatelé</span>
+              <span>{t("Uživatelé", "Users")}</span>
               <ChevronRight size={18} className="chevron-icon" />
             </button>
           </div>
@@ -399,14 +425,14 @@ export function SettingsView({
 
       {canPrepareGift(profile) && (
         <div className="ios-section">
-          <div className="ios-section-header">Dárek</div>
+          <div className="ios-section-header">{t("Dárek", "Gift")}</div>
           <div className="ios-card">
             <button
               type="button"
               className="ios-row ios-button-row space-between"
               onClick={() => setSub({ type: "gift" })}
             >
-              <span>Připravit dárek</span>
+              <span>{t("Připravit dárek", "Prepare a gift")}</span>
               <ChevronRight size={18} className="chevron-icon" />
             </button>
           </div>
@@ -414,14 +440,14 @@ export function SettingsView({
       )}
 
       <div className="ios-section">
-        <div className="ios-section-header">Zpětná vazba</div>
+        <div className="ios-section-header">{t("Zpětná vazba", "Feedback")}</div>
         <div className="ios-card">
           <button
             type="button"
             className="ios-row ios-button-row space-between"
             onClick={onOpenFeedback}
           >
-            <span>Napsat, co zlepšit</span>
+            <span>{t("Napsat, co zlepšit", "Suggest an improvement")}</span>
             <ChevronRight size={18} className="chevron-icon" />
           </button>
           <button
@@ -429,17 +455,17 @@ export function SettingsView({
             className="ios-row ios-button-row space-between"
             onClick={() => setSub({ type: "feedback" })}
           >
-            <span>{profile?.role === "admin" ? "Vzkazy uživatelů" : "Moje vzkazy"}</span>
+            <span>{profile?.role === "admin" ? t("Vzkazy uživatelů", "Messages from users") : t("Moje vzkazy", "My messages")}</span>
             <ChevronRight size={18} className="chevron-icon" />
           </button>
         </div>
       </div>
 
       <div className="ios-section">
-        <div className="ios-section-header">O aplikaci</div>
+        <div className="ios-section-header">{t("O aplikaci", "About")}</div>
         <div className="ios-card">
           <div className="ios-row space-between">
-            <span>Verze</span>
+            <span>{t("Verze", "Version")}</span>
             <span className="version-wrap">
               <span className="secondary-text">
                 {APP_VERSION} ({BUILD_NUMBER})
@@ -452,7 +478,7 @@ export function SettingsView({
             className="ios-row ios-button-row space-between"
             onClick={() => setSub({ type: "changelog" })}
           >
-            <span>Co je nového</span>
+            <span>{t("Co je nového", "What’s new")}</span>
             <ChevronRight size={18} className="chevron-icon" />
           </button>
           <button
@@ -460,7 +486,7 @@ export function SettingsView({
             className="ios-row ios-button-row space-between"
             onClick={onOpenTutorial}
           >
-            <span>Jak Knihotéka funguje</span>
+            <span>{t("Jak Knihotéka funguje", "How Knihotéka works")}</span>
             <ChevronRight size={18} className="chevron-icon" />
           </button>
           {gift && (
@@ -469,7 +495,7 @@ export function SettingsView({
               className="ios-row ios-button-row space-between"
               onClick={() => setShowLetter(true)}
             >
-              <span>Přečíst dopis znovu</span>
+              <span>{t("Přečíst dopis znovu", "Read the letter again")}</span>
               <ChevronRight size={18} className="chevron-icon" />
             </button>
           )}
@@ -481,7 +507,7 @@ export function SettingsView({
           >
             <span className="row-with-icon">
               <Github size={18} />
-              <span>Zdrojový kód na GitHubu</span>
+              <span>{t("Zdrojový kód na GitHubu", "Source code on GitHub")}</span>
             </span>
             <ExternalLink size={16} className="chevron-icon" />
           </a>
@@ -495,7 +521,7 @@ export function SettingsView({
             className="ios-row ios-button-row destructive-text"
             onClick={() => setConfirmSignOut(true)}
           >
-            Odhlásit
+            {t("Odhlásit", "Sign out")}
           </button>
         </div>
         {signOutError && <div className="ios-section-footer error-text">{signOutError}</div>}
@@ -506,21 +532,21 @@ export function SettingsView({
       {confirmSignOut && (
         <div className="modal-backdrop" onClick={() => setConfirmSignOut(false)}>
           <div className="ios-alert" onClick={(e) => e.stopPropagation()}>
-            <h3>Odhlásit se?</h3>
+            <h3>{t("Odhlásit se?", "Sign out?")}</h3>
             <div className="ios-alert-actions">
               <button
                 type="button"
                 className="ios-alert-btn"
                 onClick={() => setConfirmSignOut(false)}
               >
-                Zrušit
+                {t("Zrušit", "Cancel")}
               </button>
               <button
                 type="button"
                 className="ios-alert-btn destructive bold"
                 onClick={() => void signOut()}
               >
-                Odhlásit
+                {t("Odhlásit", "Sign out")}
               </button>
             </div>
           </div>
@@ -546,9 +572,9 @@ function NewPasswordScreen({
   const [done, setDone] = useState(false);
 
   const problem = !isValidPassword(password)
-    ? PASSWORD_HINT
+    ? passwordHint()
     : password !== repeated
-    ? "Hesla se neshodují."
+    ? t("Hesla se neshodují.", "The passwords don’t match.")
     : null;
 
   async function submit() {
@@ -570,7 +596,7 @@ function NewPasswordScreen({
       <div className="top-navbar">
         <button type="button" className="nav-back-btn" onClick={onBack}>
           <ChevronLeft size={22} />
-          <span>Zpět</span>
+          <span>{t("Zpět", "Back")}</span>
         </button>
         <div className="nav-inline-title">{title}</div>
         <button
@@ -579,7 +605,7 @@ function NewPasswordScreen({
           disabled={problem !== null || saving}
           onClick={() => void submit()}
         >
-          Uložit
+          {t("Uložit", "Save")}
         </button>
       </div>
 
@@ -589,7 +615,7 @@ function NewPasswordScreen({
             <input
               type="password"
               className="ios-input"
-              placeholder="Nové heslo"
+              placeholder={t("Nové heslo", "New password")}
               autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -599,7 +625,7 @@ function NewPasswordScreen({
             <input
               type="password"
               className="ios-input"
-              placeholder="Nové heslo znovu"
+              placeholder={t("Nové heslo znovu", "New password again")}
               autoComplete="new-password"
               value={repeated}
               onChange={(e) => setRepeated(e.target.value)}
@@ -622,7 +648,7 @@ function NewPasswordScreen({
       {done && (
         <div className="modal-backdrop" onClick={onBack}>
           <div className="ios-alert" onClick={(e) => e.stopPropagation()}>
-            <h3>Heslo je změněné</h3>
+            <h3>{t("Heslo je změněné", "Password changed")}</h3>
             <div className="ios-alert-actions">
               <button type="button" className="ios-alert-btn bold" onClick={onBack}>
                 OK
@@ -652,14 +678,19 @@ function PlacesScreen({
   const trimmed = newPlace.trim();
   const canAdd =
     trimmed.length > 0 &&
-    ![...places, OTHER_PLACE].some((p) => p.toLowerCase() === trimmed.toLowerCase());
+    ![...places, OTHER_PLACE].some((p) =>
+      [p, placeLabel(p)].some((name) => name.toLowerCase() === trimmed.toLowerCase())
+    );
 
   async function save(updated: string[] | null) {
     try {
       await onSavePlaces(updated);
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Nepodařilo se uložit místa.");
+      setError(e instanceof Error ? e.message : t(
+        "Nepodařilo se uložit místa.",
+        "Couldn’t save your places."
+      ));
     }
   }
 
@@ -688,9 +719,9 @@ function PlacesScreen({
       <div className="top-navbar">
         <button type="button" className="nav-back-btn" onClick={onBack}>
           <ChevronLeft size={22} />
-          <span>Nastavení</span>
+          <span>{t("Nastavení", "Settings")}</span>
         </button>
-        <div className="nav-inline-title">Moje místa</div>
+        <div className="nav-inline-title">{t("Moje místa", "My places")}</div>
         <span className="nav-btn-placeholder" />
       </div>
 
@@ -700,7 +731,10 @@ function PlacesScreen({
             <input
               type="text"
               className="ios-input"
-              placeholder="Nové místo (např. Knihovna, Kindle…)"
+              placeholder={t(
+                "Nové místo (např. Knihovna, Kindle…)",
+                "New place (e.g. Library, Kindle…)"
+              )}
               value={newPlace}
               onChange={(e) => setNewPlace(e.target.value)}
               onKeyDown={(e) => {
@@ -713,7 +747,7 @@ function PlacesScreen({
               disabled={!canAdd}
               onClick={add}
             >
-              Přidat
+              {t("Přidat", "Add")}
             </button>
           </div>
         </div>
@@ -731,14 +765,14 @@ function PlacesScreen({
         <div className="ios-card">
           {places.map((p, idx) => (
             <div key={p} className="ios-row space-between">
-              <span>{p}</span>
+              <span>{placeLabel(p)}</span>
               <div className="row-actions">
                 <button
                   type="button"
                   className="icon-subtle-btn"
                   disabled={idx === 0}
                   onClick={() => move(idx, -1)}
-                  title="Posunout nahoru"
+                  title={t("Posunout nahoru", "Move up")}
                 >
                   <ArrowUp size={16} />
                 </button>
@@ -747,7 +781,7 @@ function PlacesScreen({
                   className="icon-subtle-btn"
                   disabled={idx === places.length - 1}
                   onClick={() => move(idx, 1)}
-                  title="Posunout dolů"
+                  title={t("Posunout dolů", "Move down")}
                 >
                   <ArrowDown size={16} />
                 </button>
@@ -755,7 +789,7 @@ function PlacesScreen({
                   type="button"
                   className="icon-danger-btn"
                   onClick={() => removeAt(idx)}
-                  title="Smazat"
+                  title={t("Smazat", "Delete")}
                 >
                   <Trash2 size={16} />
                 </button>
@@ -764,7 +798,10 @@ function PlacesScreen({
           ))}
         </div>
         <div className="ios-section-footer">
-          „{OTHER_PLACE}“ s vlastním textem je při přidávání čtení k dispozici vždy.
+          {t(
+            `„${OTHER_PLACE}“ s vlastním textem je při přidávání čtení k dispozici vždy.`,
+            `“${placeLabel(OTHER_PLACE)}” with your own text is always available when you add a reading.`
+          )}
         </div>
       </div>
 
@@ -776,7 +813,7 @@ function PlacesScreen({
             disabled={profile?.book_places == null}
             onClick={() => setConfirmReset(true)}
           >
-            Obnovit výchozí
+            {t("Obnovit výchozí", "Restore defaults")}
           </button>
         </div>
       </div>
@@ -784,14 +821,14 @@ function PlacesScreen({
       {confirmReset && (
         <div className="modal-backdrop" onClick={() => setConfirmReset(false)}>
           <div className="ios-alert" onClick={(e) => e.stopPropagation()}>
-            <h3>Obnovit výchozí místa?</h3>
+            <h3>{t("Obnovit výchozí místa?", "Restore the default places?")}</h3>
             <div className="ios-alert-actions">
               <button
                 type="button"
                 className="ios-alert-btn"
                 onClick={() => setConfirmReset(false)}
               >
-                Zrušit
+                {t("Zrušit", "Cancel")}
               </button>
               <button
                 type="button"
@@ -801,7 +838,7 @@ function PlacesScreen({
                   void save(null);
                 }}
               >
-                Obnovit
+                {t("Obnovit", "Restore")}
               </button>
             </div>
           </div>
@@ -835,7 +872,10 @@ function UsersScreen({
       setUsers(list);
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Chyba při načítání uživatelů.");
+      setError(e instanceof Error ? e.message : t(
+        "Chyba při načítání uživatelů.",
+        "Couldn’t load the users."
+      ));
     } finally {
       setLoaded(true);
     }
@@ -849,9 +889,9 @@ function UsersScreen({
 
   const createProblem =
     normalizeUsername(newUsername) === null
-      ? USERNAME_HINT
+      ? usernameHint()
       : !isValidPassword(newPassword)
-      ? PASSWORD_HINT
+      ? passwordHint()
       : null;
 
   async function createUser() {
@@ -873,7 +913,10 @@ function UsersScreen({
       setNewPassword("");
       setNewIsAdmin(false);
     } catch (e) {
-      setCreateError(e instanceof Error ? e.message : "Nepodařilo se vytvořit účet.");
+      setCreateError(e instanceof Error ? e.message : t(
+        "Nepodařilo se vytvořit účet.",
+        "Couldn’t create the account."
+      ));
     } finally {
       setSavingUser(false);
     }
@@ -884,9 +927,9 @@ function UsersScreen({
       <div className="top-navbar">
         <button type="button" className="nav-back-btn" onClick={onBack}>
           <ChevronLeft size={22} />
-          <span>Nastavení</span>
+          <span>{t("Nastavení", "Settings")}</span>
         </button>
-        <div className="nav-inline-title">Uživatelé</div>
+        <div className="nav-inline-title">{t("Uživatelé", "Users")}</div>
         <button
           type="button"
           className="nav-action-btn"
@@ -896,7 +939,7 @@ function UsersScreen({
           }}
         >
           <Plus size={18} />
-          <span>Nový</span>
+          <span>{t("Nový", "New")}</span>
         </button>
       </div>
 
@@ -909,7 +952,7 @@ function UsersScreen({
       )}
 
       {!loaded && !error && (
-        <div className="center-pad secondary-text">Načítám uživatele…</div>
+        <div className="center-pad secondary-text">{t("Načítám uživatele…", "Loading users…")}</div>
       )}
 
       {users.length > 0 && (
@@ -946,16 +989,16 @@ function UsersScreen({
                 className="nav-btn"
                 onClick={() => setCreating(false)}
               >
-                Zrušit
+                {t("Zrušit", "Cancel")}
               </button>
-              <div className="nav-title">Nový uživatel</div>
+              <div className="nav-title">{t("Nový uživatel", "New user")}</div>
               <button
                 type="button"
                 className="nav-btn bold"
                 disabled={createProblem !== null || savingUser}
                 onClick={() => void createUser()}
               >
-                Uložit
+                {t("Uložit", "Save")}
               </button>
             </div>
             <div className="modal-body">
@@ -965,7 +1008,7 @@ function UsersScreen({
                     <input
                       type="text"
                       className="ios-input"
-                      placeholder="Uživatelské jméno"
+                      placeholder={t("Uživatelské jméno", "Username")}
                       autoCapitalize="none"
                       autoCorrect="off"
                       value={newUsername}
@@ -976,13 +1019,13 @@ function UsersScreen({
                     <input
                       type="password"
                       className="ios-input"
-                      placeholder="Heslo"
+                      placeholder={t("Heslo", "Password")}
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                     />
                   </div>
                   <div className="ios-row space-between">
-                    <span>Správce</span>
+                    <span>{t("Správce", "Admin")}</span>
                     <input
                       type="checkbox"
                       className="ios-switch"
@@ -1041,7 +1084,10 @@ function UserDetailScreen({
       setRole(newRole);
       if (isSelf) await onSelfRoleChanged();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Nepodařilo se změnit roli.");
+      setError(e instanceof Error ? e.message : t(
+        "Nepodařilo se změnit roli.",
+        "Couldn’t change the role."
+      ));
     } finally {
       setBusy(false);
     }
@@ -1056,7 +1102,10 @@ function UserDetailScreen({
       await AdminAPI.remove(user.user_id);
       onBack();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Nepodařilo se smazat účet.");
+      setError(e instanceof Error ? e.message : t(
+        "Nepodařilo se smazat účet.",
+        "Couldn’t delete the account."
+      ));
       setBusy(false);
     }
   }
@@ -1066,7 +1115,7 @@ function UserDetailScreen({
       <div className="top-navbar">
         <button type="button" className="nav-back-btn" onClick={onBack}>
           <ChevronLeft size={22} />
-          <span>Uživatelé</span>
+          <span>{t("Uživatelé", "Users")}</span>
         </button>
         <div className="nav-inline-title">{user.username}</div>
         <span className="nav-btn-placeholder" />
@@ -1075,17 +1124,17 @@ function UserDetailScreen({
       <div className="ios-section">
         <div className="ios-card">
           <div className="ios-row space-between">
-            <span>Uživatelské jméno</span>
+            <span>{t("Uživatelské jméno", "Username")}</span>
             <span className="secondary-text">{user.username}</span>
           </div>
           {isLastAdmin ? (
             <div className="ios-row space-between">
-              <span>Role</span>
+              <span>{t("Role", "Role")}</span>
               <span className="secondary-text">{roleLabel(role)}</span>
             </div>
           ) : (
             <div className="ios-row space-between">
-              <span>Správce</span>
+              <span>{t("Správce", "Admin")}</span>
               <input
                 type="checkbox"
                 className="ios-switch"
@@ -1098,7 +1147,7 @@ function UserDetailScreen({
         </div>
         {isLastAdmin && (
           <div className="ios-section-footer">
-            Poslední správce nemůže o roli přijít.
+            {t("Poslední správce nemůže o roli přijít.", "The last admin can’t lose the role.")}
           </div>
         )}
       </div>
@@ -1110,7 +1159,7 @@ function UserDetailScreen({
             className="ios-row ios-button-row space-between"
             onClick={onSetPassword}
           >
-            <span>Nastavit heslo</span>
+            <span>{t("Nastavit heslo", "Set password")}</span>
             <ChevronRight size={18} className="chevron-icon" />
           </button>
         </div>
@@ -1133,7 +1182,7 @@ function UserDetailScreen({
               className="ios-row ios-button-row destructive-text"
               onClick={() => setConfirmDelete(true)}
             >
-              Smazat účet
+              {t("Smazat účet", "Delete account")}
             </button>
           </div>
         </div>
@@ -1142,22 +1191,27 @@ function UserDetailScreen({
       {confirmDelete && (
         <div className="modal-backdrop" onClick={() => setConfirmDelete(false)}>
           <div className="ios-alert" onClick={(e) => e.stopPropagation()}>
-            <h3>Smazat účet {user.username}?</h3>
-            <p>Účet zmizí z Knihotéky i Filmotéky. Smažou se všechny jeho knihy, čtení, seznam Chci číst, zhlédnutí filmů a seriálů, seznam Chci vidět i nahrané obálky.</p>
+            <h3>{t("Smazat účet", "Delete account")} {user.username}?</h3>
+            <p>
+              {t(
+                "Účet zmizí z Knihotéky i Filmotéky. Smažou se všechny jeho knihy, čtení, seznam Chci číst, zhlédnutí filmů a seriálů, seznam Chci vidět i nahrané obálky.",
+                "The account will disappear from both Knihotéka and Filmotéka. All its books, readings, Want to read list, watched films and series, Want to watch list and uploaded covers will be deleted."
+              )}
+            </p>
             <div className="ios-alert-actions">
               <button
                 type="button"
                 className="ios-alert-btn"
                 onClick={() => setConfirmDelete(false)}
               >
-                Zrušit
+                {t("Zrušit", "Cancel")}
               </button>
               <button
                 type="button"
                 className="ios-alert-btn destructive bold"
                 onClick={() => void deleteUser()}
               >
-                Smazat
+                {t("Smazat", "Delete")}
               </button>
             </div>
           </div>
@@ -1173,17 +1227,17 @@ function ChangelogScreen({ onBack }: { onBack: () => void }) {
       <div className="top-navbar">
         <button type="button" className="nav-back-btn" onClick={onBack}>
           <ChevronLeft size={22} />
-          <span>Nastavení</span>
+          <span>{t("Nastavení", "Settings")}</span>
         </button>
-        <div className="nav-inline-title">Co je nového</div>
+        <div className="nav-inline-title">{t("Co je nového", "What’s new")}</div>
         <span className="nav-btn-placeholder" />
       </div>
 
       {RELEASES.map((rel) => (
         <div key={rel.version} className="ios-section">
           <div className="ios-section-header space-between">
-            <span>Verze {rel.version}</span>
-            {rel.date && <span>{formatDayCzech(rel.date)}</span>}
+            <span>{t("Verze", "Version")} {rel.version}</span>
+            {rel.date && <span>{formatDay(rel.date)}</span>}
           </div>
           <div className="ios-card">
             {rel.items.map((item, idx) => (

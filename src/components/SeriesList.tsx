@@ -3,22 +3,32 @@
 import React from "react";
 import { ChevronRight } from "lucide-react";
 import { BookWithSummary, SeriesSummary } from "@/lib/libraryLogic.mjs";
-import { Book, czechPlural } from "@/lib/models";
+import { Book } from "@/lib/models";
 import { getNav } from "@/lib/nav";
 import { BookCover } from "./BookCover";
+import { t } from "@/lib/i18n.mjs";
 
 const partTitle = (b: Book) => (b.series_index != null ? `${b.series_index}. ${b.title}` : b.title);
 
 /** Co v sérii teď: rozečtený díl, další na řadě, nebo díl, který chybí. */
 export function seriesNextText(s: SeriesSummary<Book>): string | null {
-  if (s.reading) return `Čteš: ${partTitle(s.reading)}`;
-  if (s.missing !== null) return `Na řadě je ${s.missing}. díl, v knihovně ho nemáš`;
-  if (s.next) return `Na řadě: ${partTitle(s.next)}`;
-  return s.finished === s.total ? "Všechny díly z knihovny máš přečtené" : null;
+  if (s.reading) return t(`Čteš: ${partTitle(s.reading)}`, `Reading: ${partTitle(s.reading)}`);
+  if (s.missing !== null) return t(
+    `Na řadě je ${s.missing}. díl, v knihovně ho nemáš`,
+    `Part ${s.missing} is next, but it’s not in your library`
+  );
+  if (s.next) return t(`Na řadě: ${partTitle(s.next)}`, `Next: ${partTitle(s.next)}`);
+  return s.finished === s.total ? t(
+    "Všechny díly z knihovny máš přečtené",
+    "You’ve read every part in your library"
+  ) : null;
 }
 
 export function seriesCountText(s: SeriesSummary<Book>): string {
-  return `Přečteno ${s.finished} z ${s.total} ${czechPlural(s.total, "dílu", "dílů", "dílů")}`;
+  return t(
+    `Přečteno ${s.finished} z ${s.total} ${s.total === 1 ? "dílu" : "dílů"}`,
+    `Read ${s.finished} of ${s.total} ${s.total === 1 ? "part" : "parts"}`
+  );
 }
 
 /** Přehled sérií v Knihovně. Klepnutí otevře díl, který je na řadě. */

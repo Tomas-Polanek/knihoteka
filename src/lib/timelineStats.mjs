@@ -1,4 +1,5 @@
 import { formatMonthFromIso, isValidIsoDate } from "./readingLogic.mjs";
+import { plural, t } from "./i18n.mjs";
 
 const PRECISION_RANK = {
   day: 3,
@@ -248,7 +249,7 @@ export function groupTimelineByYearAndMonth(items) {
         kind: /** @type {"yearOnly"} */ ("yearOnly"),
         year,
         month: null,
-        label: "Celý rok",
+        label: t("Celý rok", "Whole year"),
         items: sortedYearOnly,
       });
     }
@@ -424,20 +425,28 @@ export function prepositionZ(n) {
  */
 export function yearStatsLabels(stats, periodLabel) {
   const { finishedCount, uniqueBooksCount, booksWithPagesCount, ratedCount } = stats;
-  const different =
-    uniqueBooksCount === 1
-      ? "různá kniha"
-      : uniqueBooksCount >= 2 && uniqueBooksCount <= 4
-      ? "různé knihy"
-      : "různých knih";
+  const different = plural(
+    uniqueBooksCount,
+    "různá kniha",
+    "různé knihy",
+    "různých knih",
+    "title",
+    "titles"
+  );
   return {
     finished: uniqueBooksCount !== finishedCount ? `${uniqueBooksCount} ${different}` : periodLabel,
     pages:
       finishedCount === 0
         ? "—"
         : booksWithPagesCount < finishedCount
-        ? `u ${booksWithPagesCount} ${prepositionZ(finishedCount)} ${finishedCount} ${finishedCount === 1 ? "knihy" : "knih"}`
-        : "ze všech knih",
-    rating: ratedCount > 0 ? `${ratedCount} hodnocení` : "bez hodnocení",
+        ? t(
+            `u ${booksWithPagesCount} ${prepositionZ(finishedCount)} ${finishedCount} ${finishedCount === 1 ? "knihy" : "knih"}`,
+            `from ${booksWithPagesCount} of ${finishedCount} ${finishedCount === 1 ? "book" : "books"}`
+          )
+        : t("ze všech knih", "all books"),
+    rating:
+      ratedCount > 0
+        ? t(`${ratedCount} hodnocení`, `${ratedCount} ${ratedCount === 1 ? "rating" : "ratings"}`)
+        : t("bez hodnocení", "no ratings"),
   };
 }

@@ -4,12 +4,12 @@ import React, { useMemo, useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { saveBooks } from "@/lib/saveBooks";
-import { DEFAULT_PLACES, OTHER_PLACE } from "@/lib/account";
+import { DEFAULT_PLACES, OTHER_PLACE, placeLabel } from "@/lib/account";
 import {
   Book,
-  CZECH_MONTHS_STANDALONE,
+  monthName,
   DatePrecision,
-  formatReadingDateCzech,
+  formatReadingDate,
   Reading,
   ReadingStatus,
   todayIsoString,
@@ -28,6 +28,7 @@ import { BookCover } from "./BookCover";
 import { DatePicker } from "./DatePicker";
 import { Modal, useFormChanged } from "./Modal";
 import { Select } from "./Select";
+import { getLang, t } from "@/lib/i18n.mjs";
 
 const NO_PLACE = "";
 const LAST_PLACE_KEY = "knihoteka_lastPlace";
@@ -143,13 +144,14 @@ export function ReadingModal({
     return arr;
   }, [currentYear, minYear]);
 
+  const lang = getLang();
   const monthOptions = useMemo(() => {
     const opts: { value: number; label: string }[] = [];
     for (let m = minMonth; m <= maxMonth; m++) {
-      opts.push({ value: m, label: CZECH_MONTHS_STANDALONE[m - 1] });
+      opts.push({ value: m, label: monthName(m) });
     }
     return opts;
-  }, [minMonth, maxMonth]);
+  }, [minMonth, maxMonth, lang]);
 
   const changed = useFormChanged([
     status,
@@ -267,7 +269,7 @@ export function ReadingModal({
 
   return (
     <Modal
-      title={editing ? "Upravit čtení" : "Nové čtení"}
+      title={editing ? t("Upravit čtení", "Edit reading") : t("Nové čtení", "New reading")}
       busy={saving}
       changed={changed}
       error={saveError}
@@ -279,7 +281,7 @@ export function ReadingModal({
           disabled={saving}
           onClick={() => void save()}
         >
-          {saving ? "Ukládám…" : editing ? "Uložit změny" : "Uložit"}
+          {saving ? t("Ukládám…", "Saving…") : editing ? t("Uložit změny", "Save changes") : t("Uložit", "Save")}
         </button>
       }
     >
@@ -297,10 +299,13 @@ export function ReadingModal({
               <div className="media-sub">
                 {[
                   book.authors?.join(", "),
-                  book.pages ? `${book.pages} stran` : null,
+                  book.pages ? t(
+                    `${book.pages} stran`,
+                    `${book.pages} ${book.pages === 1 ? "page" : "pages"}`
+                  ) : null,
                 ]
                   .filter(Boolean)
-                  .join(" · ") || "Kniha"}
+                  .join(" · ") || t("Kniha", "Book")}
               </div>
             </div>
           </div>
@@ -308,15 +313,15 @@ export function ReadingModal({
       </div>
 
       <div className="ios-section">
-        <div className="ios-section-header">Stav čtení</div>
+        <div className="ios-section-header">{t("Stav čtení", "Reading status")}</div>
         <div className="ios-card">
           <div className="ios-row">
             <div className="segmented-control">
               {(
                 [
-                  { id: "reading", label: "Rozečteno" },
-                  { id: "finished", label: "Dočteno" },
-                  { id: "abandoned", label: "Odloženo" },
+                  { id: "reading", label: t("Rozečteno", "Reading") },
+                  { id: "finished", label: t("Dočteno", "Finished") },
+                  { id: "abandoned", label: t("Odloženo", "Set aside") },
                 ] as { id: ReadingStatus; label: string }[]
               ).map((opt) => {
                 const disabled = opt.id === "reading" && hasOtherActiveReading;
@@ -338,7 +343,10 @@ export function ReadingModal({
           {hasOtherActiveReading && (
             <div className="ios-row">
               <span className="secondary-text" style={{ fontSize: 13 }}>
-                Tato kniha už má jedno aktivní čtení — nové můžeš uložit jako Dočteno nebo Odloženo.
+                {t(
+                  "Tato kniha už má jedno aktivní čtení — nové můžeš uložit jako Dočteno nebo Odloženo.",
+                  "You’re already reading this book — you can save a new reading as Finished or Set aside."
+                )}
               </span>
             </div>
           )}
@@ -347,12 +355,15 @@ export function ReadingModal({
 
       {(status === "reading" || status === "abandoned") && (
         <div className="ios-section">
-          <div className="ios-section-header">Průběh čtení</div>
+          <div className="ios-section-header">{t("Průběh čtení", "Reading progress")}</div>
           <div className="ios-card">
             <div className="ios-row" style={{ gap: 12 }}>
               <div style={{ flex: 1 }}>
                 <label htmlFor="reading-pages" className="field-label">
-                  Strana{book.pages ? ` (z ${book.pages})` : ""}
+                  {t("Strana", "Page")}{book.pages ? t(
+                    ` (z ${book.pages})`,
+                    ` (of ${book.pages})`
+                  ) : ""}
                 </label>
                 <input
                   id="reading-pages"
@@ -360,14 +371,14 @@ export function ReadingModal({
                   min={0}
                   max={book.pages ?? undefined}
                   className="ios-input"
-                  placeholder={book.pages ? `0–${book.pages}` : "Strana"}
+                  placeholder={book.pages ? `0–${book.pages}` : t("Strana", "Page")}
                   value={progressPagesText}
                   onChange={(e) => handlePagesChange(e.target.value)}
                 />
               </div>
               <div style={{ flex: 1 }}>
                 <label htmlFor="reading-pct" className="field-label">
-                  Procenta (%)
+                  {t("Procenta (%)", "Percent (%)")}
                 </label>
                 <input
                   id="reading-pct"
@@ -386,10 +397,10 @@ export function ReadingModal({
       )}
 
       <div className="ios-section">
-        <div className="ios-section-header">Kdy</div>
+        <div className="ios-section-header">{t("Kdy", "When")}</div>
         <div className="ios-card">
           <label className="ios-row space-between">
-            <span>Datum začátku</span>
+            <span>{t("Datum začátku", "Start date")}</span>
             <input
               type="checkbox"
               className="ios-switch"
@@ -399,7 +410,7 @@ export function ReadingModal({
           </label>
           {hasStartedOn && (
             <DatePicker
-              label="Začátek čtení"
+              label={t("Začátek čtení", "Started reading")}
               value={startedOn}
               max={today}
               onChange={(nextStart) => {
@@ -415,15 +426,15 @@ export function ReadingModal({
 
       {status === "finished" && (
         <div className="ios-section">
-          <div className="ios-section-header">Datum dočtení</div>
+          <div className="ios-section-header">{t("Datum dočtení", "Finish date")}</div>
           <div className="ios-card">
             <div className="ios-row">
               <div className="segmented-control">
                 {(
                   [
-                    { id: "day", label: "Den" },
-                    { id: "month", label: "Měsíc" },
-                    { id: "year", label: "Rok" },
+                    { id: "day", label: t("Den", "Day") },
+                    { id: "month", label: t("Měsíc", "Month") },
+                    { id: "year", label: t("Rok", "Year") },
                   ] as { id: DatePrecision; label: string }[]
                 ).map((p) => (
                   <button
@@ -441,7 +452,7 @@ export function ReadingModal({
 
             {precision === "day" && (
               <DatePicker
-                label="Dočteno"
+                label={t("Dočteno", "Finished")}
                 value={finishedDateStr}
                 min={hasStartedOn ? startedOn : undefined}
                 max={today}
@@ -451,9 +462,9 @@ export function ReadingModal({
 
             {(precision === "month" || precision === "year") && (
               <div className="ios-row space-between">
-                <span>Rok</span>
+                <span>{t("Rok", "Year")}</span>
                 <Select
-                  ariaLabel="Rok dočtení"
+                  ariaLabel={t("Rok dočtení", "Year finished")}
                   value={effectiveYear}
                   options={years.map((y) => ({ value: y, label: String(y) }))}
                   onChange={setSelectedYear}
@@ -463,9 +474,9 @@ export function ReadingModal({
 
             {precision === "month" && (
               <div className="ios-row space-between">
-                <span>Měsíc</span>
+                <span>{t("Měsíc", "Month")}</span>
                 <Select
-                  ariaLabel="Měsíc dočtení"
+                  ariaLabel={t("Měsíc dočtení", "Month finished")}
                   value={effectiveMonth}
                   options={monthOptions}
                   onChange={setSelectedMonth}
@@ -475,9 +486,9 @@ export function ReadingModal({
 
             {precision !== "day" && (
               <div className="ios-row space-between">
-                <span>Uloží se jako</span>
+                <span>{t("Uloží se jako", "Will be saved as")}</span>
                 <span className="secondary-text">
-                  {formatReadingDateCzech(storedFinishedStr, precision)}
+                  {formatReadingDate(storedFinishedStr, precision)}
                 </span>
               </div>
             )}
@@ -486,16 +497,16 @@ export function ReadingModal({
       )}
 
       <div className="ios-section">
-        <div className="ios-section-header">Kde</div>
+        <div className="ios-section-header">{t("Kde", "Where")}</div>
         <div className="ios-card">
           <div className="ios-row space-between">
-            <span>Místo / zdroj</span>
+            <span>{t("Místo / zdroj", "Place / source")}</span>
             <Select
-              ariaLabel="Místo nebo zdroj"
+              ariaLabel={t("Místo nebo zdroj", "Place or source")}
               value={place}
               options={[
-                { value: NO_PLACE, label: "Bez místa" },
-                ...placeOptions.map((opt) => ({ value: opt, label: opt })),
+                { value: NO_PLACE, label: t("Bez místa", "No place") },
+                ...placeOptions.map((opt) => ({ value: opt, label: placeLabel(opt) })),
               ]}
               onChange={setPlace}
             />
@@ -505,8 +516,8 @@ export function ReadingModal({
               <input
                 type="text"
                 className="ios-input"
-                aria-label="Jiné místo"
-                placeholder="Kde jinde"
+                aria-label={t("Jiné místo", "Another place")}
+                placeholder={t("Kde jinde", "Where else")}
                 value={customPlace}
                 onChange={(e) => setCustomPlace(e.target.value)}
               />
@@ -516,10 +527,10 @@ export function ReadingModal({
       </div>
 
       <div className="ios-section">
-        <div className="ios-section-header">Hodnocení</div>
+        <div className="ios-section-header">{t("Hodnocení", "Rating")}</div>
         <div className="ios-card">
           <label className="ios-row space-between">
-            <span>Hodnotit</span>
+            <span>{t("Hodnotit", "Rate it")}</span>
             <input
               type="checkbox"
               className="ios-switch"
@@ -536,7 +547,7 @@ export function ReadingModal({
                   className="stepper-btn"
                   disabled={rating <= 1}
                   onClick={() => setRating((r) => Math.max(1, r - 1))}
-                  aria-label="Snížit hodnocení"
+                  aria-label={t("Snížit hodnocení", "Lower rating")}
                 >
                   <Minus size={16} />
                 </button>
@@ -545,7 +556,7 @@ export function ReadingModal({
                   className="stepper-btn"
                   disabled={rating >= 10}
                   onClick={() => setRating((r) => Math.min(10, r + 1))}
-                  aria-label="Zvýšit hodnocení"
+                  aria-label={t("Zvýšit hodnocení", "Raise rating")}
                 >
                   <Plus size={16} />
                 </button>
@@ -556,13 +567,13 @@ export function ReadingModal({
       </div>
 
       <div className="ios-section">
-        <div className="ios-section-header">Poznámka</div>
+        <div className="ios-section-header">{t("Poznámka", "Note")}</div>
         <div className="ios-card">
           <div className="ios-row">
             <textarea
               className="ios-textarea"
-              aria-label="Poznámka ke čtení"
-              placeholder="Poznámka ke čtení"
+              aria-label={t("Poznámka ke čtení", "Note about this reading")}
+              placeholder={t("Poznámka ke čtení", "Note about this reading")}
               rows={3}
               value={note}
               onChange={(e) => setNote(e.target.value)}

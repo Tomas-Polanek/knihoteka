@@ -11,6 +11,7 @@ import {
   resolveManualFallbackPrefill,
 } from "@/lib/isbnScanner.mjs";
 import { Modal } from "./Modal";
+import { t } from "@/lib/i18n.mjs";
 
 export interface BarcodeScannerModalProps {
   onDetected: (isbn13: string) => void;
@@ -56,7 +57,10 @@ export function BarcodeScannerModal({
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [cameraPaused, setCameraPaused] = useState(false);
   const [statusNote, setStatusNote] = useState<string>(
-    "Namiř fotoaparát na čárový kód ISBN na zadní straně knihy."
+    t(
+      "Namiř fotoaparát na čárový kód ISBN na zadní straně knihy.",
+      "Point the camera at the ISBN barcode on the back of the book."
+    )
   );
   const [retryToken, setRetryToken] = useState(0);
 
@@ -96,7 +100,10 @@ export function BarcodeScannerModal({
     handledRef.current = false;
     setCameraError(null);
     setCameraPaused(false);
-    setStatusNote("Namiř fotoaparát na čárový kód ISBN na zadní straně knihy.");
+    setStatusNote(t(
+      "Namiř fotoaparát na čárový kód ISBN na zadní straně knihy.",
+      "Point the camera at the ISBN barcode on the back of the book."
+    ));
     setViewMode("camera");
     setRetryToken((n) => n + 1);
   }, []);
@@ -181,7 +188,10 @@ export function BarcodeScannerModal({
               safeStopControls(ctrl);
               onDetectedRef.current(isbn13);
             } else {
-              setStatusNote("Naskenovaný kód není ISBN knihy (očekáváno 978 nebo 979).");
+              setStatusNote(t(
+                "Naskenovaný kód není ISBN knihy (očekáváno 978 nebo 979).",
+                "That code isn’t a book ISBN (it should start with 978 or 979)."
+              ));
             }
             return;
           }
@@ -236,7 +246,7 @@ export function BarcodeScannerModal({
     e.preventDefault();
     const parsed = parseManualIsbnInput(manualIsbn);
     if (!parsed.valid || !parsed.isbn13) {
-      setManualError(parsed.error || "Neplatné ISBN.");
+      setManualError(parsed.error || t("Neplatné ISBN.", "Invalid ISBN."));
       return;
     }
     setManualError(null);
@@ -252,8 +262,8 @@ export function BarcodeScannerModal({
 
   return (
     <Modal
-      title={viewMode === "camera" ? "Sken čárového kódu" : "Zadat ISBN ručně"}
-      closeLabel="Zavřít"
+      title={viewMode === "camera" ? t("Sken čárového kódu", "Scan barcode") : t("Zadat ISBN ručně", "Enter ISBN manually")}
+      closeLabel={t("Zavřít", "Close")}
       style={{ maxWidth: 520 }}
       onClose={handleClose}
     >
@@ -277,9 +287,12 @@ export function BarcodeScannerModal({
             )}
             <div className="scanner-status-pill">
               {cameraStarting
-                ? "Spouštím zadní kameru…"
+                ? t("Spouštím zadní kameru…", "Starting the camera…")
                 : cameraPaused
-                ? "Kamera byla pozastavena na pozadí."
+                ? t(
+                  "Kamera byla pozastavena na pozadí.",
+                  "The camera was paused in the background."
+                )
                 : statusNote}
             </div>
           </div>
@@ -299,30 +312,38 @@ export function BarcodeScannerModal({
             {(cameraError || cameraPaused) && (
               <button type="button" className="btn-secondary" onClick={switchToCamera}>
                 <Camera size={17} />
-                <span>Zkusit kameru znovu</span>
+                <span>{t("Zkusit kameru znovu", "Try the camera again")}</span>
               </button>
             )}
             <button type="button" className="btn-primary" onClick={switchToManual}>
               <Keyboard size={17} />
-              <span>Zadat ISBN ručně</span>
+              <span>{t("Zadat ISBN ručně", "Enter ISBN manually")}</span>
             </button>
           </div>
         </>
       ) : (
         <form onSubmit={handleManualSearch}>
           <div className="ios-section" style={{ marginBottom: 10 }}>
-            <div className="ios-section-header">Kód ISBN-10 nebo ISBN-13</div>
+            <div className="ios-section-header">
+              {t(
+                "Kód ISBN-10 nebo ISBN-13",
+                "ISBN-10 or ISBN-13 code"
+              )}
+            </div>
             <div className="ios-card">
               <div className="ios-row">
                 <input
                   type="text"
                   className="ios-input"
-                aria-label="ISBN-10 nebo ISBN-13"
+                aria-label={t("ISBN-10 nebo ISBN-13", "ISBN-10 or ISBN-13")}
                   inputMode="text"
                   autoComplete="off"
                   autoCorrect="off"
                   spellCheck={false}
-                  placeholder="Např. 9788027508112 nebo 80-7203-..."
+                  placeholder={t(
+                    "Např. 9788027508112 nebo 80-7203-...",
+                    "E.g. 9788027508112 or 80-7203-..."
+                  )}
                   value={manualIsbn}
                   onChange={(e) => {
                     setManualIsbn(e.target.value);
@@ -333,8 +354,10 @@ export function BarcodeScannerModal({
               </div>
             </div>
             <div className="ios-section-footer">
-              Čárový kód EAN-13 na zadní straně knihy začíná číslem 978 nebo 979. Můžeš zadat i
-              starší 10místné ISBN (včetně X).
+              {t(
+                "Čárový kód EAN-13 na zadní straně knihy začíná číslem 978 nebo 979. Můžeš zadat i starší 10místné ISBN (včetně X).",
+                "The EAN-13 barcode on the back of a book starts with 978 or 979. You can also enter an older 10-digit ISBN (including X)."
+              )}
             </div>
           </div>
 
@@ -349,15 +372,15 @@ export function BarcodeScannerModal({
           <div className="scanner-actions">
             <button type="submit" className="btn-primary">
               <Search size={17} />
-              <span>Vyhledat podle ISBN</span>
+              <span>{t("Vyhledat podle ISBN", "Search by ISBN")}</span>
             </button>
             <button type="button" className="btn-secondary" onClick={handleManualFormFallback}>
               <BookPlus size={17} />
-              <span>Vyplnit knihu ručně</span>
+              <span>{t("Vyplnit knihu ručně", "Fill in the book manually")}</span>
             </button>
             <button type="button" className="btn-secondary" onClick={switchToCamera}>
               <Camera size={17} />
-              <span>Skenovat kamerou</span>
+              <span>{t("Skenovat kamerou", "Scan with camera")}</span>
             </button>
           </div>
         </form>

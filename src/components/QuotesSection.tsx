@@ -7,11 +7,12 @@ import { fetchAllRows } from "@/lib/fetchAllRows.mjs";
 import { BookQuote, QuoteInput } from "@/lib/models";
 import { supabase } from "@/lib/supabase";
 import { ConfirmDialog, Modal, useFormChanged } from "./Modal";
+import { t } from "@/lib/i18n.mjs";
 
 const COLLAPSED = 5;
-const KINDS = [
-  ["quote", "Citát"],
-  ["note", "Poznámka"],
+const kinds = () => [
+  ["quote", t("Citát", "Quote")],
+  ["note", t("Poznámka", "Note")],
 ] as const;
 
 function byPlace(a: BookQuote, b: BookQuote): number {
@@ -43,7 +44,7 @@ export function QuotesSection({ bookId }: { bookId: number }) {
       setQuotes(rows.sort(byPlace));
       setError(null);
     } catch (e) {
-      setError(errorText(e, "Citáty se nepodařilo načíst."));
+      setError(errorText(e, t("Citáty se nepodařilo načíst.", "Couldn’t load the quotes.")));
     }
   }, [bookId]);
 
@@ -59,7 +60,7 @@ export function QuotesSection({ bookId }: { bookId: number }) {
     const { error: err } = await supabase.from("book_quotes").delete().eq("id", quote.id);
     setBusy(false);
     setRemoving(null);
-    if (err) setError(errorText(err, "Smazat se nepodařilo."));
+    if (err) setError(errorText(err, t("Smazat se nepodařilo.", "Couldn’t delete it.")));
     else {
       setError(null);
       setQuotes((prev) => prev?.filter((q) => q.id !== quote.id) ?? null);
@@ -71,7 +72,7 @@ export function QuotesSection({ bookId }: { bookId: number }) {
   return (
     <div className="ios-section">
       <div className="ios-section-header">
-        Citáty a poznámky{quotes?.length ? ` (${quotes.length})` : ""}
+        {t("Citáty a poznámky", "Quotes and notes")}{quotes?.length ? ` (${quotes.length})` : ""}
       </div>
       <div className="ios-card">
         {error && (
@@ -85,9 +86,12 @@ export function QuotesSection({ bookId }: { bookId: number }) {
               <div className={q.kind === "quote" ? "quote-text" : "quote-text note"}>{q.text}</div>
               <div className="secondary-text" style={{ fontSize: 13, marginTop: 4 }}>
                 {[
-                  q.kind === "note" ? "Poznámka" : null,
-                  q.page != null ? `str. ${q.page}` : null,
-                  q.page == null && q.location != null ? `pozice ${q.location}` : null,
+                  q.kind === "note" ? t("Poznámka", "Note") : null,
+                  q.page != null ? t(`str. ${q.page}`, `p. ${q.page}`) : null,
+                  q.page == null && q.location != null ? t(
+                    `pozice ${q.location}`,
+                    `location ${q.location}`
+                  ) : null,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -96,7 +100,7 @@ export function QuotesSection({ bookId }: { bookId: number }) {
             <button
               type="button"
               className="icon-subtle-btn edit-btn"
-              aria-label={q.kind === "note" ? "Upravit poznámku" : "Upravit citát"}
+              aria-label={q.kind === "note" ? t("Upravit poznámku", "Edit note") : t("Upravit citát", "Edit quote")}
               onClick={() => setEditing(q)}
             >
               <Pencil size={17} />
@@ -104,14 +108,14 @@ export function QuotesSection({ bookId }: { bookId: number }) {
             <button
               type="button"
               className="icon-danger-btn"
-              aria-label={q.kind === "note" ? "Smazat poznámku" : "Smazat citát"}
+              aria-label={q.kind === "note" ? t("Smazat poznámku", "Delete note") : t("Smazat citát", "Delete quote")}
               onClick={() => setRemoving(q)}
             >
               <Trash2 size={17} />
             </button>
           </div>
         ))}
-        {!quotes && !error && <div className="ios-row secondary-text">Načítám…</div>}
+        {!quotes && !error && <div className="ios-row secondary-text">{t("Načítám…", "Loading…")}</div>}
         {quotes && quotes.length > COLLAPSED && (
           <button
             type="button"
@@ -119,7 +123,9 @@ export function QuotesSection({ bookId }: { bookId: number }) {
             aria-expanded={showAll}
             onClick={() => setShowAll((v) => !v)}
           >
-            {showAll ? "Zobrazit méně" : `Zobrazit všechny (${quotes.length})`}
+            {showAll
+              ? t("Zobrazit méně", "Show less")
+              : t(`Zobrazit všechny (${quotes.length})`, `Show all (${quotes.length})`)}
           </button>
         )}
         <button
@@ -128,7 +134,7 @@ export function QuotesSection({ bookId }: { bookId: number }) {
           onClick={() => setEditing("new")}
         >
           <Plus size={16} style={{ marginRight: 8 }} />
-          Přidat citát nebo poznámku
+          {t("Přidat citát nebo poznámku", "Add a quote or note")}
         </button>
       </div>
 
@@ -145,9 +151,9 @@ export function QuotesSection({ bookId }: { bookId: number }) {
       )}
       {removing && (
         <ConfirmDialog
-          title={removing.kind === "note" ? "Smazat poznámku?" : "Smazat citát?"}
+          title={removing.kind === "note" ? t("Smazat poznámku?", "Delete this note?") : t("Smazat citát?", "Delete this quote?")}
           text={removing.text.length > 120 ? `${removing.text.slice(0, 120)}…` : removing.text}
-          confirmLabel="Smazat"
+          confirmLabel={t("Smazat", "Delete")}
           busy={busy}
           onCancel={() => setRemoving(null)}
           onConfirm={() => void remove(removing)}
@@ -178,7 +184,7 @@ function QuoteModal({
   async function save() {
     const page = pageText.trim();
     if (page && !/^\d{1,6}$/.test(page)) {
-      setError("Strana musí být celé číslo.");
+      setError(t("Strana musí být celé číslo.", "The page must be a whole number."));
       return;
     }
     setBusy(true);
@@ -192,14 +198,14 @@ function QuoteModal({
     setBusy(false);
     setError(
       err.code === "23505"
-        ? "Stejný text už u téhle knihy máš."
-        : errorText(err, "Uložit se nepodařilo.")
+        ? t("Stejný text už u téhle knihy máš.", "You already have the same text for this book.")
+        : errorText(err, t("Uložit se nepodařilo.", "Couldn’t save it."))
     );
   }
 
   return (
     <Modal
-      title={quote ? "Upravit" : "Nový citát"}
+      title={quote ? t("Upravit", "Edit") : t("Nový citát", "New quote")}
       busy={busy}
       changed={changed}
       error={error}
@@ -211,13 +217,13 @@ function QuoteModal({
           disabled={busy || !text.trim()}
           onClick={() => void save()}
         >
-          {busy ? "Ukládám…" : "Uložit"}
+          {busy ? t("Ukládám…", "Saving…") : t("Uložit", "Save")}
         </button>
       }
     >
       <div className="ios-section">
-        <div className="segmented-control" role="group" aria-label="Druh">
-          {KINDS.map(([id, label]) => (
+        <div className="segmented-control" role="group" aria-label={t("Druh", "Type")}>
+          {kinds().map(([id, label]) => (
             <button
               key={id}
               type="button"
@@ -235,8 +241,14 @@ function QuoteModal({
           <div className="ios-row">
             <textarea
               className="ios-textarea"
-              aria-label="Text"
-              placeholder={kind === "quote" ? "Opiš větu z knihy" : "Co si chceš zapamatovat"}
+              aria-label={t("Text", "Text")}
+              placeholder={kind === "quote" ? t(
+                "Opiš větu z knihy",
+                "Copy a line from the book"
+              ) : t(
+                "Co si chceš zapamatovat",
+                "What you want to remember"
+              )}
               rows={6}
               maxLength={10000}
               autoFocus
@@ -245,7 +257,7 @@ function QuoteModal({
             />
           </div>
           <div className="ios-row space-between">
-            <label htmlFor="quote-page">Strana (nepovinné)</label>
+            <label htmlFor="quote-page">{t("Strana (nepovinné)", "Page (optional)")}</label>
             <input
               id="quote-page"
               type="number"

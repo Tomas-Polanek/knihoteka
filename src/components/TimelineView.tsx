@@ -7,10 +7,9 @@ import { aggregateLibraryBooks } from "@/lib/libraryLogic.mjs";
 import { getMyUserId } from "@/lib/supabase";
 import {
   Book,
-  czechPlural,
-  formatDayCzech,
-  formatMonthCzech,
-  formatReadingDateCzech,
+  formatDay,
+  formatReadingDate,
+  monthName,
   Reading,
   todayIsoString,
 } from "@/lib/models";
@@ -33,6 +32,7 @@ import {
   readOfflineCache,
   writeOfflineCache,
 } from "@/lib/offlineCache.mjs";
+import { placeLabel } from "@/lib/account";
 import { errorText } from "@/lib/errorText.mjs";
 import { getNav, useNavEntry } from "@/lib/nav";
 import { useRememberedState } from "@/lib/useRememberedState";
@@ -40,9 +40,9 @@ import { BookCover } from "./BookCover";
 import { BookDetailView } from "./BookDetailView";
 import { GoalCard } from "./GoalCard";
 import { Select, SelectOption } from "./Select";
+import { formatDecimal, formatNumber, getLang, plural, t, weekdays } from "@/lib/i18n.mjs";
 
 type Mode = "calendar" | "timeline";
-const WEEKDAYS = ["Po", "Út", "St", "Čt", "Pá", "So", "Ne"];
 
 interface CachedTimelinePayload {
   books: Book[];
@@ -56,17 +56,17 @@ function formatTimelineItemSub(item: TimelineItem): string {
   }
   if (item.reading.finished_on) {
     parts.push(
-      formatReadingDateCzech(
+      formatReadingDate(
         item.reading.finished_on,
         item.reading.date_precision ?? "day"
       )
     );
   }
   if (item.book.pages) {
-    parts.push(`${item.book.pages} s.`);
+    parts.push(t(`${item.book.pages} s.`, `${item.book.pages} p.`));
   }
   if (item.reading.place) {
-    parts.push(item.reading.place);
+    parts.push(placeLabel(item.reading.place));
   }
   return parts.join(" · ");
 }
@@ -173,7 +173,10 @@ export function TimelineView({
         const uid = await resolveUid();
         const usedCache = applyOfflineFallback(uid);
         if (!usedCache && mountedRef.current && reqId === reqIdRef.current) {
-          setError("Jste offline a v zařízení zatím nejsou uložená data kalendáře.");
+          setError(t(
+            "Jste offline a v zařízení zatím nejsou uložená data kalendáře.",
+            "You’re offline and there’s no saved calendar data on this device yet."
+          ));
         }
         return;
       }
@@ -200,10 +203,13 @@ export function TimelineView({
       if ((typeof navigator !== "undefined" && navigator.onLine === false) || isNetworkLikeError(e)) {
         const uid = await resolveUid();
         if (applyOfflineFallback(uid)) return;
-        setError("Jste offline a v zařízení zatím nejsou uložená data kalendáře.");
+        setError(t(
+          "Jste offline a v zařízení zatím nejsou uložená data kalendáře.",
+          "You’re offline and there’s no saved calendar data on this device yet."
+        ));
         return;
       }
-      setError(errorText(e, "Chyba při načítání kalendáře."));
+      setError(errorText(e, t("Chyba při načítání kalendáře.", "Couldn’t load the calendar.")));
     } finally {
       if (mountedRef.current && reqId === reqIdRef.current) {
         setLoaded(true);
@@ -235,6 +241,7 @@ export function TimelineView({
     [timelineItems]
   );
 
+  const lang = getLang();
   const yearOptions = useMemo<SelectOption<number | "all">[]>(() => {
     // Letošní rok je na výběr vždy, aby šel nastavit cíl i před první dočtenou knihou.
     const yearsSet = new Set<number>([...availableYears, currentYear]);
@@ -244,9 +251,9 @@ export function TimelineView({
     const sorted = Array.from(yearsSet).sort((a, b) => b - a);
     return [
       ...sorted.map((y) => ({ value: y, label: String(y) })),
-      { value: "all", label: "Všechny roky" },
+      { value: "all", label: t("Všechny roky", "All years") },
     ];
-  }, [availableYears, currentYear, selectedYear]);
+  }, [availableYears, currentYear, selectedYear, lang]);
 
   const yearStats = useMemo(
     () =>
@@ -259,7 +266,7 @@ export function TimelineView({
 
   const statsLabels = yearStatsLabels(
     yearStats,
-    selectedYear === "all" ? "celkem" : `v roce ${selectedYear}`
+    selectedYear === "all" ? t("celkem", "in total") : t(`v roce ${selectedYear}`, `in ${selectedYear}`)
   );
 
   const extendedStats = useMemo(
@@ -275,7 +282,7 @@ export function TimelineView({
 
   const allYearGroups = useMemo(
     () => groupTimelineByYearAndMonth(timelineItems),
-    [timelineItems]
+    [timelineItems, lang]
   );
 
   const visibleYearGroups = useMemo(() => {
@@ -342,7 +349,7 @@ export function TimelineView({
         allBooks={booksWithSummary}
         places={places}
         userId={userId}
-        backLabel="Zpět do kalendáře"
+        backLabel={t("Zpět do kalendáře", "Back to calendar")}
         onBack={() => getNav().closeBook()}
         onChanged={() => void load()}
         onSelectBook={(nextBook) => getNav().openBook(nextBook.id)}
@@ -351,16 +358,24 @@ export function TimelineView({
   }
 
   const todayIso = todayIsoString();
+  const monthTitle = `${monthName(calMonth)} ${calYear}`;
   const selectedDayItems = selectedDay ? monthPartition.byDay[selectedDay] ?? [] : [];
 
   return (
     <div className="screen-container">
       <div className="top-header-row">
         <div>
-          <h1 className="large-title">Kalendář</h1>
+          <h1 className="large-title">{t("Kalendář", "Calendar")}</h1>
           <div className="header-subtitle">
             {timelineItems.length}{" "}
-            {czechPlural(timelineItems.length, "dočtená kniha", "dočtené knihy", "dočtených knih")}
+            {plural(
+              timelineItems.length,
+              "dočtená kniha",
+              "dočtené knihy",
+              "dočtených knih",
+              "finished book",
+              "finished books"
+            )}
           </div>
         </div>
 
@@ -372,7 +387,7 @@ export function TimelineView({
               className={`segment-btn ${mode === "calendar" ? "active" : ""}`}
               onClick={() => setMode("calendar")}
             >
-              Kalendář
+              {t("Kalendář", "Calendar")}
             </button>
             <button
               type="button"
@@ -380,12 +395,12 @@ export function TimelineView({
               className={`segment-btn ${mode === "timeline" ? "active" : ""}`}
               onClick={() => setMode("timeline")}
             >
-              Časová osa
+              {t("Časová osa", "Timeline")}
             </button>
           </div>
           {mode === "calendar" && (
             <button type="button" className="secondary-pill-btn" onClick={goToday}>
-              Dnes
+              {t("Dnes", "Today")}
             </button>
           )}
         </div>
@@ -394,7 +409,7 @@ export function TimelineView({
       {isOffline && (
         <div className="offline-banner" role="status">
           <WifiOff size={16} className="shrink-0" />
-          <span>{OFFLINE_BANNER_TEXT}</span>
+          <span>{t(OFFLINE_BANNER_TEXT, "Offline mode — showing saved data")}</span>
         </div>
       )}
 
@@ -411,19 +426,19 @@ export function TimelineView({
       <div className="stats-section">
         <div className="stats-header-row">
           <span className="ios-section-header" style={{ margin: 0 }}>
-            Roční statistiky
+            {t("Roční statistiky", "Yearly stats")}
           </span>
           <Select<number | "all">
             value={selectedYear}
             options={yearOptions}
             onChange={handleYearChange}
-            ariaLabel="Vybrat rok statistik"
+            ariaLabel={t("Vybrat rok statistik", "Choose a year for the stats")}
           />
         </div>
 
         <div className="stats-grid">
           <div className="stat-card">
-            <div className="stat-label">Dočteno</div>
+            <div className="stat-label">{t("Dočteno", "Finished")}</div>
             <div className="stat-value">{yearStats.finishedCount}</div>
             <div className="stat-sub">
               {statsLabels.finished}
@@ -431,9 +446,9 @@ export function TimelineView({
           </div>
 
           <div className="stat-card">
-            <div className="stat-label">Strany</div>
+            <div className="stat-label">{t("Strany", "Pages")}</div>
             <div className="stat-value">
-              {yearStats.totalPages.toLocaleString("cs-CZ")}
+              {formatNumber(yearStats.totalPages)}
             </div>
             <div className="stat-sub">
               {statsLabels.pages}
@@ -441,10 +456,10 @@ export function TimelineView({
           </div>
 
           <div className="stat-card">
-            <div className="stat-label">Hodnocení</div>
+            <div className="stat-label">{t("Hodnocení", "Rating")}</div>
             <div className="stat-value">
               {yearStats.averageRating != null
-                ? `★ ${yearStats.averageRating.toFixed(1).replace(".", ",")}`
+                ? `★ ${formatDecimal(yearStats.averageRating.toFixed(1))}`
                 : "—"}
             </div>
             <div className="stat-sub">
@@ -467,15 +482,17 @@ export function TimelineView({
               onClick={() => setShowYearInReview((v) => !v)}
             >
               {showYearInReview
-                ? "Skrýt podrobný přehled „Rok v knihách“"
-                : `Zobrazit „Rok v knihách“ (${selectedYear === "all" ? "všechny roky" : selectedYear})`}
+                ? t("Skrýt podrobný přehled „Rok v knihách“", "Hide “Year in books” details")
+                : `${t("Zobrazit „Rok v knihách“", "Show “Year in books”")} (${
+                    selectedYear === "all" ? t("všechny roky", "all years") : selectedYear
+                  })`}
             </button>
 
             {showYearInReview && (
               <div className="ios-card" style={{ marginTop: 10, padding: 14 }}>
                 {/* Měsíční sloupcový graf */}
                 <div className="stat-label" style={{ marginBottom: 8 }}>
-                  Dočtené knihy podle měsíců
+                  {t("Dočtené knihy podle měsíců", "Books finished by month")}
                 </div>
                 <div
                   style={{
@@ -490,7 +507,10 @@ export function TimelineView({
                   {extendedStats.monthlyCounts.map((cnt, idx) => {
                     const max = Math.max(1, ...extendedStats.monthlyCounts);
                     const pct = cnt > 0 ? Math.max(14, Math.round((cnt / max) * 100)) : 0;
-                    const shortMonths = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+                    const shortMonths = t(
+                      "I II III IV V VI VII VIII IX X XI XII",
+                      "J F M A M J J A S O N D"
+                    ).split(" ");
                     return (
                       <div
                         key={idx}
@@ -532,7 +552,7 @@ export function TimelineView({
                 <div style={{ display: "grid", gap: 8, fontSize: 13 }}>
                   {extendedStats.topAuthors.length > 0 && (
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
-                      <span className="secondary-text">Nejčtenější autoři</span>
+                      <span className="secondary-text">{t("Nejčtenější autoři", "Most read authors")}</span>
                       <span style={{ textAlign: "right", fontWeight: 600 }}>
                         {extendedStats.topAuthors
                           .map((a) => `${a.name} (${a.count}×)`)
@@ -542,7 +562,7 @@ export function TimelineView({
                   )}
                   {extendedStats.topGenres.length > 0 && (
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
-                      <span className="secondary-text">Top žánry</span>
+                      <span className="secondary-text">{t("Top žánry", "Top genres")}</span>
                       <span style={{ textAlign: "right", fontWeight: 600 }}>
                         {extendedStats.topGenres.map((g) => g.name).join(", ")}
                       </span>
@@ -550,25 +570,25 @@ export function TimelineView({
                   )}
                   {extendedStats.longestBook && (
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
-                      <span className="secondary-text">Nejdelší kniha</span>
+                      <span className="secondary-text">{t("Nejdelší kniha", "Longest book")}</span>
                       <span style={{ textAlign: "right", fontWeight: 600 }}>
-                        {extendedStats.longestBook.title} ({extendedStats.longestBook.pages} s.)
+                        {extendedStats.longestBook.title} ({extendedStats.longestBook.pages} {t("s.", "p.")})
                       </span>
                     </div>
                   )}
                   {extendedStats.shortestBook && (
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
-                      <span className="secondary-text">Nejkratší kniha</span>
+                      <span className="secondary-text">{t("Nejkratší kniha", "Shortest book")}</span>
                       <span style={{ textAlign: "right", fontWeight: 600 }}>
-                        {extendedStats.shortestBook.title} ({extendedStats.shortestBook.pages} s.)
+                        {extendedStats.shortestBook.title} ({extendedStats.shortestBook.pages} {t("s.", "p.")})
                       </span>
                     </div>
                   )}
                   {extendedStats.avgPagesPerDay != null && (
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
-                      <span className="secondary-text">Průměrné tempo</span>
+                      <span className="secondary-text">{t("Průměrné tempo", "Average pace")}</span>
                       <span style={{ textAlign: "right", fontWeight: 600 }}>
-                        {extendedStats.avgPagesPerDay.toFixed(1).replace(".", ",")} stran / den
+                        {formatDecimal(extendedStats.avgPagesPerDay.toFixed(1))} {t("stran / den", "pages / day")}
                       </span>
                     </div>
                   )}
@@ -580,7 +600,7 @@ export function TimelineView({
       </div>
 
       {!loaded && !error && (
-        <div className="center-pad secondary-text">Načítám kalendář…</div>
+        <div className="center-pad secondary-text">{t("Načítám kalendář…", "Loading calendar…")}</div>
       )}
 
       {loaded && mode === "calendar" && (
@@ -591,18 +611,18 @@ export function TimelineView({
                 type="button"
                 className="icon-nav-btn accent-text"
                 onClick={() => shiftMonth(-1)}
-                aria-label="Předchozí měsíc"
+                aria-label={t("Předchozí měsíc", "Previous month")}
               >
                 <ChevronLeft size={22} />
               </button>
               <span className="calendar-month-title">
-                {formatMonthCzech(calYear, calMonth)}
+                {monthTitle}
               </span>
               <button
                 type="button"
                 className="icon-nav-btn accent-text"
                 onClick={() => shiftMonth(1)}
-                aria-label="Další měsíc"
+                aria-label={t("Další měsíc", "Next month")}
               >
                 <ChevronRight size={22} />
               </button>
@@ -610,7 +630,7 @@ export function TimelineView({
 
             <div className="ios-card calendar-card">
               <div className="calendar-grid">
-                {WEEKDAYS.map((w) => (
+                {weekdays().map((w) => (
                   <div key={w} className="calendar-weekday">
                     {w}
                   </div>
@@ -632,10 +652,10 @@ export function TimelineView({
                       aria-pressed={isSelected}
                       aria-label={
                         dayItems.length > 0
-                          ? `${formatDayCzech(iso)}, dočteno: ${dayItems
+                          ? `${formatDay(iso)}, ${t("dočteno:", "finished:")} ${dayItems
                               .map((item) => item.book.title)
                               .join(", ")}`
-                          : formatDayCzech(iso)
+                          : formatDay(iso)
                       }
                       className={`calendar-cell ${isSelected ? "selected" : ""}`}
                       onClick={() => setSelectedDay(iso)}
@@ -669,10 +689,10 @@ export function TimelineView({
           <div className="calendar-side-col">
             {selectedDay ? (
               <div className="ios-section">
-                <div className="ios-section-header">{formatDayCzech(selectedDay)}</div>
+                <div className="ios-section-header">{formatDay(selectedDay)}</div>
                 <div className="ios-card">
                   {selectedDayItems.length === 0 ? (
-                    <div className="ios-row secondary-text">Žádná dočtená kniha</div>
+                    <div className="ios-row secondary-text">{t("Žádná dočtená kniha", "No finished books")}</div>
                   ) : (
                     selectedDayItems.map((item) => (
                       <button
@@ -704,7 +724,10 @@ export function TimelineView({
               <div className="ios-section">
                 <div className="ios-card">
                   <div className="ios-row secondary-text">
-                    Vyber den v kalendáři pro zobrazení dočtených knih.
+                    {t(
+                      "Vyber den v kalendáři pro zobrazení dočtených knih.",
+                      "Pick a day in the calendar to see the books you finished."
+                    )}
                   </div>
                 </div>
               </div>
@@ -713,7 +736,7 @@ export function TimelineView({
             {monthPartition.monthOnly.length > 0 && (
               <div className="ios-section">
                 <div className="ios-section-header">
-                  Dočteno v tomto měsíci ({formatMonthCzech(calYear, calMonth)})
+                  {t("Dočteno v tomto měsíci", "Finished this month")} ({monthTitle})
                 </div>
                 <div className="ios-card">
                   {monthPartition.monthOnly.map((item) => (
@@ -749,11 +772,17 @@ export function TimelineView({
       {loaded && mode === "timeline" && visibleYearGroups.length === 0 && (
         <div className="empty-state">
           <CalendarIcon size={48} className="secondary-text" />
-          <h3>Zatím nic</h3>
+          <h3>{t("Zatím nic", "Nothing yet")}</h3>
           <p className="secondary-text">
             {selectedYear === "all"
-              ? "Dočtené knihy se tu objeví podle data dočtení."
-              : `V roce ${selectedYear} zatím není žádné dočtení.`}
+              ? t(
+                "Dočtené knihy se tu objeví podle data dočtení.",
+                "Finished books will show up here by finish date."
+              )
+              : t(
+                `V roce ${selectedYear} zatím není žádné dočtení.`,
+                `No finished books in ${selectedYear} yet.`
+              )}
           </p>
         </div>
       )}
@@ -766,12 +795,7 @@ export function TimelineView({
             {selectedYear === "all" && (
               <h2 className="timeline-year-heading">
                 {yearGroup.label} · {yearGroup.finishedCount}{" "}
-                {czechPlural(
-                  yearGroup.finishedCount,
-                  "kniha",
-                  "knihy",
-                  "knih"
-                )}
+                {plural(yearGroup.finishedCount, "kniha", "knihy", "knih", "book", "books")}
               </h2>
             )}
             {yearGroup.groups.map((group) => (

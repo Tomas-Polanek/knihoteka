@@ -2,20 +2,30 @@
 import { normalizeMatchText } from '../../prototype/src/aggregate.mjs';
 import { toIsbn13 } from '../../prototype/src/isbn.mjs';
 import { isValidIsoDate } from './readingLogic.mjs';
+import { t } from './i18n.mjs';
 
 /** Limit sloupce book_quotes.text. */
 const MAX_QUOTE_LENGTH = 10000;
 export const MAX_IMPORT_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 
 export function validateImportFile(file) {
-  if (!file) return { ok: false, error: 'Nebyl vybrán žádný soubor.' };
-  if (file.size === 0) return { ok: false, error: 'Vybraný soubor je prázdný.' };
+  if (!file) return { ok: false, error: t('Nebyl vybrán žádný soubor.', 'No file selected.') };
+  if (file.size === 0) return { ok: false, error: t(
+    'Vybraný soubor je prázdný.',
+    'The selected file is empty.'
+  ) };
   if (file.size > MAX_IMPORT_FILE_BYTES) {
-    return { ok: false, error: 'Soubor je příliš velký (maximum je 10 MB).' };
+    return { ok: false, error: t(
+      'Soubor je příliš velký (maximum je 10 MB).',
+      'The file is too big (the maximum is 10 MB).'
+    ) };
   }
   const name = String(file.name || '').toLowerCase();
   if (!name.endsWith('.csv') && !name.endsWith('.txt')) {
-    return { ok: false, error: 'Podporované jsou pouze soubory .csv (Goodreads / Amazon Kindle) a .txt (My Clippings.txt).' };
+    return { ok: false, error: t(
+      'Podporované jsou pouze soubory .csv (Goodreads / Amazon Kindle) a .txt (My Clippings.txt).',
+      'Only .csv (Goodreads / Amazon Kindle) and .txt (My Clippings.txt) files are supported.'
+    ) };
   }
   return { ok: true };
 }

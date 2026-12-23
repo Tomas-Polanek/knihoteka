@@ -1,3 +1,6 @@
+import { t } from "./i18n.mjs";
+import { formatReadingDate } from "./readingLogic.mjs";
+
 export type BookSource = "knihovny" | "openlibrary" | "google" | "manual";
 export type BookFormat = "print" | "ebook" | "audio";
 export type ReadingStatus = "reading" | "finished" | "abandoned";
@@ -86,76 +89,30 @@ export interface LibraryItem {
 export function formatLabel(format: BookFormat): string {
   switch (format) {
     case "ebook":
-      return "E-kniha";
+      return t("E-kniha", "E-book");
     case "audio":
-      return "Audiokniha";
+      return t("Audiokniha", "Audiobook");
     default:
-      return "Tištěná";
+      return t("Tištěná", "Print");
   }
 }
 
 export function statusLabel(status: ReadingStatus): string {
   switch (status) {
     case "reading":
-      return "Rozečteno";
+      return t("Rozečteno", "Reading");
     case "finished":
-      return "Dočteno";
+      return t("Dočteno", "Finished");
     case "abandoned":
-      return "Odloženo";
+      return t("Odloženo", "Set aside");
   }
 }
 
-export function czechPlural(n: number, one: string, few: string, many: string): string {
-  if (n === 1) return one;
-  if (n >= 2 && n <= 4) return few;
-  return many;
+export function formatDay(isoDate: string): string {
+  return formatReadingDate(isoDate, "day");
 }
 
-export const CZECH_MONTHS_STANDALONE = [
-  "leden",
-  "únor",
-  "březen",
-  "duben",
-  "květen",
-  "červen",
-  "červenec",
-  "srpen",
-  "září",
-  "říjen",
-  "listopad",
-  "prosinec",
-];
-
-const CZECH_MONTHS_GENITIVE = [
-  "ledna",
-  "února",
-  "března",
-  "dubna",
-  "května",
-  "června",
-  "července",
-  "srpna",
-  "září",
-  "října",
-  "listopadu",
-  "prosince",
-];
-
-export function formatDayCzech(isoDate: string): string {
-  const parts = isoDate.split("-").map(Number);
-  if (parts.length !== 3 || parts.some(isNaN)) return isoDate;
-  const [y, m, d] = parts;
-  const monthName = CZECH_MONTHS_GENITIVE[m - 1];
-  if (!monthName) return isoDate;
-  return `${d}. ${monthName} ${y}`;
-}
-
-export function formatMonthCzech(year: number, month1Based: number): string {
-  const name = CZECH_MONTHS_STANDALONE[month1Based - 1] ?? "";
-  return `${name} ${year}`;
-}
-
-export { formatMonthFromIso, formatReadingDateCzech } from "./readingLogic.mjs";
+export { formatMonthFromIso, formatReadingDate, monthName } from "./readingLogic.mjs";
 
 export function todayIsoString(): string {
   const now = new Date();
@@ -176,13 +133,13 @@ export type AccentOption =
   | "green"
   | "teal";
 
-export const ACCENTS: { id: AccentOption; label: string; hex: string }[] = [
-  { id: "blue", label: "Modrá", hex: "#007aff" },
-  { id: "purple", label: "Fialová", hex: "#af52de" },
-  { id: "pink", label: "Růžová", hex: "#ff2d55" },
-  { id: "red", label: "Červená", hex: "#ff3b30" },
-  { id: "orange", label: "Oranžová", hex: "#ff9500" },
-  { id: "yellow", label: "Žlutá", hex: "#ffcc00" },
-  { id: "green", label: "Zelená", hex: "#34c759" },
-  { id: "teal", label: "Tyrkysová", hex: "#30b0c7" },
+export const ACCENTS: { id: AccentOption; label: () => string; hex: string }[] = [
+  { id: "blue", label: () => t("Modrá", "Blue"), hex: "#007aff" },
+  { id: "purple", label: () => t("Fialová", "Purple"), hex: "#af52de" },
+  { id: "pink", label: () => t("Růžová", "Pink"), hex: "#ff2d55" },
+  { id: "red", label: () => t("Červená", "Red"), hex: "#ff3b30" },
+  { id: "orange", label: () => t("Oranžová", "Orange"), hex: "#ff9500" },
+  { id: "yellow", label: () => t("Žlutá", "Yellow"), hex: "#ffcc00" },
+  { id: "green", label: () => t("Zelená", "Green"), hex: "#34c759" },
+  { id: "teal", label: () => t("Tyrkysová", "Teal"), hex: "#30b0c7" },
 ];

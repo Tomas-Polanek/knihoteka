@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { readStoredUser, readStoredUserId } from "./storedSession.mjs";
+import { t } from "./i18n.mjs";
 
 export const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "";
 export const SUPABASE_KEY =
@@ -28,13 +29,16 @@ export const supabase = createClient(
 
 export async function getMyUserId(): Promise<string> {
   if (!isSupabaseConfigured) {
-    throw new Error("Aplikace nemá nastavené připojení k Supabase.");
+    throw new Error(t(
+      "Aplikace nemá nastavené připojení k Supabase.",
+      "The app has no Supabase connection set up."
+    ));
   }
   const {
     data: { session },
   } = await supabase.auth.getSession();
   if (!session?.user?.id) {
-    throw new Error("Nejsi přihlášen.");
+    throw new Error(t("Nejsi přihlášen.", "You’re not signed in."));
   }
   return session.user.id;
 }
@@ -80,8 +84,11 @@ export async function requireSession(): Promise<void> {
   ]);
   clearTimeout(timer);
   if (session) return;
-  // Text „offline“ rozpozná isNetworkLikeError a ukáže uložená data.
+  // Slovo „offline“ v obou jazycích rozpozná isNetworkLikeError a ukáže uložená data.
   throw new Error(
-    getStoredUserId() ? "Jste offline, přihlášení teď nejde ověřit." : "Nejsi přihlášen."
+    getStoredUserId() ? t(
+      "Jste offline, přihlášení teď nejde ověřit.",
+      "You’re offline, so your sign-in can’t be checked right now."
+    ) : t("Nejsi přihlášen.", "You’re not signed in.")
   );
 }

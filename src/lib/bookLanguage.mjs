@@ -1,4 +1,9 @@
-/** Jazyky ve výběru. Ukládá se ISO 639-2/B, katalogy ale vrací i „cs“ nebo „Czech“. */
+import { t } from "./i18n.mjs";
+
+/**
+ * Jazyky ve výběru. Ukládá se ISO 639-2/B, katalogy ale vrací i „cs“ nebo „Czech“.
+ * Anglický název je vždy poslední.
+ */
 const LANGUAGES = [
   ["cze", "čeština", "cs", "ces", "czech"],
   ["slo", "slovenština", "sk", "slk", "slovak"],
@@ -27,7 +32,12 @@ const CODE_BY_ALIAS = new Map(
     [code, label, ...aliases].map((alias) => [alias, code])
   )
 );
-const LABEL_BY_CODE = new Map(LANGUAGES.map(([code, label]) => [code, label]));
+const BY_CODE = new Map(LANGUAGES.map((row) => [row[0], row]));
+
+function labelOf(row) {
+  const en = row.at(-1);
+  return t(row[1], en[0].toUpperCase() + en.slice(1));
+}
 // Kódy pro „neurčeno“, „více jazyků“, „neuvedeno“ a „bez jazykového obsahu“.
 const UNKNOWN_CODES = new Set(["und", "mul", "mis", "zxx"]);
 
@@ -62,7 +72,8 @@ export function pickLanguage(languages) {
  */
 export function languageLabel(raw) {
   const code = normalizeLanguage(raw);
-  return (code && LABEL_BY_CODE.get(code)) || code || raw || "Neuvedeno";
+  const row = code && BY_CODE.get(code);
+  return (row && labelOf(row)) || code || raw || t("Neuvedeno", "Not specified");
 }
 
 /**
@@ -72,10 +83,10 @@ export function languageLabel(raw) {
  */
 export function languageOptions(current) {
   const options = [
-    { value: "", label: "Neuvedeno" },
-    ...LANGUAGES.map(([value, label]) => ({ value, label })),
+    { value: "", label: t("Neuvedeno", "Not specified") },
+    ...LANGUAGES.map((row) => ({ value: row[0], label: labelOf(row) })),
   ];
-  if (current && !LABEL_BY_CODE.has(current)) {
+  if (current && !BY_CODE.has(current)) {
     options.push({ value: current, label: current });
   }
   return options;

@@ -9,6 +9,7 @@ import {
   validateCoverFile,
 } from "./coverImageLogic.mjs";
 import { SUPABASE_URL, isSupabaseConfigured, supabase } from "./supabase";
+import { t } from "./i18n.mjs";
 
 export interface CompressedCoverResult {
   blob: Blob;
@@ -29,7 +30,10 @@ interface DecodedImageHandle {
 function loadImageElement(file: File): Promise<DecodedImageHandle> {
   return new Promise((resolve, reject) => {
     if (typeof URL === "undefined" || typeof Image === "undefined") {
-      reject(new Error("Prohlížeč nepodporuje dekódování obrázků."));
+      reject(new Error(t(
+        "Prohlížeč nepodporuje dekódování obrázků.",
+        "This browser can’t decode images."
+      )));
       return;
     }
     const objectUrl = URL.createObjectURL(file);
@@ -39,7 +43,7 @@ function loadImageElement(file: File): Promise<DecodedImageHandle> {
       const height = img.naturalHeight || img.height;
       if (!width || !height) {
         URL.revokeObjectURL(objectUrl);
-        reject(new Error("Obrázek má neplatné rozměry."));
+        reject(new Error(t("Obrázek má neplatné rozměry.", "The image has invalid dimensions.")));
         return;
       }
       resolve({
@@ -53,7 +57,7 @@ function loadImageElement(file: File): Promise<DecodedImageHandle> {
     };
     img.onerror = () => {
       URL.revokeObjectURL(objectUrl);
-      reject(new Error("Obrázek se nepodařilo dekódovat."));
+      reject(new Error(t("Obrázek se nepodařilo dekódovat.", "Couldn’t decode the image.")));
     };
     img.src = objectUrl;
   });
@@ -84,10 +88,16 @@ async function decodeImageFile(file: File, isHeicLike: boolean): Promise<Decoded
   } catch {
     if (isHeicLike) {
       throw new Error(
-        "Formát HEIC/HEIF tento prohlížeč neumí převést. Na iPhonu vyber fotku přes Safari nebo ji na počítači nejprve ulož jako JPEG či PNG."
+        t(
+          "Formát HEIC/HEIF tento prohlížeč neumí převést. Na iPhonu vyber fotku přes Safari nebo ji na počítači nejprve ulož jako JPEG či PNG.",
+          "This browser can’t convert HEIC/HEIF. On an iPhone pick the photo in Safari, or save it as JPEG or PNG on a computer first."
+        )
       );
     }
-    throw new Error("Obrázek se nepodařilo načíst nebo je poškozený.");
+    throw new Error(t(
+      "Obrázek se nepodařilo načíst nebo je poškozený.",
+      "The image couldn’t be read or is damaged."
+    ));
   }
 }
 
@@ -119,7 +129,10 @@ async function renderCoverBlob(
   canvas.height = target.height;
   const ctx = canvas.getContext("2d");
   if (!ctx) {
-    throw new Error("Nepodařilo se připravit plátno pro kompresi obálky.");
+    throw new Error(t(
+      "Nepodařilo se připravit plátno pro kompresi obálky.",
+      "Couldn’t prepare the cover for compression."
+    ));
   }
 
   ctx.imageSmoothingEnabled = true;
@@ -145,7 +158,10 @@ async function renderCoverBlob(
 
   const jpegBlob = await canvasToBlob(canvas, "image/jpeg", quality);
   if (!jpegBlob) {
-    throw new Error("Nepodařilo se zkomprimovat obrázek obálky.");
+    throw new Error(t(
+      "Nepodařilo se zkomprimovat obrázek obálky.",
+      "Couldn’t compress the cover image."
+    ));
   }
 
   return {
@@ -159,7 +175,10 @@ async function renderCoverBlob(
 
 export async function compressCoverImage(file: File): Promise<CompressedCoverResult> {
   if (typeof document === "undefined") {
-    throw new Error("Komprese obrázků je dostupná pouze v prohlížeči.");
+    throw new Error(t(
+      "Komprese obrázků je dostupná pouze v prohlížeči.",
+      "Image compression only works in a browser."
+    ));
   }
 
   const validation = validateCoverFile({
@@ -210,7 +229,10 @@ export async function compressCoverImage(file: File): Promise<CompressedCoverRes
     }
 
     if (best.blob.size > MAX_COVER_UPLOAD_BYTES) {
-      throw new Error("Obrázek je i po zmenšení příliš velký. Zkus prosím jinou fotografii.");
+      throw new Error(t(
+        "Obrázek je i po zmenšení příliš velký. Zkus prosím jinou fotografii.",
+        "The image is too big even after shrinking. Please try another photo."
+      ));
     }
 
     return {
@@ -239,7 +261,10 @@ function mapStorageUploadError(err: unknown): string {
     lower.includes("permission") ||
     lower.includes("403")
   ) {
-    return "Nemáš oprávnění nahrát obálku do úložiště. Zkus se znovu přihlásit.";
+    return t(
+      "Nemáš oprávnění nahrát obálku do úložiště. Zkus se znovu přihlásit.",
+      "You don’t have permission to upload the cover. Try signing in again."
+    );
   }
   if (
     lower.includes("payload too large") ||
@@ -247,15 +272,26 @@ function mapStorageUploadError(err: unknown): string {
     lower.includes("maximum") ||
     lower.includes("413")
   ) {
-    return "Obrázek překročil povolenou velikost v úložišti (max 2 MB).";
+    return t(
+      "Obrázek překročil povolenou velikost v úložišti (max 2 MB).",
+      "The image is over the storage size limit (max 2 MB)."
+    );
   }
   if (lower.includes("mime") || lower.includes("content-type")) {
-    return "Úložiště nepodporuje formát vybraného obrázku.";
+    return t(
+      "Úložiště nepodporuje formát vybraného obrázku.",
+      "The storage doesn’t support this image format."
+    );
   }
   if (lower.includes("fetch") || lower.includes("network") || lower.includes("failed to fetch")) {
-    return "Nahrání obálky selhalo kvůli chybě sítě. Zkontroluj připojení.";
+    return t(
+      "Nahrání obálky selhalo kvůli chybě sítě. Zkontroluj připojení.",
+      "The cover upload failed because of a network problem. Check your connection."
+    );
   }
-  return msg ? `Nepodařilo se nahrát obálku: ${msg}` : "Nepodařilo se nahrát obálku do úložiště.";
+  return msg
+    ? t(`Nepodařilo se nahrát obálku: ${msg}`, `Couldn’t upload the cover: ${msg}`)
+    : t("Nepodařilo se nahrát obálku do úložiště.", "Couldn’t upload the cover to storage.");
 }
 
 export async function uploadCompressedCover(
@@ -264,13 +300,22 @@ export async function uploadCompressedCover(
   bookKey?: string | number
 ): Promise<string> {
   if (!isSupabaseConfigured) {
-    throw new Error("Aplikace nemá nastavené připojení k Supabase.");
+    throw new Error(t(
+      "Aplikace nemá nastavené připojení k Supabase.",
+      "The app has no Supabase connection set up."
+    ));
   }
   if (!compressed?.blob || compressed.blob.size <= 0) {
-    throw new Error("Komprimovaný obrázek obálky je prázdný.");
+    throw new Error(t(
+      "Komprimovaný obrázek obálky je prázdný.",
+      "The compressed cover image is empty."
+    ));
   }
   if (compressed.blob.size > MAX_COVER_UPLOAD_BYTES) {
-    throw new Error("Obrázek je i po zmenšení příliš velký (maximum je 2 MB).");
+    throw new Error(t(
+      "Obrázek je i po zmenšení příliš velký (maximum je 2 MB).",
+      "The image is too big even after shrinking (the maximum is 2 MB)."
+    ));
   }
 
   const randomSuffix =
@@ -293,7 +338,10 @@ export async function uploadCompressedCover(
 
   const { data } = supabase.storage.from(COVER_BUCKET_NAME).getPublicUrl(path);
   if (!data?.publicUrl) {
-    throw new Error("Nepodařilo se získat veřejnou adresu nahrané obálky.");
+    throw new Error(t(
+      "Nepodařilo se získat veřejnou adresu nahrané obálky.",
+      "Couldn’t get the address of the uploaded cover."
+    ));
   }
   return data.publicUrl;
 }

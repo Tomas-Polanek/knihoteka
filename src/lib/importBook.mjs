@@ -1,6 +1,7 @@
 import { isNetworkLikeError } from './offlineCache.mjs';
 import { mapReadingDbError, normalizeReadingPayload } from './readingLogic.mjs';
 import { findMatchingCandidate } from './kindleImport.mjs';
+import { t } from './i18n.mjs';
 
 /**
  * Určí, jaké čtení ke knize vznikne. Z výpisku ani nákupu nejde poznat, že je kniha
@@ -24,9 +25,12 @@ export function planReading(item, { unknownAs = 'none', undatedYear = null } = {
 }
 
 function describeError(error) {
-  if (isNetworkLikeError(error)) return 'Výpadek připojení.';
+  if (isNetworkLikeError(error)) return t('Výpadek připojení.', 'Connection lost.');
   if (error.code === '23514' && /relation "books"/.test(error.message)) {
-    return 'Údaje knihy (rok, počet stran nebo ISBN) nejsou v povoleném rozsahu.';
+    return t(
+      'Údaje knihy (rok, počet stran nebo ISBN) nejsou v povoleném rozsahu.',
+      'The book details (year, page count or ISBN) are out of the allowed range.'
+    );
   }
   return mapReadingDbError(error);
 }
@@ -72,9 +76,10 @@ export async function importBook(item, options, db) {
   const sources = best?.usedSources ?? [];
   // Open Library vrací u díla ISBN náhodného vydání, často cizojazyčného.
   const foundIsbn = sources.some((s) => s !== 'openlibrary') ? best?.isbn13 || null : null;
-  const looseNote = plan
-    ? null
-    : [item.note, item.rating ? `Hodnocení z importu: ${item.rating}/10` : null].filter(Boolean).join('\n\n') || null;
+  const rating = item.rating
+    ? t(`Hodnocení z importu: ${item.rating}/10`, `Imported rating: ${item.rating}/10`)
+    : null;
+  const looseNote = plan ? null : [item.note, rating].filter(Boolean).join('\n\n') || null;
 
   const book = {
     source: ['knihovny', 'google', 'openlibrary'].find((s) => sources.includes(s)) ?? 'manual',

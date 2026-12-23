@@ -1,5 +1,7 @@
 import { supabase } from "./supabase";
 import { CatalogSearchResult, createCatalogSearch } from "./catalogSearch.mjs";
+import { t } from "./i18n.mjs";
+import { serverMessage } from "./lang";
 import { createKnihovnyClient } from "../../prototype/src/knihovny.mjs";
 import type { AggregatedBookCandidate } from "@/types/prototype";
 
@@ -10,7 +12,7 @@ async function fetchServer(query: string, limit: number): Promise<unknown> {
     data: { session },
   } = await supabase.auth.getSession();
   if (!session?.access_token) {
-    throw new Error("Nejsi přihlášen.");
+    throw new Error(t("Nejsi přihlášen.", "You’re not signed in."));
   }
 
   const params = new URLSearchParams({ q: query, limit: String(limit) });
@@ -22,7 +24,12 @@ async function fetchServer(query: string, limit: number): Promise<unknown> {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data?.error || `Chyba vyhledávání (${res.status})`);
+    throw new Error(
+      serverMessage(data?.error, t(
+        `Chyba vyhledávání (${res.status})`,
+        `Search error (${res.status})`
+      ))
+    );
   }
   return data;
 }
