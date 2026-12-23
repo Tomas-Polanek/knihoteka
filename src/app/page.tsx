@@ -14,6 +14,8 @@ import { LibraryView } from "@/components/LibraryView";
 import { TimelineView } from "@/components/TimelineView";
 import { Modal } from "@/components/Modal";
 import { FeedbackModal } from "@/components/FeedbackView";
+import { Tutorial } from "@/components/Tutorial";
+import { START_TUTORIAL_KEY } from "@/lib/gift";
 import type { FeedbackPage } from "@/lib/feedback";
 import type { TabId } from "@/lib/navHistory.mjs";
 
@@ -63,6 +65,7 @@ export default function HomePage() {
   const [theme, setTheme] = useState<ThemeOption>("system");
   const [accent, setAccent] = useState<AccentOption>("blue");
   const [showWhatsNew, setShowWhatsNew] = useState(false);
+  const [showTutorial, setShowTutorial] = useState(false);
   const [feedbackPage, setFeedbackPage] = useState<FeedbackPage | null>(null);
 
   useEffect(() => {
@@ -162,9 +165,12 @@ export default function HomePage() {
   useEffect(() => {
     if (!signedIn) return;
     const lastSeen = localStorage.getItem("knihoteka_lastSeenVersion");
-    if (lastSeen !== APP_VERSION) {
+    localStorage.setItem("knihoteka_lastSeenVersion", APP_VERSION);
+    if (sessionStorage.getItem(START_TUTORIAL_KEY)) {
+      setShowTutorial(true);
+    } else if (lastSeen && lastSeen !== APP_VERSION) {
+      // Kdo aplikaci v tomhle zařízení otevřel poprvé, pro toho je nové všechno.
       setShowWhatsNew(true);
-      localStorage.setItem("knihoteka_lastSeenVersion", APP_VERSION);
     }
   }, [signedIn]);
 
@@ -299,6 +305,7 @@ export default function HomePage() {
               accent={accent}
               onChangeAccent={setAccent}
               onOpenFeedback={() => setFeedbackPage("general")}
+              onOpenTutorial={() => setShowTutorial(true)}
             />
           )}
         </main>
@@ -321,6 +328,15 @@ export default function HomePage() {
 
       {feedbackPage && (
         <FeedbackModal initialPage={feedbackPage} onClose={() => setFeedbackPage(null)} />
+      )}
+
+      {showTutorial && (
+        <Tutorial
+          onClose={() => {
+            sessionStorage.removeItem(START_TUTORIAL_KEY);
+            setShowTutorial(false);
+          }}
+        />
       )}
 
       {showWhatsNew && currentRelease && (

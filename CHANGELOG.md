@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.0 (2026-12-24)
+- **Průvodce (`Tutorial`)**: šest karet o tom, co aplikace umí a jak ji přidat na plochu. Znovu jde pustit v Nastavení.
+- **Co je nového** se neukazuje při prvním otevření aplikace v zařízení, jen po aktualizaci.
+
 ## 1.7.0 (2026-12-23)
 - **Hardcover (`hardcover.mjs`, `/api/books`)**: další zdroj pro anglické knihy, volitelný přes `HARDCOVER_API_TOKEN`. K vydáním z ostatních katalogů doplní sérii, číslo dílu a chybějící obálku. Hledání vrací dílo, ne vydání, proto z něj k cizímu vydání nejde ISBN, rok ani počet stran.
 - **Přidání knihy** předvyplní sérii a číslo dílu.

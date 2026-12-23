@@ -504,3 +504,12 @@ test("swCachePolicy a public/sw.js v node:vm sjednoceně odmítají mixed-case q
     true
   );
 });
+
+test("stránka dárku s přihlašovacími údaji za # jde vždy mimo Service Worker", async () => {
+  const harness = createSwVmHarness(async () => makeMockResponse("ok", { status: 200 }));
+  for (const path of ["/darek#WyJqYW5hIiwiaGVzbG8iXQ", "/darek", "/darek/", "//darek#x", "/DAREK#x", "/d%61rek#x"]) {
+    const req = { url: APP_ORIGIN + path, mode: "navigate", destination: "document", headers: { Accept: "text/html" } };
+    assert.equal(classifySwRequest({ ...req, appOrigin: APP_ORIGIN }), "network-only", path);
+    assert.equal((await harness.dispatchFetch(req)).respondWithCalled, false, path);
+  }
+});

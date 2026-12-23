@@ -4,11 +4,16 @@ export interface Release {
   items: string[];
 }
 
-export const APP_VERSION = "1.7.0";
-export const BUILD_NUMBER = "18";
+export const APP_VERSION = "1.8.0";
+export const BUILD_NUMBER = "19";
 export const IS_BETA = APP_VERSION.startsWith("0.");
 
 export const RELEASES: Release[] = [
+  {
+    version: "1.8.0",
+    date: "2026-12-24",
+    items: ["Průvodce: v Nastavení najdeš krátké představení toho, co Knihotéka umí."],
+  },
   {
     version: "1.7.0",
     date: "2026-12-23",

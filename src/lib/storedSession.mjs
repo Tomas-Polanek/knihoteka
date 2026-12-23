@@ -7,10 +7,20 @@
  * @returns {string | null}
  */
 export function readStoredUserId(storage, storageKey) {
+  return readStoredUser(storage, storageKey)?.id ?? null;
+}
+
+/**
+ * Totéž i s e-mailem, podle kterého jde poznat jiný účet.
+ * @param {{ getItem: (k: string) => string | null } | null | undefined} storage
+ * @param {string} storageKey
+ * @returns {{ id: string; email: string } | null}
+ */
+export function readStoredUser(storage, storageKey) {
   try {
     const session = JSON.parse(storage?.getItem(storageKey) ?? "null");
-    const id = session?.refresh_token ? session.user?.id : null;
-    return typeof id === "string" && id ? id : null;
+    const { id, email } = (session?.refresh_token && session.user) || {};
+    return typeof id === "string" && id ? { id, email: String(email ?? "").toLowerCase() } : null;
   } catch {
     return null;
   }

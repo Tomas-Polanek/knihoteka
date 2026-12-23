@@ -174,6 +174,14 @@ function isForbiddenRequest(request, appOrigin) {
     return true;
   }
 
+  // Adresa z kartičky nese za `#` přihlašovací údaje a s požadavkem by se uložila i s nimi.
+  if (
+    parsed.origin === appOrigin &&
+    (matchesPrefix(lowerPath, "/darek/") || matchesPrefix(decodedLowerPath, "/darek/"))
+  ) {
+    return true;
+  }
+
   if (
     parsed.origin === appOrigin &&
     (lowerPath === "/sw.js" || decodedLowerPath === "/sw.js")

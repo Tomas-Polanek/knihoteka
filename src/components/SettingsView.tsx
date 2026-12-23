@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   ArrowDown,
   ArrowUp,
@@ -14,6 +15,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { Gift, loadGift } from "@/lib/gift";
 import { loadBackupRows, loadLibraryRows } from "@/lib/libraryData";
 import { supabase, getMyUserId } from "@/lib/supabase";
 import { buildCsvExport, buildJsonBackup } from "@/lib/exportLibrary.mjs";
@@ -36,6 +38,11 @@ import { Select } from "./Select";
 import { ImportScreen } from "./ImportScreen";
 import { RestoreScreen } from "./RestoreScreen";
 import { FeedbackListScreen } from "./FeedbackView";
+import { LetterModal } from "./LetterModal";
+
+const GiftPrepareScreen = dynamic(() =>
+  import("./GiftPrepareScreen").then((m) => m.GiftPrepareScreen)
+);
 
 type SubScreen =
   | { type: "root" }
@@ -47,6 +54,7 @@ type SubScreen =
   | { type: "userDetail"; user: AdminUser; isLastAdmin: boolean }
   | { type: "userPassword"; user: AdminUser }
   | { type: "feedback" }
+  | { type: "gift" }
   | { type: "changelog" };
 
 export function SettingsView({
@@ -59,6 +67,7 @@ export function SettingsView({
   accent,
   onChangeAccent,
   onOpenFeedback,
+  onOpenTutorial,
 }: {
   profile: Profile | null;
   profileError: string | null;
@@ -69,12 +78,33 @@ export function SettingsView({
   accent: AccentOption;
   onChangeAccent: (a: AccentOption) => void;
   onOpenFeedback: () => void;
+  onOpenTutorial: () => void;
 }) {
   const [sub, setSub] = useState<SubScreen>({ type: "root" });
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const [exporting, setExporting] = useState<"json" | "csv" | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+
+  const [gift, setGift] = useState<Gift | null>(null);
+  const [showLetter, setShowLetter] = useState(false);
+  const userId = profile?.user_id;
+
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    loadGift(userId)
+      .then((g) => {
+        // Nerozbalený dárek by nabídka prozradila.
+        if (active) setGift(g?.opened_at ? g : null);
+      })
+      .catch(() => {
+        // Bez spojení nebo bez tabulky se dopis jen nenabídne.
+      });
+    return () => {
+      active = false;
+    };
+  }, [userId]);
 
   async function handleExport(kind: "json" | "csv") {
     if (exporting) return;
@@ -200,6 +230,10 @@ export function SettingsView({
         onBack={() => setSub({ type: "root" })}
       />
     );
+  }
+
+  if (sub.type === "gift" && profile?.role === "admin") {
+    return <GiftPrepareScreen onBack={() => setSub({ type: "root" })} />;
   }
 
   if (sub.type === "changelog") {
@@ -358,6 +392,14 @@ export function SettingsView({
               <span>Uživatelé</span>
               <ChevronRight size={18} className="chevron-icon" />
             </button>
+            <button
+              type="button"
+              className="ios-row ios-button-row space-between"
+              onClick={() => setSub({ type: "gift" })}
+            >
+              <span>Připravit dárek</span>
+              <ChevronRight size={18} className="chevron-icon" />
+            </button>
           </div>
         </div>
       )}
@@ -404,6 +446,24 @@ export function SettingsView({
             <span>Co je nového</span>
             <ChevronRight size={18} className="chevron-icon" />
           </button>
+          <button
+            type="button"
+            className="ios-row ios-button-row space-between"
+            onClick={onOpenTutorial}
+          >
+            <span>Jak Knihotéka funguje</span>
+            <ChevronRight size={18} className="chevron-icon" />
+          </button>
+          {gift && (
+            <button
+              type="button"
+              className="ios-row ios-button-row space-between"
+              onClick={() => setShowLetter(true)}
+            >
+              <span>Přečíst dopis znovu</span>
+              <ChevronRight size={18} className="chevron-icon" />
+            </button>
+          )}
           <a
             className="ios-row ios-button-row space-between"
             href="https://github.com/Tomas-Polanek/knihoteka"
@@ -431,6 +491,8 @@ export function SettingsView({
         </div>
         {signOutError && <div className="ios-section-footer error-text">{signOutError}</div>}
       </div>
+
+      {gift && showLetter && <LetterModal gift={gift} onClose={() => setShowLetter(false)} />}
 
       {confirmSignOut && (
         <div className="modal-backdrop" onClick={() => setConfirmSignOut(false)}>

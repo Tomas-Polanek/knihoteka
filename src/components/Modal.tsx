@@ -30,7 +30,7 @@ interface DialogProps {
   children: (ids: { titleId: string; requestClose: () => boolean }) => React.ReactNode;
 }
 
-function Dialog({
+export function Dialog({
   role = "dialog",
   className = "modal-sheet",
   backdropClassName = "",

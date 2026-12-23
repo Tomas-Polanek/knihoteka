@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { readStoredUserId } from "./storedSession.mjs";
+import { readStoredUser, readStoredUserId } from "./storedSession.mjs";
 
 export const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "";
 export const SUPABASE_KEY =
@@ -44,6 +44,25 @@ export function getStoredUserId(): string | null {
   return typeof window === "undefined"
     ? null
     : readStoredUserId(window.localStorage, AUTH_STORAGE_KEY);
+}
+
+/** Uložené přihlášení i s e-mailem, aby šlo poznat, že kartička patří jinému účtu. */
+export function getStoredUser(): { id: string; email: string } | null {
+  return typeof window === "undefined"
+    ? null
+    : readStoredUser(window.localStorage, AUTH_STORAGE_KEY);
+}
+
+/** Oddělené přihlášení jen v paměti, přihlášení v aplikaci se ho netýká. */
+export function createTemporaryClient() {
+  return createClient(CLIENT_URL, SUPABASE_KEY || "unconfigured-publishable-key", {
+    auth: {
+      storageKey: "knihoteka-docasne",
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
 }
 
 /**

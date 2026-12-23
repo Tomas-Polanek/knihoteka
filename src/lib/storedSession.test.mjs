@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createClient } from "@supabase/supabase-js";
-import { readStoredUserId } from "./storedSession.mjs";
+import { readStoredUser, readStoredUserId } from "./storedSession.mjs";
 
 const KEY = "sb-test-auth-token";
 
@@ -51,4 +51,11 @@ test("odmítnutý refresh token přihlášení smaže, takže uživatel zůstane
   const { data } = await client.auth.getSession();
   assert.equal(data.session, null);
   assert.equal(readStoredUserId(storage, KEY), null);
+});
+
+test("readStoredUser vrátí i e-mail malými písmeny, bez něj prázdný", () => {
+  const stored = (user) => memoryStorage({ [KEY]: JSON.stringify({ refresh_token: "r", user }) });
+  assert.deepEqual(readStoredUser(stored({ id: "u1", email: "Jana@X.cz" }), KEY), { id: "u1", email: "jana@x.cz" });
+  assert.deepEqual(readStoredUser(stored({ id: "u1" }), KEY), { id: "u1", email: "" });
+  assert.equal(readStoredUser(stored({ email: "jana@x.cz" }), KEY), null);
 });

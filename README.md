@@ -31,6 +31,7 @@ Knižní obdoba [Filmotéky](https://github.com/Tomas-Polanek/filmoteka): zaznam
 - **Detail knihy a průběh čtení:** stav (*Rozečteno / Dočteno / Odloženo*), průběh ve stranách i procentech s rychlými kroky (`+10`, `+25`), datum dočtení s přesností na den / měsíc / rok, hodnocení 1–10, vlastní místa čtení (*Kindle, Domácí knihovna…*), poznámky, opakovaná čtení a stav dílů série.
 - **Právě čtu, série a roční cíl:** rozečtené knihy nahoře v Knihovně s posunem postupu jedním klepnutím, přehled sérií s dílem, který je na řadě, a cíl na rok v Kalendáři.
 - **Citáty a poznámky:** u knihy ručně nebo z Kindle, včetně strany či pozice.
+- **Průvodce aplikací:** šest karet s tím, co Knihotéka umí; znovu jde pustit v Nastavení.
 - **Vlastní obálky:** vyfocení/nahrání vlastní obálky s klientskou kompresí do Supabase Storage (bucket `covers` s RLS), nebo výběr ostřejší obálky online přímo z detailu knihy.
 - **Kalendář, časová osa a roční statistiky:** měsíční kalendář s miniaturami obálek, časová osa dočtených knih a přehled počtu knih, přečtených stran a průměrného hodnocení za rok i celkem.
 - **Import z Kindle a Goodreads:** lokální import z **Goodreads CSV**, **Amazon Kindle GDPR CSV** i **`My Clippings.txt`** s automatickou detekcí duplicit a doplněním obálek i metadat.
@@ -85,6 +86,7 @@ Struktura:
    - `0006_save_books.sql` (funkce `save_books()`: kniha i čtení v jedné transakci; bez ní nejde přidat knihu ani čtení)
    - `0007_book_feedback.sql` (zpětná vazba uživatelů, oddělená od Filmotéky)
    - `0008_quotes_goals.sql` (citáty, poznámky a roční cíle)
+   - `0009_gifts.sql` (doplňková tabulka; aplikace funguje i bez ní)
 2. Pokud sdílíš projekt s Filmotékou, účty i Edge Function `admin` už fungují automaticky.
 
 ---
@@ -96,7 +98,7 @@ Vyžaduje Node.js 20+, testy Node.js 22.18+.
 ```bash
 cp .env.example .env.local   # vyplň NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, CRON_SECRET, volitelně GOOGLE_BOOKS_API_KEY a HARDCOVER_API_TOKEN
 npm install
-npm test                     # 113 offline testů (adaptéry, logika, SW, PGlite RLS + Storage)
+npm test                     # 247 offline testů (adaptéry, logika, SW, PGlite RLS + Storage)
 npm run dev                  # spustí na http://localhost:3000
 ```
 
