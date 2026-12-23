@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   ArrowUpDown,
   Bookmark,
-  BookOpen,
   ChevronRight,
   LayoutGrid,
   List,
@@ -41,6 +40,7 @@ import { getNav, useNavEntry } from "@/lib/nav";
 import { useRememberedState } from "@/lib/useRememberedState";
 import { AddBookModal } from "./AddBookModal";
 import { BookDetailView } from "./BookDetailView";
+import { Owl } from "./Owl";
 import { ReadingNow } from "./ReadingNow";
 import { SeriesList } from "./SeriesList";
 
@@ -313,6 +313,40 @@ export function LibraryView({
         </div>
 
         <div className="toolbar-actions">
+          <button
+            type="button"
+            className="primary-action-btn"
+            aria-label="Přidat knihu"
+            onClick={() => setAdding(true)}
+          >
+            <Plus size={19} />
+            <span className="hide-on-mobile">Přidat knihu</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="controls-bar">
+        <div className="search-bar">
+          <Search size={17} className="search-icon" />
+          <input
+            type="text"
+            aria-label="Hledat v knihách"
+            placeholder="Hledat"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && (
+            <button
+              type="button"
+              className="clear-btn"
+              onClick={() => setSearch("")}
+              aria-label="Vymazat hledání"
+            >
+              <X size={16} />
+            </button>
+          )}
+        </div>
+        <div className="toolbar-actions">
           <div className="view-toggle" role="group" aria-label="Zobrazení">
             <button
               type="button"
@@ -346,82 +380,30 @@ export function LibraryView({
               ariaLabel="Řadit podle"
             />
           </div>
-
-          <button
-            type="button"
-            className="primary-action-btn"
-            aria-label="Přidat knihu"
-            onClick={() => setAdding(true)}
-          >
-            <Plus size={19} />
-            <span className="hide-on-mobile">Přidat knihu</span>
-          </button>
         </div>
       </div>
 
-      <div className="controls-bar">
-        <div className="search-bar">
-          <Search size={17} className="search-icon" />
-          <input
-            type="text"
-            aria-label="Hledat v knihách"
-            placeholder="Hledat podle názvu, autora, série nebo ISBN…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button
-              type="button"
-              className="clear-btn"
-              onClick={() => setSearch("")}
-              aria-label="Vymazat hledání"
-            >
-              <X size={16} />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {mode === "library" && (
-        <div className="segmented-control library-filter-segments" style={{ marginBottom: allTags.length > 0 ? 10 : 18 }}>
-          {FILTER_OPTIONS.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={filter === id}
-              className={`segment-btn ${filter === id ? "active" : ""}`}
-              onClick={() => setFilter(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {allTags.length > 0 && (
-        <div
-          style={{
-            display: "flex",
-            gap: 6,
-            overflowX: "auto",
-            paddingBottom: 4,
-            marginBottom: 14,
-          }}
-        >
-          <button
-            type="button"
-            aria-pressed={selectedTag === null}
-            className="secondary-pill-btn tag-filter-btn"
-            onClick={() => setSelectedTag(null)}
-          >
-            Všechny štítky
-          </button>
+      {(mode === "library" || allTags.length > 0) && (
+        <div className="filter-chips" role="group" aria-label="Filtry">
+          {mode === "library" &&
+            FILTER_OPTIONS.map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={filter === id}
+                className="filter-chip"
+                onClick={() => setFilter(id)}
+              >
+                {label}
+              </button>
+            ))}
+          {mode === "library" && allTags.length > 0 && <span className="filter-chips-divider" />}
           {allTags.map(({ tag, count }) => (
             <button
               key={tag}
               type="button"
               aria-pressed={selectedTag === tag}
-              className="secondary-pill-btn tag-filter-btn"
+              className="filter-chip tag-filter-btn"
               onClick={() => setSelectedTag(selectedTag === tag ? null : tag)}
             >
               #{tag} ({count})
@@ -453,7 +435,7 @@ export function LibraryView({
 
       {loaded && !error && shown.length === 0 && (
         <div className="empty-state">
-          <BookOpen size={44} className="secondary-text" />
+          <Owl />
           <h3>
             {listBooks.length > 0
               ? "Žádná kniha neodpovídá filtru"
@@ -522,31 +504,11 @@ export function LibraryView({
                   author={b.authors?.[0]}
                   size="card"
                 />
-                <div className="poster-badges-top">
-                  {b.summary.is_reading ? (
-                    <span className="poster-badge reading">
-                      {b.summary.current_pct != null ? `Čtu · ${b.summary.current_pct} %` : "Čtu"}
-                    </span>
-                  ) : b.summary.is_abandoned ? (
-                    <span className="poster-badge abandoned">Odloženo</span>
-                  ) : b.summary.finished_count > 1 ? (
-                    <span className="poster-badge count">×{b.summary.finished_count}</span>
-                  ) : null}
-
-                  {b.summary.avg_rating != null && (
-                    <span className="poster-badge rating">
-                      ★ {b.summary.avg_rating.toString().replace(".", ",")}
-                    </span>
-                  )}
-                </div>
-
-                {b.summary.is_reading && b.summary.current_pct != null && (
-                  <div className="poster-progress-bar" aria-hidden="true">
-                    <div
-                      className="poster-progress-fill"
-                      style={{ width: `${b.summary.current_pct}%` }}
-                    />
-                  </div>
+                {b.summary.is_reading && (
+                  <span className="poster-ribbon">
+                    <span className="sr-only">Čtu · </span>
+                    {b.summary.current_pct != null ? `${b.summary.current_pct} %` : "Čtu"}
+                  </span>
                 )}
               </div>
 
@@ -559,6 +521,20 @@ export function LibraryView({
                       : `str. ${b.summary.current_page}`
                     : b.authors?.join(", ") || b.publish_year || formatLabel(b.format)}
                 </div>
+                {(b.summary.avg_rating != null || b.summary.finished_count > 1 || b.summary.is_abandoned) && (
+                  <div className="poster-card-facts">
+                    {b.summary.avg_rating != null && (
+                      <span className="poster-card-rating">
+                        ★ {b.summary.avg_rating.toString().replace(".", ",")}
+                      </span>
+                    )}
+                    {b.summary.is_abandoned ? (
+                      <span>Odloženo</span>
+                    ) : b.summary.finished_count > 1 ? (
+                      <span>{b.summary.finished_count}× přečteno</span>
+                    ) : null}
+                  </div>
+                )}
               </div>
             </button>
           ))}

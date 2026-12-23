@@ -308,7 +308,7 @@ export function SettingsView({
                   key={a.id}
                   type="button"
                   className="swatch-btn"
-                  style={{ backgroundColor: a.hex }}
+                  style={{ background: a.night ? `linear-gradient(135deg, ${a.hex} 50%, ${a.night} 50%)` : a.hex }}
                   onClick={() => onChangeAccent(a.id)}
                   aria-label={a.label}
                   title={a.label}

@@ -167,6 +167,7 @@ export function todayIsoString(): string {
 
 export type ThemeOption = "system" | "light" | "dark";
 export type AccentOption =
+  | "owl"
   | "blue"
   | "purple"
   | "pink"
@@ -176,7 +177,9 @@ export type AccentOption =
   | "green"
   | "teal";
 
-export const ACCENTS: { id: AccentOption; label: string; hex: string }[] = [
+/** `night` je odstín pro tmavý režim, bez něj platí `hex` v obou. */
+export const ACCENTS: { id: AccentOption; label: string; hex: string; night?: string }[] = [
+  { id: "owl", label: "Sova", hex: "#2f4590", night: "#ffc04d" },
   { id: "blue", label: "Modrá", hex: "#007aff" },
   { id: "purple", label: "Fialová", hex: "#af52de" },
   { id: "pink", label: "Růžová", hex: "#ff2d55" },

@@ -119,7 +119,7 @@ function ReadingNowCard({
           coverUrl={book.cover_url}
           title={book.title}
           author={book.authors?.[0]}
-          size="thumb"
+          size="reading"
         />
         <span className="media-info">
           <span className="media-title">{book.title}</span>

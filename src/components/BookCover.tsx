@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { BookOpen } from "lucide-react";
 
 /**
  * Zvýší rozlišení externích náhledů obálek pro velké karty a detail:
@@ -34,6 +33,22 @@ function upgradeCoverUrl(rawUrl: string, wantHighRes: boolean): string {
   return rawUrl;
 }
 
+/** Barvy obálky knihy bez obrázku: podklad a písmo. Kniha má podle názvu pořád stejnou. */
+const MADE_COVERS = [
+  ["#26356f", "#ffdf9e"],
+  ["#b8391f", "#fff1d6"],
+  ["#f0ad3a", "#141d45"],
+  ["#1f5b4f", "#f7e7c1"],
+  ["#5a2c50", "#ffd9b8"],
+  ["#3f6fa3", "#fff6e3"],
+];
+
+function coverColors(title: string) {
+  let hash = 2166136261;
+  for (const ch of title) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return MADE_COVERS[(hash >>> 8) % MADE_COVERS.length];
+}
+
 export function BookCover({
   coverUrl,
   title,
@@ -44,10 +59,10 @@ export function BookCover({
   coverUrl: string | null | undefined;
   title: string;
   author?: string | null;
-  size?: "mini" | "thumb" | "card" | "detail";
+  size?: "mini" | "thumb" | "reading" | "card" | "detail";
   className?: string;
 }) {
-  const wantHighRes = size === "card" || size === "detail";
+  const wantHighRes = size === "reading" || size === "card" || size === "detail";
   const preferredUrl = useMemo(
     () => (coverUrl ? upgradeCoverUrl(coverUrl, wantHighRes) : null),
     [coverUrl, wantHighRes]
@@ -63,12 +78,14 @@ export function BookCover({
 
   const dims =
     size === "mini"
-      ? { width: 36, height: 54, borderRadius: 6 }
+      ? { width: 36, height: 54, borderRadius: "2px 4px 4px 2px" }
       : size === "thumb"
-      ? { width: 48, height: 72, borderRadius: 8 }
+      ? { width: 48, height: 72, borderRadius: "2px 5px 5px 2px" }
+      : size === "reading"
+      ? { width: 84, height: 126, borderRadius: "3px 7px 7px 3px" }
       : size === "detail"
-      ? { width: 132, height: 198, borderRadius: 14 }
-      : { width: "100%", aspectRatio: "2 / 3", borderRadius: 14 };
+      ? { width: 132, height: 198, borderRadius: "3px 8px 8px 3px" }
+      : { width: "100%", aspectRatio: "2 / 3", borderRadius: "3px 7px 7px 3px" };
 
   function handleFallbackOrFail() {
     if (coverUrl && activeSrc && activeSrc !== coverUrl) {
@@ -81,7 +98,7 @@ export function BookCover({
   if (activeSrc && !failed) {
     return (
       <div
-        className={className || undefined}
+        className={`book-cover ${className}`}
         style={{
           ...dims,
           overflow: "hidden",
@@ -114,56 +131,28 @@ export function BookCover({
     );
   }
 
+  const small = size === "mini" || size === "thumb";
+  const [bg, ink] = coverColors(title);
   return (
     <div
-      className={className || undefined}
-      style={{
-        ...dims,
-        flexShrink: 0,
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: size === "mini" ? 2 : size === "thumb" ? 4 : 12,
-        textAlign: "center",
-        gap: 6,
-        background:
-          "linear-gradient(155deg, color-mix(in srgb, var(--accent) 32%, var(--bg)) 0%, color-mix(in srgb, var(--accent) 12%, var(--bg)) 100%)",
-        border: "1px solid var(--glass-border)",
-        boxShadow: "var(--poster-shadow)",
-        color: "var(--text)",
-      }}
+      className={`book-cover made-cover ${small ? "small" : size} ${className}`}
+      style={
+        {
+          ...dims,
+          flexShrink: 0,
+          padding: small ? 2 : size === "reading" ? "14px 8px 10px 12px" : "42px 10px 12px 15px",
+          fontSize: size === "mini" ? 17 : 24,
+          "--cover-bg": bg,
+          "--cover-ink": ink,
+        } as unknown as React.CSSProperties
+      }
     >
-      <BookOpen size={size === "mini" ? 14 : size === "thumb" ? 18 : 28} style={{ opacity: 0.7 }} />
-      {size !== "thumb" && size !== "mini" && (
+      {small ? (
+        <span aria-hidden="true">{title.trim().charAt(0).toUpperCase()}</span>
+      ) : (
         <>
-          <div
-            style={{
-              fontSize: 13,
-              fontWeight: 700,
-              lineHeight: 1.25,
-              display: "-webkit-box",
-              WebkitLineClamp: 3,
-              WebkitBoxOrient: "vertical",
-              overflow: "hidden",
-            }}
-          >
-            {title}
-          </div>
-          {author && (
-            <div
-              style={{
-                fontSize: 11,
-                color: "var(--text-secondary)",
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                maxWidth: "100%",
-              }}
-            >
-              {author}
-            </div>
-          )}
+          <div className="made-cover-title">{title}</div>
+          {author && <div className="made-cover-author">{author}</div>}
         </>
       )}
     </div>

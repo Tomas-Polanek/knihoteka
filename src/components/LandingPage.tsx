@@ -198,11 +198,11 @@ export function LandingPage() {
         <section className="landing-hero">
           <div className="landing-badge">
             <ShieldCheck size={14} />
-            <span>Soukromý čtenářský deník • Open-source (MIT)</span>
+            <span>Soukromý čtenářský deník, open source (MIT)</span>
           </div>
 
           <h1 className="landing-title">
-            Tvůj osobní čtenářský deník <span className="landing-title-accent">a seznam Chci číst</span>
+            Tvůj osobní čtenářský deník a seznam Chci číst
           </h1>
 
           <p className="landing-subtitle">

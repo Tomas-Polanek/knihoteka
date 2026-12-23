@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Bookmark, BookOpen, Calendar, MessageSquare, Settings, Sparkles, UserCheck } from "lucide-react";
 import { getStoredUserId, isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { DEFAULT_PLACES, Profile, roleLabel } from "@/lib/account";
-import { accentTextOnLight } from "@/lib/accentText.mjs";
+import { accentTextOnLight, textOnAccent } from "@/lib/accentText.mjs";
 import { getNav, useNavEntry } from "@/lib/nav";
 import { ACCENTS, AccentOption, formatDayCzech, ThemeOption } from "@/lib/models";
 import { APP_VERSION, IS_BETA, RELEASES } from "@/lib/changelog";
@@ -63,7 +63,7 @@ export default function HomePage() {
   const { tab } = useNavEntry();
 
   const [theme, setTheme] = useState<ThemeOption>("system");
-  const [accent, setAccent] = useState<AccentOption>("blue");
+  const [accent, setAccent] = useState<AccentOption>("owl");
   const [showWhatsNew, setShowWhatsNew] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
   const [feedbackPage, setFeedbackPage] = useState<FeedbackPage | null>(null);
@@ -73,7 +73,10 @@ export default function HomePage() {
     if (storedTheme === "system" || storedTheme === "light" || storedTheme === "dark") {
       setTheme(storedTheme);
     }
-    const storedAccent = localStorage.getItem("accent") as AccentOption | null;
+    // Modrá se dřív ukládala sama jako výchozí, proto ji pod starým klíčem nebereme jako volbu.
+    const oldAccent = localStorage.getItem("accent");
+    const storedAccent = (localStorage.getItem("knihoteka_accent") ??
+      (oldAccent === "blue" ? null : oldAccent)) as AccentOption | null;
     if (storedAccent && ACCENTS.some((a) => a.id === storedAccent)) {
       setAccent(storedAccent);
     }
@@ -91,9 +94,14 @@ export default function HomePage() {
 
   useEffect(() => {
     const found = ACCENTS.find((a) => a.id === accent) ?? ACCENTS[0];
-    document.documentElement.style.setProperty("--accent", found.hex);
-    document.documentElement.style.setProperty("--accent-on-light", accentTextOnLight(found.hex));
-    localStorage.setItem("accent", accent);
+    const night = found.night ?? found.hex;
+    const { style } = document.documentElement;
+    style.setProperty("--accent-day", found.hex);
+    style.setProperty("--accent-night", night);
+    style.setProperty("--on-accent-day", textOnAccent(found.hex));
+    style.setProperty("--on-accent-night", textOnAccent(night));
+    style.setProperty("--accent-on-light", accentTextOnLight(found.hex));
+    localStorage.setItem("knihoteka_accent", accent);
   }, [accent]);
 
   useEffect(() => {
@@ -209,8 +217,6 @@ export default function HomePage() {
 
   return (
     <div className="app-layout">
-      <div className="cinema-ambient-bg" aria-hidden="true" />
-
       <aside className="desktop-sidebar">
         <div className="sidebar-brand" onClick={() => getNav().openTab("library")}>
           <span className="app-icon sidebar-logo">

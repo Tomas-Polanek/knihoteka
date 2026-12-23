@@ -1,5 +1,5 @@
 /** Nejhorší pozadí světlého režimu: podklad stránky pod štítkem zabarveným akcentem. */
-const LIGHT_BG = [0xe9, 0xed, 0xf6];
+const LIGHT_BG = [0xf3, 0xf5, 0xfa];
 const TINT = 0.2;
 const MIN_CONTRAST = 4.5;
 
@@ -25,6 +25,11 @@ const toHex = (rgb) => `#${rgb.map((v) => Math.round(v).toString(16).padStart(2,
 export function tintedLightBackground(accentHex) {
   const accent = parseHex(accentHex);
   return toHex(LIGHT_BG.map((v, i) => v * (1 - TINT) + accent[i] * TINT));
+}
+
+/** Barva textu na tlačítku v barvě akcentu: bílá, na světlých odstínech inkoustová. */
+export function textOnAccent(accentHex) {
+  return contrastRatio(accentHex, "#ffffff") >= 3 ? "#ffffff" : "#141d45";
 }
 
 /**
