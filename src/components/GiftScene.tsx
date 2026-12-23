@@ -4,13 +4,12 @@ import React, { useEffect, useRef, useState } from "react";
 import { BowKnot, BowLoop, BowTail, WrapDefs } from "./GiftArt";
 import "./gift.css";
 
-const STEPS = [
-  { hint: "Klepni na dárek", label: "Zabalený dárek. Rozvázat stuhu" },
-  { hint: "Stuha je dole, teď víko", label: "Dárek bez stuhy. Otevřít víko" },
-  { hint: "Je v něm obálka. Otevři ji", label: "Otevřený dárek s obálkou. Otevřít obálku" },
-];
-/** Jak dlouho se po klepnutí čeká, než jde klepnout znovu. Dvojklepnutí by krok přeskočilo. */
-const STEP_LOCK_MS = [450, 1500];
+/**
+ * Po klepnutí se dárek rozbalí sám: 1 rozvázaná stuha, 2 otevřené víko a obálka, 3 dopis.
+ * Čísla říkají, jak dlouho krok trvá, než začne další. Délky pohybů jsou v gift.css.
+ */
+const STEP_MS = [0, 3000, 5400];
+const STEP_MS_REDUCED = [0, 900, 1200];
 
 const CONFETTI_COLORS = ["#f7dc92", "#e8485c", "#7cc7f2", "#fff6e0", "#8bd3a0"];
 // Rozložení je pevné, náhoda by se lišila mezi serverem a prohlížečem.
@@ -32,7 +31,7 @@ const BULBS = Array.from({ length: 15 }, (_, i) => {
 });
 const BULB_COLORS = ["#ffd98a", "#ff8f8f", "#9fdcff"];
 
-/** Dárek, který se klepáním rozbalí až k dopisu. */
+/** Dárek, který se po jednom klepnutí pomalu rozbalí až k dopisu. */
 export function GiftScene({
   toName,
   fromName,
@@ -55,28 +54,26 @@ export function GiftScene({
   onFinish: () => void;
 }) {
   const [step, setStep] = useState(0);
-  const [waiting, setWaiting] = useState(false);
-  const lockedUntilRef = useRef(0);
+  const [stepDone, setStepDone] = useState(false);
   const letterRef = useRef<HTMLDivElement>(null);
   const opened = step === 3;
+  const blocked = Boolean(problem);
 
-  function advance() {
-    if (problem || Date.now() < lockedUntilRef.current) return;
-    if (step === 2 && !ready) {
-      setWaiting(true);
-      return;
-    }
-    lockedUntilRef.current = Date.now() + (STEP_LOCK_MS[step] ?? 0);
-    setStep(step + 1);
-  }
-
-  // Klepnutí na obálku, které předběhlo načtení dopisu, se dokončí samo.
   useEffect(() => {
-    if (waiting && ready) {
-      setWaiting(false);
-      setStep(3);
-    }
-  }, [waiting, ready]);
+    if (step !== 1 && step !== 2) return;
+    setStepDone(false);
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = setTimeout(() => setStepDone(true), (reduced ? STEP_MS_REDUCED : STEP_MS)[step]);
+    return () => clearTimeout(timer);
+  }, [step]);
+
+  // Obálka se neotevře, dokud není dopis načtený.
+  const waiting = step === 2 && stepDone && !ready;
+  useEffect(() => {
+    if (!stepDone || blocked || (step === 2 && !ready)) return;
+    setStepDone(false);
+    setStep(step + 1);
+  }, [step, stepDone, ready, blocked]);
 
   const onOpenedRef = useRef(onOpened);
   onOpenedRef.current = onOpened;
@@ -86,7 +83,7 @@ export function GiftScene({
     letterRef.current?.focus({ preventScroll: true });
   }, [opened]);
 
-  const hint = waiting ? "Ještě chvilku, dopis je na cestě…" : STEPS[step]?.hint;
+  const hint = waiting ? "Ještě chvilku, dopis je na cestě…" : step === 0 ? "Klepni na dárek" : null;
 
   return (
     <div className="gift-scene" data-step={step}>
@@ -97,7 +94,7 @@ export function GiftScene({
       </div>
 
       <p className="sr-only" aria-live="polite">
-        {opened ? "Obálka je otevřená, tady je dopis." : hint}
+        {opened ? "Obálka je otevřená, tady je dopis." : hint ?? "Dárek se rozbaluje."}
       </p>
 
       <div className="gift-stage" inert={opened}>
@@ -105,8 +102,11 @@ export function GiftScene({
         <button
           type="button"
           className="gift-box-btn"
-          aria-label={STEPS[step]?.label}
-          onClick={advance}
+          aria-label={step === 0 ? "Zabalený dárek. Rozbalit" : "Dárek se rozbaluje"}
+          aria-disabled={step > 0}
+          onClick={() => {
+            if (step === 0 && !blocked) setStep(1);
+          }}
         >
           <span className="gift-box" aria-hidden="true">
             <span className="gift-layer gift-glow" />
@@ -121,8 +121,8 @@ export function GiftScene({
             )}
           </span>
           {!problem && (
-            <span className="gift-hint" key={hint} aria-hidden="true">
-              {hint}
+            <span className={`gift-hint ${hint ? "" : "hidden"}`} key={hint} aria-hidden="true">
+              {hint ?? "Klepni na dárek"}
             </span>
           )}
         </button>

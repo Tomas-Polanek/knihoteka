@@ -194,6 +194,10 @@
   overflow: visible;
 }
 
+.gift-hint.hidden {
+  visibility: hidden;
+}
+
 .gift-hint {
   margin-top: 14px;
   padding: 11px 20px;
@@ -235,33 +239,9 @@
   }
 }
 
-/* 1. klepnutí: mašle se rozpadne a stuha sjede */
-.gift-bow,
-.gift-band,
-.gift-lid-band {
-  transition: transform 0.75s var(--gift-out), opacity 0.5s 0.15s ease;
-}
-
+/* 1. stuha: mašle se napne, smyčky proklouznou uzlem a stuha sjede dolů */
 .gift-bow {
   transform-origin: 50% 32%;
-}
-
-.gift-scene:not([data-step="0"]) .gift-bow {
-  opacity: 0;
-}
-
-.gift-scene:not([data-step="0"]) .gift-bow.left {
-  transform: translate(-34%, 34%) rotate(-58deg);
-}
-
-.gift-scene:not([data-step="0"]) .gift-bow.right {
-  transform: translate(34%, 34%) rotate(58deg);
-}
-
-.gift-scene:not([data-step="0"]) .gift-bow.knot {
-  transform: translateY(-14%) scale(0.8);
-  opacity: 0;
-  transition-delay: 0s;
 }
 
 .gift-band,
@@ -269,20 +249,120 @@
   transform-origin: 50% 92%;
 }
 
-.gift-scene:not([data-step="0"]) :is(.gift-band, .gift-lid-band) {
-  transform: translateY(9%) scaleY(0.55);
+.gift-scene:not([data-step="0"]) :is(.gift-bow, .gift-band, .gift-lid-band) {
   opacity: 0;
 }
 
-/* 2. klepnutí: víko odletí, rozsvítí se a obálka vystoupá */
+.gift-scene:not([data-step="0"]) .gift-bow.left {
+  --side: -1;
+  animation: gift-untie 2.9s linear both;
+}
+
+.gift-scene:not([data-step="0"]) .gift-bow.right {
+  --side: 1;
+  animation: gift-untie 2.9s 0.12s linear both;
+}
+
+.gift-scene:not([data-step="0"]) .gift-bow.knot {
+  animation: gift-knot 1.9s linear both;
+}
+
+.gift-scene:not([data-step="0"]) :is(.gift-band, .gift-lid-band) {
+  animation: gift-band 1.5s 1.6s cubic-bezier(0.55, 0, 0.75, 0.4) both;
+}
+
+@keyframes gift-untie {
+  0% {
+    opacity: 1;
+    transform: none;
+    animation-timing-function: ease-in-out;
+  }
+  18% {
+    transform: scale(1.09, 0.95);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
+  }
+  55% {
+    opacity: 1;
+    transform: rotate(calc(var(--side) * 16deg)) scale(0.62, 0.8);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--side) * 26%), 52%) rotate(calc(var(--side) * 74deg)) scale(0.5, 0.86);
+  }
+}
+
+@keyframes gift-knot {
+  0%,
+  18% {
+    opacity: 1;
+    transform: none;
+  }
+  26% {
+    transform: scale(0.86);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.1, 0.7);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(6%) scale(1.3, 0.3);
+  }
+}
+
+@keyframes gift-band {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(8%) scaleY(0.2);
+  }
+}
+
+/* 2. víko: nadzvedne se, ze škvíry se rozsvítí, pak sklouzne stranou a vystoupá obálka */
 .gift-lid {
   transform-origin: 12% 48%;
-  transition: transform 0.9s var(--gift-out), opacity 0.45s 0.3s ease;
 }
 
 .gift-scene:is([data-step="2"], [data-step="3"]) .gift-lid {
-  transform: translate(-46%, -52%) rotate(-38deg);
   opacity: 0;
+  animation: gift-lid 3.4s linear both;
+}
+
+@keyframes gift-lid {
+  0% {
+    opacity: 1;
+    transform: none;
+    animation-timing-function: ease-in-out;
+  }
+  14% {
+    transform: rotate(-1.6deg);
+    animation-timing-function: ease-in-out;
+  }
+  24% {
+    transform: rotate(-0.4deg);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1);
+  }
+  58% {
+    transform: translateY(-9%) rotate(-7deg);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.6, 1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-46%, -44%) rotate(-40deg);
+  }
 }
 
 .gift-glow {
@@ -292,7 +372,7 @@
   background: radial-gradient(circle at 50% 50%, rgba(255, 226, 150, 0.85) 0%, rgba(255, 196, 92, 0.32) 32%, transparent 66%);
   opacity: 0.16;
   transform: scale(0.8);
-  transition: opacity 0.7s ease, transform 0.9s var(--gift-out);
+  transition: opacity 2.6s 0.5s ease-in-out, transform 2.8s 0.5s ease-in-out;
 }
 
 .gift-rays {
@@ -303,7 +383,7 @@
   -webkit-mask: radial-gradient(closest-side, #000 12%, transparent 82%);
   mask: radial-gradient(closest-side, #000 12%, transparent 82%);
   opacity: 0;
-  transition: opacity 0.8s 0.1s ease;
+  transition: opacity 1.8s 1.9s ease;
 }
 
 .gift-scene[data-step="2"] .gift-glow {
@@ -320,7 +400,7 @@
   opacity: 0;
   transform: translateY(2%) scale(0.92);
   transform-origin: 50% 65%;
-  transition: transform 1.15s 0.22s cubic-bezier(0.3, 1.25, 0.5, 1), opacity 0.2s 0.15s ease;
+  transition: transform 2.3s 2.3s cubic-bezier(0.35, 0, 0.25, 1), opacity 0.3s 1.2s ease;
 }
 
 .gift-scene:is([data-step="2"], [data-step="3"]) .gift-envelope {
@@ -330,7 +410,7 @@
 
 .gift-flap {
   transform-origin: 50% 49.4%;
-  transition: transform 0.4s ease-in-out;
+  transition: transform 1s ease-in-out;
 }
 
 .gift-confetti {
@@ -347,7 +427,7 @@
   border-radius: 2px;
   background: var(--c);
   opacity: 0;
-  animation: gift-confetti 2.4s var(--d) both;
+  animation: gift-confetti 3s calc(var(--d) + 2.2s) both;
 }
 
 .gift-confetti i:nth-child(3n) {
@@ -377,7 +457,7 @@
   }
 }
 
-/* 3. klepnutí: obálka se otevře a dopis se rozloží */
+/* 3. dopis: obálka se otevře a dopis se rozloží */
 .gift-scene[data-step="3"] .gift-flap {
   transform: perspective(600px) rotateX(170deg);
 }
@@ -385,7 +465,7 @@
 .gift-scene[data-step="3"] .gift-stage {
   opacity: 0;
   transform: translateY(5%) scale(0.96);
-  transition-delay: 0.4s;
+  transition-delay: 1s;
 }
 
 .gift-letter-wrap {
@@ -409,7 +489,7 @@
   scrollbar-color: rgba(90, 66, 30, 0.35) transparent;
   user-select: text;
   -webkit-user-select: text;
-  animation: gift-unfold 0.8s 0.38s var(--gift-out) both;
+  animation: gift-unfold 1.4s 0.9s var(--gift-out) both;
 }
 
 .gift-paper,
@@ -492,7 +572,7 @@
 .gift-cta {
   position: relative; /* nad stínem papíru */
   flex-shrink: 0;
-  animation: gift-rise 0.5s 0.95s var(--gift-out) backwards;
+  animation: gift-rise 0.6s 2.1s var(--gift-out) backwards;
 }
 
 .gift-cta:active,

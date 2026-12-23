@@ -400,7 +400,7 @@ function StepsFace() {
         <ol className="card-steps">
           <li>Otevři v telefonu fotoaparát.</li>
           <li>Namiř ho na kód vedle a klepni na odkaz.</li>
-          <li>Klepáním rozbal dárek.</li>
+          <li>Klepni na dárek a dívej se.</li>
         </ol>
       </div>
     </div>
