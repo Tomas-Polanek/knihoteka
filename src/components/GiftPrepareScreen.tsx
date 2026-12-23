@@ -327,16 +327,24 @@ export function GiftPrepareScreen({ onBack }: { onBack: () => void }) {
   );
 }
 
-function CoverFace({ toName, id = "cover" }: { toName: string; id?: string }) {
+/** Titulní strana. Při tisku (`wrap`) pokračuje papír i stuha doleva na zadní stranu. */
+function CoverFace({ toName, id = "cover", wrap = false }: { toName: string; id?: string; wrap?: boolean }) {
   const text = toName ? `Pro ${toName}` : "Pro tebe";
+  const paper = { x: wrap ? -285 : 0, width: wrap ? 570 : 285, height: 402 };
   return (
     <div className="card-face">
-      <svg className="card-art" viewBox="0 0 285 402" aria-hidden="true">
+      <svg
+        className={`card-art ${wrap ? "wrap" : ""}`}
+        viewBox={`${paper.x} 0 ${paper.width} 402`}
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
+      >
         <WrapDefs id={id} />
-        <rect width="285" height="402" fill={`url(#${id}-red)`} />
-        <rect width="285" height="402" fill={`url(#${id}-paper)`} />
+        <rect {...paper} fill={`url(#${id}-red)`} />
+        <rect {...paper} fill={`url(#${id}-paper)`} />
+        {wrap && <rect x="-161" width="37" height="402" fill={`url(#${id}-band)`} />}
         <rect x="124" width="37" height="402" fill={`url(#${id}-band)`} />
-        <rect y="140" width="285" height="37" fill={`url(#${id}-gold)`} />
+        <rect {...paper} y="140" height="37" fill={`url(#${id}-gold)`} />
         <g transform="translate(142.5 158)">
           <g transform="scale(1.35)">
             <BowTail id={id} />
@@ -416,12 +424,8 @@ function PrintSheet(card: Card & { showLogin: boolean }) {
         <CodeFace {...card} />
       </div>
       <div className="card-half">
-        <div className="card-face">
-          <div className="card-inside">
-            <h3 style={{ fontSize: "6cqw", color: "#8f7f63" }}>Knihotéka</h3>
-          </div>
-        </div>
-        <CoverFace toName={card.toName} id="print" />
+        <div className="card-face" />
+        <CoverFace toName={card.toName} id="print" wrap />
       </div>
     </div>,
     document.body
