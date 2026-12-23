@@ -721,7 +721,6 @@ export function BookDetailView({
 
       <div className="detail-hero-card">
         <div className="detail-backdrop book-hero">
-          <div className="detail-backdrop-gradient" />
         </div>
 
         <div className="detail-hero-body">

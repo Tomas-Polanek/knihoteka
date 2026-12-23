@@ -365,7 +365,7 @@ export function LibraryView({
           <input
             type="text"
             aria-label="Hledat v knihách"
-            placeholder="Hledat podle názvu, autora, série nebo ISBN…"
+            placeholder="Hledat knihu"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -383,7 +383,7 @@ export function LibraryView({
       </div>
 
       {mode === "library" && (
-        <div className="segmented-control library-filter-segments" style={{ marginBottom: allTags.length > 0 ? 10 : 18 }}>
+        <div className="segmented-control library-filter-segments" style={{ marginBottom: allTags.length > 0 ? 12 : 16 }}>
           {FILTER_OPTIONS.map(([id, label]) => (
             <button
               key={id}
@@ -402,10 +402,10 @@ export function LibraryView({
         <div
           style={{
             display: "flex",
-            gap: 6,
+            gap: 8,
             overflowX: "auto",
             paddingBottom: 4,
-            marginBottom: 14,
+            marginBottom: 16,
           }}
         >
           <button
@@ -522,24 +522,6 @@ export function LibraryView({
                   author={b.authors?.[0]}
                   size="card"
                 />
-                <div className="poster-badges-top">
-                  {b.summary.is_reading ? (
-                    <span className="poster-badge reading">
-                      {b.summary.current_pct != null ? `Čtu · ${b.summary.current_pct} %` : "Čtu"}
-                    </span>
-                  ) : b.summary.is_abandoned ? (
-                    <span className="poster-badge abandoned">Odloženo</span>
-                  ) : b.summary.finished_count > 1 ? (
-                    <span className="poster-badge count">×{b.summary.finished_count}</span>
-                  ) : null}
-
-                  {b.summary.avg_rating != null && (
-                    <span className="poster-badge rating">
-                      ★ {b.summary.avg_rating.toString().replace(".", ",")}
-                    </span>
-                  )}
-                </div>
-
                 {b.summary.is_reading && b.summary.current_pct != null && (
                   <div className="poster-progress-bar" aria-hidden="true">
                     <div
@@ -558,6 +540,22 @@ export function LibraryView({
                       ? `str. ${b.summary.current_page}/${b.pages}`
                       : `str. ${b.summary.current_page}`
                     : b.authors?.join(", ") || b.publish_year || formatLabel(b.format)}
+                </div>
+                <div className="poster-card-facts">
+                  {b.summary.avg_rating != null && (
+                    <span className="rating">
+                      ★ {b.summary.avg_rating.toString().replace(".", ",")}
+                    </span>
+                  )}
+                  {b.summary.is_reading ? (
+                    <span className="reading">
+                      {b.summary.current_pct != null ? `Čtu · ${b.summary.current_pct} %` : "Čtu"}
+                    </span>
+                  ) : b.summary.is_abandoned ? (
+                    <span>Odloženo</span>
+                  ) : b.summary.finished_count > 1 ? (
+                    <span>{b.summary.finished_count}× přečteno</span>
+                  ) : null}
                 </div>
               </div>
             </button>

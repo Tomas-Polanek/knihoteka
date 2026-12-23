@@ -172,7 +172,6 @@ export function AuthView({ onClose }: AuthViewProps = {}) {
 
   return (
     <div className="auth-page-wrapper">
-      <div className="cinema-ambient-bg" aria-hidden="true" />
       {cardContent}
       {forgottenModal}
     </div>

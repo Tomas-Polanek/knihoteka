@@ -504,7 +504,7 @@ export function TimelineView({
                         }}
                       >
                         {cnt > 0 && (
-                          <span style={{ fontSize: 10, fontWeight: 700, color: "var(--text)" }}>
+                          <span style={{ fontSize: 10, fontWeight: 600, color: "var(--text)" }}>
                             {cnt}
                           </span>
                         )}
