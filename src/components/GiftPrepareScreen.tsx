@@ -364,7 +364,7 @@ function CodeFace({ username, password, qr, showLogin }: Card & { showLogin: boo
   return (
     <div className="card-face">
       <div className="card-inside">
-        <h3>Naskenuj a rozbal</h3>
+        <h3>Krásné Vánoce</h3>
         <svg
           className="card-qr"
           viewBox={`0 0 ${qr.size} ${qr.size}`}
@@ -375,7 +375,6 @@ function CodeFace({ username, password, qr, showLogin }: Card & { showLogin: boo
           <rect width={qr.size} height={qr.size} fill="#fff" />
           <path d={qr.path} fill="#000" />
         </svg>
-        <p>Namiř na kód fotoaparát telefonu.</p>
         {showLogin && (
           <div className="card-login">
             <p>Kdyby se aplikace ptala na přihlášení:</p>
