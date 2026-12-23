@@ -5,10 +5,10 @@ import { BowKnot, BowLoop, BowTail, WrapDefs } from "./GiftArt";
 import "./gift.css";
 
 /**
- * Po klepnutí se dárek rozbalí sám: 1 rozvázaná stuha, 2 otevřené víko a obálka, 3 dopis.
- * Čísla říkají, jak dlouho krok trvá, než začne další. Délky pohybů jsou v gift.css.
+ * Po klepnutí se dárek rozbalí sám až k obálce: 1 rozvázaná stuha, 2 otevřené víko a obálka.
+ * Obálka čeká na druhé klepnutí, to otevře 3 dopis. Čísla říkají, jak dlouho krok trvá. Délky pohybů jsou v gift.css.
  */
-const STEP_MS = [0, 3000, 5400];
+const STEP_MS = [0, 3000, 4700];
 const STEP_MS_REDUCED = [0, 900, 1200];
 
 const CONFETTI_COLORS = ["#f7dc92", "#e8485c", "#7cc7f2", "#fff6e0", "#8bd3a0"];
@@ -31,7 +31,7 @@ const BULBS = Array.from({ length: 15 }, (_, i) => {
 });
 const BULB_COLORS = ["#ffd98a", "#ff8f8f", "#9fdcff"];
 
-/** Dárek, který se po jednom klepnutí pomalu rozbalí až k dopisu. */
+/** Dárek, který se po klepnutí pomalu rozbalí až k obálce. Dopis otevře klepnutí na ni. */
 export function GiftScene({
   toName,
   fromName,
@@ -55,6 +55,7 @@ export function GiftScene({
 }) {
   const [step, setStep] = useState(0);
   const [stepDone, setStepDone] = useState(false);
+  const [envelopeTapped, setEnvelopeTapped] = useState(false);
   const letterRef = useRef<HTMLDivElement>(null);
   const opened = step === 3;
   const blocked = Boolean(problem);
@@ -67,13 +68,14 @@ export function GiftScene({
     return () => clearTimeout(timer);
   }, [step]);
 
-  // Obálka se neotevře, dokud není dopis načtený.
-  const waiting = step === 2 && stepDone && !ready;
+  const envelopeOut = step === 2 && stepDone;
+  // Klepnutí na obálku, které předběhlo načtení dopisu, se dokončí samo.
+  const waiting = envelopeTapped && !ready;
   useEffect(() => {
-    if (!stepDone || blocked || (step === 2 && !ready)) return;
+    if (!stepDone || blocked || (step === 2 && !(envelopeTapped && ready))) return;
     setStepDone(false);
     setStep(step + 1);
-  }, [step, stepDone, ready, blocked]);
+  }, [step, stepDone, envelopeTapped, ready, blocked]);
 
   const onOpenedRef = useRef(onOpened);
   onOpenedRef.current = onOpened;
@@ -83,7 +85,13 @@ export function GiftScene({
     letterRef.current?.focus({ preventScroll: true });
   }, [opened]);
 
-  const hint = waiting ? "Ještě chvilku, dopis je na cestě…" : step === 0 ? "Klepni na dárek" : null;
+  const hint = waiting
+    ? "Ještě chvilku, dopis je na cestě…"
+    : step === 0
+      ? "Klepni na dárek"
+      : envelopeOut
+        ? "Klepni na obálku"
+        : null;
 
   return (
     <div className="gift-scene" data-step={step}>
@@ -102,10 +110,12 @@ export function GiftScene({
         <button
           type="button"
           className="gift-box-btn"
-          aria-label={step === 0 ? "Zabalený dárek. Rozbalit" : "Dárek se rozbaluje"}
-          aria-disabled={step > 0}
+          aria-label={step === 0 ? "Zabalený dárek. Rozbalit" : envelopeOut ? "Obálka s dopisem. Otevřít" : "Dárek se rozbaluje"}
+          aria-disabled={step > 0 && !envelopeOut}
           onClick={() => {
-            if (step === 0 && !blocked) setStep(1);
+            if (blocked) return;
+            if (step === 0) setStep(1);
+            else if (envelopeOut) setEnvelopeTapped(true);
           }}
         >
           <span className="gift-box" aria-hidden="true">
