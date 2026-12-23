@@ -14,6 +14,7 @@ export const RELEASES: Release[] = [
     date: "2026-12-23",
     items: [
       "Hledání anglických knih používá i katalog Hardcover.",
+      "Knihotéka má novou ikonu: sovu, která vykukuje z knihy.",
       "U knih ze série se při přidání vyplní název série a číslo dílu, pokud je Hardcover zná.",
     ],
   },

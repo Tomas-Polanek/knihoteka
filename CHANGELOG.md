@@ -3,6 +3,7 @@
 ## 1.7.0 (2026-12-23)
 - **Hardcover (`hardcover.mjs`, `/api/books`)**: další zdroj pro anglické knihy, volitelný přes `HARDCOVER_API_TOKEN`. K vydáním z ostatních katalogů doplní sérii, číslo dílu a chybějící obálku. Hledání vrací dílo, ne vydání, proto z něj k cizímu vydání nejde ISBN, rok ani počet stran.
 - **Přidání knihy** předvyplní sérii a číslo dílu.
+- **Nová ikona**: záložka otočená vzhůru nohama je sova vykukující z knihy (`icon.svg`, `apple-touch-icon.png`, `icon-maskable-512.png`).
 
 ## 1.6.0 (2026-12-23)
 - **Právě čtu (`ReadingNow`)**: rozečtené knihy nahoře v Knihovně, tlačítka +10 a +25 stran (u audioknih procenta) a Dočíst.
